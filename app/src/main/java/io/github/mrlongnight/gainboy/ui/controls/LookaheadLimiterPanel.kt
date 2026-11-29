@@ -1,8 +1,10 @@
 package io.github.mrlongnight.gainboy.ui.controls
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import io.github.mrlongnight.gainboy.ui.state.PlayerUiState
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
 @Composable fun LookaheadLimiterPanel(state:PlayerUiState,viewModel:PlayerViewModel){
