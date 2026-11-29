@@ -28,6 +28,8 @@ class LookaheadLimiterStage : DspStage {
     private var lookaheadSamples = 1
     var gainReductionDb: Float = 0f
         private set
+    val lookaheadLatencyUs: Long
+        get() = lookaheadSamples.toLong() * 1_000_000L / sampleRate
 
     override fun configure(sampleRate: Int, channelCount: Int) {
         this.sampleRate = sampleRate.coerceAtLeast(8000)

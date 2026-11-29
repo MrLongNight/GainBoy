@@ -9,6 +9,8 @@ import kotlin.math.pow
 
 /** Slow loudness rider; its detector is high-passed so sub bass cannot dominate the sidechain. */
 class SidechainAgcStage : DspStage {
+    internal val highPassCoefficientUpdateCount: Int
+        get() = highPassL.coefficientUpdateCount + highPassR.coefficientUpdateCount
     private val highPassL = BiquadFilter()
     private val highPassR = BiquadFilter()
     private var sampleRate = 48000

@@ -7,6 +7,12 @@ import kotlin.math.pow
 
 /** Static EQ with fixed, preallocated filter topology and smoothed gain parameters. */
 class StaticEqStage : DspStage {
+    internal val coefficientUpdateCount: Int
+        get() = shelfL.coefficientUpdateCount + shelfR.coefficientUpdateCount +
+            bandL[0].coefficientUpdateCount + bandR[0].coefficientUpdateCount +
+            bandL[1].coefficientUpdateCount + bandR[1].coefficientUpdateCount +
+            bandL[2].coefficientUpdateCount + bandR[2].coefficientUpdateCount +
+            bandL[3].coefficientUpdateCount + bandR[3].coefficientUpdateCount
     private val shelfL = BiquadFilter()
     private val shelfR = BiquadFilter()
     private val bandL = Array(4) { BiquadFilter() }

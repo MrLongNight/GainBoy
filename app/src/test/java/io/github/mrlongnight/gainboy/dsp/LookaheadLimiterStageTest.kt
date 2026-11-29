@@ -3,10 +3,20 @@ package io.github.mrlongnight.gainboy.dsp
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.dsp.model.LookaheadLimiterSettings
 import io.github.mrlongnight.gainboy.dsp.stages.LookaheadLimiterStage
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LookaheadLimiterStageTest {
+    @Test fun reportsEffectiveLookaheadLatencyAtConfiguredSampleRate() {
+        val stage = LookaheadLimiterStage()
+        stage.configure(48_000, 2)
+        val block = FloatArray(1024)
+        val settings = DspSettings(limiter = LookaheadLimiterSettings(lookaheadMs = 5f))
+        stage.processBlock(block, block, block.size, settings)
+        assertEquals(5_000L, stage.lookaheadLatencyUs)
+    }
+
     @Test fun impulseNeverExceedsCeiling() {
         val stage = LookaheadLimiterStage()
         stage.configure(48000, 2)

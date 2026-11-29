@@ -8,6 +8,8 @@ import kotlin.math.sqrt
 
 /** Mutable Direct Form II Transposed biquad. Configure off the audio callback. */
 class BiquadFilter {
+    internal var coefficientUpdateCount: Int = 0
+        private set
     private var b0 = 1f
     private var b1 = 0f
     private var b2 = 0f
@@ -25,7 +27,7 @@ class BiquadFilter {
         a1 = finite(na1 * inv); a2 = finite(na2 * inv)
     }
 
-    fun setIdentity() { b0 = 1f; b1 = 0f; b2 = 0f; a1 = 0f; a2 = 0f; reset() }
+    fun setIdentity() { b0 = 1f; b1 = 0f; b2 = 0f; a1 = 0f; a2 = 0f; reset(); coefficientUpdateCount++ }
 
     fun process(input: Float): Float {
         val x = finite(input)
