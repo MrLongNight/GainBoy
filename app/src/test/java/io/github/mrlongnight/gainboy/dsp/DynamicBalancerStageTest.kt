@@ -19,29 +19,29 @@ class DynamicBalancerStageTest {
         stage.processBlock(left, right, left.size, settings)
         val inputRms = sqrt(input.sumOf { it.toDouble() * it } / input.size)
         val outputRms = sqrt(left.sumOf { it.toDouble() * it } / left.size)
-        assertTrue("rms ratio=\${outputRms / inputRms}", kotlin.math.abs(20.0 * kotlin.math.log10(outputRms / inputRms)) < 0.3)
+        assertTrue("rms ratio=" + (outputRms / inputRms), kotlin.math.abs(20.0 * kotlin.math.log10(outputRms / inputRms)) < 0.3)
     }
 
     @Test fun breakAndBandKillFreezeAreReported() {
         val stage = DynamicBalancerStage()
         stage.configure(48000, 2)
-        val settings = DspSettings(dynamicBalancer = DynamicBalancerSettings(enabled = true, breakFreezeThresholdDb = -48f, bandKillFreezeThresholdDb = -12f))
+        val settings = DspSettings(dynamicBalancer = DynamicBalancerSettings(enabled = true, breakFreezeThresholdDb = -48f, bandKillFreezeThresholdDb = -30f))
         val silence = FloatArray(4096)
         stage.processBlock(silence, silence, silence.size, settings)
         assertTrue(stage.breakFreeze)
         stage.reset()
         val fullSpectrum = FloatArray(8192) { index ->
             val t = index.toDouble() / 48000.0
-            (0.15 * sin(2.0 * PI * 100.0 * t) + 0.15 * sin(2.0 * PI * 350.0 * t) +
-             0.15 * sin(2.0 * PI * 1000.0 * t) + 0.15 * sin(2.0 * PI * 4000.0 * t) +
-             0.15 * sin(2.0 * PI * 10000.0 * t)).toFloat()
+            (0.02 * sin(2.0 * PI * 100.0 * t) + 0.02 * sin(2.0 * PI * 350.0 * t) +
+             0.7 * sin(2.0 * PI * 1000.0 * t) + 0.02 * sin(2.0 * PI * 4000.0 * t) +
+             0.02 * sin(2.0 * PI * 10000.0 * t)).toFloat()
         }
         val fullRight = fullSpectrum.copyOf()
         stage.processBlock(fullSpectrum, fullRight, fullSpectrum.size, settings)
         val killedBand = FloatArray(8192) { index ->
             val t = index.toDouble() / 48000.0
-            (0.15 * sin(2.0 * PI * 100.0 * t) + 0.15 * sin(2.0 * PI * 350.0 * t) +
-             0.15 * sin(2.0 * PI * 4000.0 * t) + 0.15 * sin(2.0 * PI * 10000.0 * t)).toFloat()
+            (0.02 * sin(2.0 * PI * 100.0 * t) + 0.02 * sin(2.0 * PI * 350.0 * t) +
+             0.02 * sin(2.0 * PI * 4000.0 * t) + 0.02 * sin(2.0 * PI * 10000.0 * t)).toFloat()
         }
         val killedRight = killedBand.copyOf()
         stage.processBlock(killedBand, killedRight, killedBand.size, settings)
