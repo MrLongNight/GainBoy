@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import io.github.mrlongnight.gainboy.data.AudioLibraryRepository
 import io.github.mrlongnight.gainboy.data.AudioLibraryTrack
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +37,8 @@ class AudioLibraryController(context: Context, private val scope: CoroutineScope
                     loading = false,
                     error = if (tracks.isEmpty()) "Keine Audiodateien gefunden" else null
                 )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: SecurityException) {
                 _state.value = _state.value.copy(loading = false, error = "Zugriff auf Audiodateien nicht erlaubt")
             } catch (error: Exception) {

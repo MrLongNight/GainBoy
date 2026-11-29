@@ -109,7 +109,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         }
-        queueMediaItems(uris.map { it.toGainBoyMediaItem() }, 0)
+        queueMediaItems(uris.map { it.toGainBoyMediaItem(resolver) }, 0)
         viewModelScope.launch { repository.saveLastTrackUris(uris.map { it.toString() }) }
     }
     fun refreshAudioLibrary() = audioLibraryController.refresh()

@@ -30,6 +30,13 @@ fun AudioLibraryPanel(
     val folder = state.folderPath.trimEnd('/')
     val directTracks = state.tracks.filter { it.folderPath.trimEnd('/') == folder }
     val tracks = if (state.showAllTracks) state.tracks else directTracks
+    val folderQueueTracks = when {
+        state.showAllTracks || folder.isBlank() -> state.tracks
+        else -> state.tracks.filter {
+            val path = it.folderPath.trimEnd('/')
+            path == folder || path.startsWith("$folder/")
+        }
+    }
     val childFolders = if (state.showAllTracks) emptyList() else state.tracks.mapNotNull { track ->
         val path = track.folderPath.trimEnd('/')
         val rest = when {
@@ -87,11 +94,16 @@ fun AudioLibraryPanel(
                 }
             }
 
-            if (tracks.isNotEmpty()) {
+            if (tracks.isNotEmpty() || folderQueueTracks.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${tracks.size} TITEL", color = GainBoyColors.Olive)
+                    Text("${tracks.size} TITEL HIER", color = GainBoyColors.Olive)
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                    TactileChip("ORDNER PLAY", active = true, play = true, onClick = { onPlayQueue(tracks, 0) })
+                    TactileChip(
+                        "FOLDER PLAY · ${folderQueueTracks.size}",
+                        active = true,
+                        play = true,
+                        onClick = { onPlayQueue(folderQueueTracks, 0) }
+                    )
                 }
             }
             tracks.forEachIndexed { index, track ->

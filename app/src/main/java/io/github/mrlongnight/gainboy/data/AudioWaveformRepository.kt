@@ -7,6 +7,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -35,20 +36,32 @@ class AudioWaveformRepository {
                 ?: throw IOException("Audio-MIME fehlt")
             val durationUs = format.getLong(MediaFormat.KEY_DURATION).coerceAtLeast(0L)
             if (durationUs <= 0L) throw IOException("Audiodauer für Waveform nicht verfügbar")
-            val decoder = MediaCodec.createDecoderByType(mime)
+            val isRawPcm = mime.equals("audio/raw", ignoreCase = true)
+            val decoder = if (isRawPcm) null else MediaCodec.createDecoderByType(mime)
             codec = decoder
-            decoder.configure(format, null, null, 0)
-            decoder.start()
+            if (decoder != null) {
+                decoder.configure(format, null, null, 0)
+                decoder.start()
+            }
 
             val windows = AudioWaveformWindowPlanner.create(durationUs, requestedBars)
-            val pcmEncoding = intArrayOf(AudioFormat.ENCODING_PCM_16BIT)
+            val encoding = if (format.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+                format.getInteger(MediaFormat.KEY_PCM_ENCODING)
+            } else AudioFormat.ENCODING_PCM_16BIT
+            val pcmEncoding = intArrayOf(encoding)
+            val rawBuffer = if (isRawPcm) ByteBuffer.allocate(rawBufferCapacity(format)) else null
             val peaks = FloatArray(windows.size)
             var maximum = 0f
             windows.forEachIndexed { index, window ->
                 currentCoroutineContext().ensureActive()
-                if (index > 0) decoder.flush()
                 extractor.seekTo(window.startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-                peaks[index] = decodeWindow(extractor, decoder, window.startUs, window.endUs, pcmEncoding)
+                peaks[index] = if (isRawPcm) {
+                    decodeRawWindow(extractor, window.startUs, window.endUs, rawBuffer!!, encoding)
+                } else {
+                    val activeDecoder = decoder ?: throw IOException("Audio-Decoder fehlt")
+                    if (index > 0) activeDecoder.flush()
+                    decodeWindow(extractor, activeDecoder, window.startUs, window.endUs, pcmEncoding)
+                }
                 maximum = maxOf(maximum, peaks[index])
                 onProgress(index + 1, windows.size)
             }
@@ -60,6 +73,38 @@ class AudioWaveformRepository {
             runCatching { codec?.release() }
             runCatching { extractor.release() }
         }
+    }
+
+    private fun rawBufferCapacity(format: MediaFormat): Int {
+        val requested = if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
+            format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE)
+        } else DEFAULT_RAW_BUFFER_BYTES
+        return requested.coerceIn(MIN_RAW_BUFFER_BYTES, MAX_RAW_BUFFER_BYTES)
+    }
+
+    private suspend fun decodeRawWindow(
+        extractor: MediaExtractor,
+        startUs: Long,
+        endUs: Long,
+        buffer: ByteBuffer,
+        encoding: Int
+    ): Float {
+        var peak = 0f
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val sampleTime = extractor.sampleTime
+            if (sampleTime < 0L || sampleTime > endUs) break
+            buffer.clear()
+            val size = extractor.readSampleData(buffer, 0)
+            if (size <= 0) break
+            if (sampleTime >= startUs) {
+                buffer.position(0)
+                buffer.limit(size)
+                peak = maxOf(peak, readPeak(buffer, encoding))
+            }
+            extractor.advance()
+        }
+        return peak
     }
 
     private fun findAudioTrack(extractor: MediaExtractor): Int {
@@ -144,6 +189,19 @@ class AudioWaveformRepository {
             AudioFormat.ENCODING_PCM_16BIT -> while (buffer.remaining() >= 2) {
                 peak = maxOf(peak, kotlin.math.abs(buffer.short / 32768f))
             }
+            AudioFormat.ENCODING_PCM_8BIT -> while (buffer.remaining() >= 1) {
+                peak = maxOf(peak, kotlin.math.abs(((buffer.get().toInt() and 0xFF) - 128) / 128f))
+            }
+            AudioFormat.ENCODING_PCM_24BIT_PACKED -> while (buffer.remaining() >= 3) {
+                val value = (buffer.get().toInt() and 0xFF) or
+                    ((buffer.get().toInt() and 0xFF) shl 8) or
+                    ((buffer.get().toInt() and 0xFF) shl 16)
+                val signed = if (value and 0x800000 != 0) value or -0x1000000 else value
+                peak = maxOf(peak, kotlin.math.abs(signed / 8_388_608f))
+            }
+            AudioFormat.ENCODING_PCM_32BIT -> while (buffer.remaining() >= 4) {
+                peak = maxOf(peak, kotlin.math.abs(buffer.int / 2_147_483_648f))
+            }
             else -> throw IOException("PCM-Encoding $encoding wird nicht unterstützt")
         }
         return peak
@@ -152,5 +210,8 @@ class AudioWaveformRepository {
     private companion object {
         const val DEQUEUE_TIMEOUT_US = 10_000L
         const val MAX_IDLE_POLLS = 5_000
+        const val DEFAULT_RAW_BUFFER_BYTES = 512 * 1024
+        const val MIN_RAW_BUFFER_BYTES = 64 * 1024
+        const val MAX_RAW_BUFFER_BYTES = 4 * 1024 * 1024
     }
 }
