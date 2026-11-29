@@ -1,8 +1,7 @@
-# GainBoy
+# GainBoy – Kompletter Build-Plan & Agent-Prompts (P0–P6)
 
-Ad-free Android audio player with real-time DSP.
+- **App-Name:** GainBoy
+- **Package / ApplicationId:** `io.github.mrlongnight.gainboy`
+- **Spielregel:** Pro Durchlauf exakt **einen** Prompt ausführen. Erst wenn das zugehörige Gate (Build + Tests) grün ist, committen und zum nächsten Prompt übergehen.
 
-P0 project foundation is being established. See `AGENTS.md` for architecture and implementation rules.
-
-
-Implementation plan: P0–P6. See the project task specification supplied by the owner; execute one stage at a time and require its stated build/test gate before advancing. Architecture constraints are defined in AGENTS.md.
+Die vollständigen Phasenanforderungen P0–P6 stehen in der vom Repository-Eigentümer bereitgestellten Spezifikation in der Projektkonversation. Die Umsetzung erfolgt strikt phasenweise; AGENTS.md enthält die verbindlichen Architekturregeln und Routing Map.
