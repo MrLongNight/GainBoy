@@ -38,6 +38,23 @@ class SetAnalysisMathTest {
         assertEquals(32L, result.samplesAnalyzed)
     }
 
+    @Test fun twoHourSetUsesFiveBoundedRepresentativeWindows() {
+        val durationUs = 7_200_000_000L
+        val windows = SetAnalysisWindows.create(durationUs)
+        assertEquals(5, windows.size)
+        windows.forEach { (start, end) ->
+            assertTrue(start >= 0L)
+            assertTrue(end <= durationUs)
+            assertTrue(end - start <= SetAnalysisWindows.WINDOW_US)
+        }
+        assertTrue(windows.last().first > durationUs / 2L)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun unknownDurationCannotFallBackToFullLinearScan() {
+        SetAnalysisWindows.create(0L)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun emptyAnalysisFailsClearly() {
         SetAnalysisAccumulator().result(0, 0f)

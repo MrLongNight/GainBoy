@@ -41,3 +41,19 @@ class SetAnalysisAccumulator {
         const val LUFS_RMS_OFFSET = 0.691f
     }
 }
+
+/** Pure window planner; unknown duration must never fall back to a full linear scan. */
+internal object SetAnalysisWindows {
+    const val WINDOW_US = 8_000_000L
+
+    fun create(durationUs: Long): List<Pair<Long, Long>> {
+        require(durationUs > 0L) { "Audio duration is unavailable for representative sampling" }
+        val windowUs = WINDOW_US.coerceAtMost(durationUs)
+        if (durationUs <= windowUs) return listOf(0L to durationUs)
+        val fractions = floatArrayOf(0.05f, 0.25f, 0.50f, 0.75f, 0.90f)
+        return fractions.map { fraction ->
+            val start = ((durationUs - windowUs) * fraction).toLong()
+            start to (start + windowUs).coerceAtMost(durationUs)
+        }
+    }
+}

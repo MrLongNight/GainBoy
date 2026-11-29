@@ -69,14 +69,10 @@ class SetAudioAnalyzer {
     }
 
     private fun sampleWindows(durationUs: Long): List<Pair<Long, Long>> {
-        if (durationUs <= 0L) return listOf(0L to Long.MAX_VALUE)
-        val windowUs = WINDOW_US.coerceAtMost(durationUs)
-        if (durationUs <= windowUs) return listOf(0L to durationUs)
-        val starts = floatArrayOf(0.05f, 0.25f, 0.50f, 0.75f, 0.90f)
-        return starts.map { fraction ->
-            val start = ((durationUs - windowUs) * fraction).toLong()
-            start to (start + windowUs).coerceAtMost(durationUs)
+        if (durationUs <= 0L) {
+            throw UnsupportedAudioFormatException("Audiodauer nicht verfügbar; repräsentativer Stichproben-Scan nicht möglich")
         }
+        return SetAnalysisWindows.create(durationUs)
     }
 
     private suspend fun decodeWindow(
@@ -145,7 +141,6 @@ class SetAudioAnalyzer {
     }
 
     private companion object {
-        const val WINDOW_US = 8_000_000L
         const val DEQUEUE_TIMEOUT_US = 10_000L
     }
 }
