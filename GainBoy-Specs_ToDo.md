@@ -223,7 +223,7 @@ Gate: `./gradlew assembleDebug assembleRelease testDebugUnitTest` komplett grün
 
 ---
 
-## Verifizierter Implementierungsstand – 29.11.2026, 08:36 MEZ
+## Verifizierter Implementierungsstand – 29.11.2026, 08:44 MEZ
 
 | Phase | Ergebnis |
 |---|---|
@@ -237,13 +237,14 @@ Gate: `./gradlew assembleDebug assembleRelease testDebugUnitTest` komplett grün
 | P5 | Erledigt – Spectrum-, 5-Band- und Output-Visualizer; Build-/Unit-Test-Gate erfolgreich |
 | P6 | Implementierung, Release-Härtung und statischer Architektur-Audit erledigt; vollständiges CI-Gate erfolgreich |
 
-**Letztes CI-Gate:** [Android CI – Run 46234152642](https://github.com/MrLongNight/GainBoy/actions/runs/46234152642), Commit `ba0459ef744b9bf958571cf670b26490905b709f`. Der Workflow führte `./gradlew assembleDebug assembleRelease testDebugUnitTest` aus; der Schritt endete erfolgreich.
+**Letztes CI-Gate:** [Android CI – Run 46239090421](https://github.com/MrLongNight/GainBoy/actions/runs/46239090421), Commit `50c082e84ef8710189aedb35651b49b916a15e22`. Der Workflow führte `./gradlew assembleDebug assembleRelease testDebugUnitTest` aus; der Schritt endete erfolgreich.
 
 ### P6 – Audit-Ergebnis
 
 - 51 Kotlin-Dateien geprüft; keine Datei über 300 Zeilen. Längste Datei: `ui/state/PlayerViewModel.kt`, 267 Zeilen.
 - Keine Android-, Media3- oder Compose-Imports in `dsp/math/` oder `dsp/stages/`.
 - Quelltextprüfung aller `processBlock()`-Implementierungen: keine expliziten Objekt-/Array-Allokationen, kein Boxing, keine allokierenden Collection-Operationen, Locks, Logs oder I/O im Audio-Callback.
+- Set-Analyzer: Zwei-Stunden-Dateien werden mit fünf verteilten 8-Sekunden-Fenstern analysiert; bei fehlender Dauer-Metadaten wird sauber abgebrochen, statt versehentlich die gesamte Datei linear zu decodieren. Fensterplanung ist durch Pure-JVM-Tests abgesichert.
 - Canvas-Draw-Blöcke verwenden vorgehaltene Meter-Snapshots, `remember`-Puffer und `TextPaint`; keine expliziten Heap-Puffer-Allokationen im Draw-Block.
 - Release-Log-Suche nach `Log.d`, `Log.v`, `Log.i`, `println(`, `System.out` und `Timber.`: keine Treffer.
 - Routing Map in `AGENTS.md` auf konkrete Dateien und Tests aktualisiert.
@@ -259,9 +260,9 @@ Gate: `./gradlew assembleDebug assembleRelease testDebugUnitTest` komplett grün
 | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessor.kt` | 41 |
 | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt` | 82 |
 | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/PcmCodec.kt` | 13 |
-| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMath.kt` | 43 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMath.kt` | 59 |
 | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisResult.kt` | 12 |
-| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt` | 151 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt` | 146 |
 | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/math/BiquadFilter.kt` | 105 |
 | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/math/FftEngine.kt` | 144 |
 | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspMetering.kt` | 19 |
@@ -301,7 +302,7 @@ Gate: `./gradlew assembleDebug assembleRelease testDebugUnitTest` komplett grün
 | `app/src/test/java/io/github/mrlongnight/gainboy/dsp/DynamicBalancerStageTest.kt` | 80 |
 | `app/src/test/java/io/github/mrlongnight/gainboy/dsp/FftEngineTest.kt` | 27 |
 | `app/src/test/java/io/github/mrlongnight/gainboy/dsp/LookaheadLimiterStageTest.kt` | 25 |
-| `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMathTest.kt` | 45 |
+| `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMathTest.kt` | 62 |
 | `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SidechainAgcStageTest.kt` | 31 |
 | `app/src/test/java/io/github/mrlongnight/gainboy/dsp/StaticEqStageTest.kt` | 25 |
 
