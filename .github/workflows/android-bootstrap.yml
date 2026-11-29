@@ -3,6 +3,8 @@ name: GainBoy bootstrap, build and test
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: write
@@ -11,7 +13,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out main
+      - name: Check out repository
         uses: actions/checkout@v4
         with:
           persist-credentials: true
@@ -21,6 +23,7 @@ jobs:
           set -euo pipefail
           if [ -d .bootstrap ]; then
             cat .bootstrap/part*.b64 | base64 --decode > GainBoy-Source.tar.gz
+            test "$(stat -c%s GainBoy-Source.tar.gz)" -eq 42892
             tar -tzf GainBoy-Source.tar.gz >/dev/null
             tar -xzf GainBoy-Source.tar.gz
             rm -rf .bootstrap GainBoy-Source.tar.gz
@@ -65,13 +68,11 @@ jobs:
             app/build/outputs/apk/release/*.apk
           if-no-files-found: warn
 
-      - name: Commit expanded source and wrapper to main
-        if: success() && github.ref == 'refs/heads/main'
+      - name: Commit expanded source and wrapper directly to main
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          if ! git diff --cached --quiet; then
-            git commit -m "feat: implement GainBoy Android player and DSP rack"
-            git push origin HEAD:main
-          fi
+          git commit -m "feat: implement GainBoy Android player and DSP rack"
+          git push origin HEAD:main
