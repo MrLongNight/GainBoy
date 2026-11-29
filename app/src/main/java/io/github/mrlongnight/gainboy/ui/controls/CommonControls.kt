@@ -42,7 +42,7 @@ import java.util.Locale
 }
 @Composable fun TactileChip(label:String,active:Boolean=false,play:Boolean=false,onClick:()->Unit,modifier:Modifier=Modifier){
  val color=when{play->GainBoyColors.Play;active->GainBoyColors.Olive;else->GainBoyColors.Card}
- Surface(onClick=onClick,modifier=modifier,shape=RoundedCornerShape(8.dp),color=color,contentColor=if(active||play)GainBoyColors.Background else GainBoyColors.Text,border=BorderStroke(1.dp,if(active||play)color else GainBoyColors.Outline)){
+ Surface(onClick=onClick,modifier=modifier,shape=RoundedCornerShape(8.dp),color=color,contentColor=if(play)GainBoyColors.Text else if(active)GainBoyColors.Background else GainBoyColors.Text,border=BorderStroke(1.dp,if(active||play)color else GainBoyColors.Outline)){
   Text(label,modifier=Modifier.padding(horizontal=14.dp,vertical=10.dp))
  }
 }

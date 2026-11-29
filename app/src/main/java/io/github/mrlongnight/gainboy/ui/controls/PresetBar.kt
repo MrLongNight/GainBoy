@@ -10,6 +10,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -19,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import io.github.mrlongnight.gainboy.dsp.model.DspPreset
 import io.github.mrlongnight.gainboy.ui.state.PlayerUiState
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
+import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
 import java.util.UUID
 @Composable fun PresetBar(state:PlayerUiState,viewModel:PlayerViewModel){
  var saveDialog by remember{mutableStateOf(false)};var deleteDialog by remember{mutableStateOf(false)};var presetName by remember{mutableStateOf("")}
@@ -30,7 +32,7 @@ import java.util.UUID
    OutlinedButton(onClick={presetName="";saveDialog=true}){Text("Preset speichern")}
    if(state.customPresets.isNotEmpty())TextButton(onClick={deleteDialog=true}){Text("Custom löschen")}
    Spacer(Modifier.weight(1f));Text("MASTER DSP")
-   Switch(checked=!state.dspSettings.masterBypass,onCheckedChange={viewModel.updateDspSettings(state.dspSettings.copy(masterBypass=!it))})
+   Switch(checked=!state.dspSettings.masterBypass,onCheckedChange={viewModel.updateDspSettings(state.dspSettings.copy(masterBypass=!it))},colors=SwitchDefaults.colors(checkedThumbColor=GainBoyColors.Play,checkedTrackColor=GainBoyColors.Play.copy(alpha=0.45f)))
   }
  }
  if(saveDialog)AlertDialog(
