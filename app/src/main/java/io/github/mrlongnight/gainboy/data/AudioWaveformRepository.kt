@@ -34,10 +34,7 @@ class AudioWaveformRepository {
             val format = extractor.getTrackFormat(trackIndex)
             val mime = format.getString(MediaFormat.KEY_MIME)
                 ?: throw IOException("Audio-MIME fehlt")
-            // MediaFormat.getLong throws NullPointerException for a missing key, so check it first.
-            val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) {
-                format.getLong(MediaFormat.KEY_DURATION).coerceAtLeast(0L)
-            } else 0L
+            val durationUs = format.getLong(MediaFormat.KEY_DURATION).coerceAtLeast(0L)
             if (durationUs <= 0L) throw IOException("Audiodauer für Waveform nicht verfügbar")
             val isRawPcm = mime.equals("audio/raw", ignoreCase = true)
             val decoder = if (isRawPcm) null else MediaCodec.createDecoderByType(mime)
@@ -52,10 +49,7 @@ class AudioWaveformRepository {
                 format.getInteger(MediaFormat.KEY_PCM_ENCODING)
             } else AudioFormat.ENCODING_PCM_16BIT
             val pcmEncoding = intArrayOf(encoding)
-            // Raw PCM (WAV) samples are little-endian; ByteBuffer defaults to big-endian.
-            val rawBuffer = if (isRawPcm) {
-                ByteBuffer.allocate(rawBufferCapacity(format)).order(ByteOrder.LITTLE_ENDIAN)
-            } else null
+            val rawBuffer = if (isRawPcm) ByteBuffer.allocate(rawBufferCapacity(format)) else null
             val peaks = FloatArray(windows.size)
             var maximum = 0f
             windows.forEachIndexed { index, window ->

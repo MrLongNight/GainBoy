@@ -27,6 +27,7 @@ import io.github.mrlongnight.gainboy.ui.controls.TactileChip
 import io.github.mrlongnight.gainboy.ui.state.PlayerUiState
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
+import io.github.mrlongnight.gainboy.ui.visualizer.OutputMeters
 
 @Composable
 fun PlayerScreen(
@@ -90,12 +91,8 @@ fun PlayerScreen(
             onPlayQueue = viewModel::playLibraryQueue
         )
         TactileChip("DATEIEN IMPORTIEREN / MEHRERE WÄHLEN", onClick = { picker.launch(arrayOf("audio/*")) })
-        WaveformDeck(
-            state = state,
-            waveform = waveform,
-            viewModel = viewModel,
-            meteringProvider = viewModel::readMeteringSnapshot
-        )
+        WaveformDeck(state, waveform, viewModel)
+        OutputMeters(meteringProvider = viewModel::readMeteringSnapshot, compact = true)
         TactileChip("SET ANALYSIEREN", onClick = viewModel::analyzeCurrentTrack)
         state.analysisStatus?.let { Text(it, color = GainBoyColors.Muted) }
         state.analysisResult?.let { result ->

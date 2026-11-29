@@ -1,6 +1,5 @@
 package io.github.mrlongnight.gainboy.service
 import android.content.Context
-import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.TrackSelectionParameters
@@ -26,12 +25,6 @@ class PlaybackService:MediaSessionService(){
   session=MediaSession.Builder(this,player!!).build()
  }
  override fun onGetSession(controllerInfo:MediaSession.ControllerInfo):MediaSession?=session
- /** Swiping the app away while nothing is playing must not leave an idle service behind. */
- override fun onTaskRemoved(rootIntent:Intent?){
-  val p=player
-  if(p==null||!p.playWhenReady||p.mediaItemCount==0)stopSelf()
-  super.onTaskRemoved(rootIntent)
- }
  override fun onDestroy(){session?.release();session=null;player?.release();player=null;super.onDestroy()}
  private class DspRenderersFactory(context:Context,private val processor:CustomDspAudioProcessor):DefaultRenderersFactory(context){
   override fun buildAudioSink(context:Context,enableFloatOutput:Boolean,enableAudioOutputPlaybackParameters:Boolean):AudioSink=

@@ -12,7 +12,6 @@ import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
  DspModuleCard("LOOKAHEAD LIMITER",limiter.enabled,{viewModel.updateDspSettings(settings.copy(limiter=limiter.copy(enabled=it))) }){
   Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
    PrecisionSlider("Output Drive",limiter.driveDb,-12f..12f,"dB",0f){viewModel.updateDspSettings(settings.copy(limiter=limiter.copy(driveDb=it)))}
-   PrecisionSlider("Makeup",limiter.makeupDb,-12f..12f,"dB",0f){viewModel.updateDspSettings(settings.copy(limiter=limiter.copy(makeupDb=it)))}
    PrecisionSlider("Ceiling",limiter.ceilingDbtp,-12f..0f,"dBTP",-1f){viewModel.updateDspSettings(settings.copy(limiter=limiter.copy(ceilingDbtp=it)))}
    PrecisionSlider("Lookahead",limiter.lookaheadMs,0f..10f,"ms",5f){viewModel.updateDspSettings(settings.copy(limiter=limiter.copy(lookaheadMs=it)))}
    val actualLatencyUs = viewModel.limiterLatencyUs

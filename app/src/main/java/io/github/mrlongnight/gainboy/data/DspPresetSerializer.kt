@@ -11,10 +11,6 @@ object DspPresetSerializer {
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
-        // A stray null/invalid enum falls back to the property default instead of discarding all settings.
-        coerceInputValues = true
-        // Encoding must never throw on NaN/Infinity; the DSP sanitizes non-finite values itself.
-        allowSpecialFloatingPointValues = true
     }
 
     fun encodeSettings(value: DspSettings): String = json.encodeToString(value)

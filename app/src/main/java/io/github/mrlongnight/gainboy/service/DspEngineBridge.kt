@@ -14,19 +14,6 @@ object DspEngineBridge{
  fun readMeteringSnapshot():DspMetering =
   chain.get()?.readMeteringSnapshot() ?: DspMetering.EMPTY
  fun lookaheadLatencyUs():Long = chain.get()?.lookaheadLatencyUs ?: 0L
- internal fun attachChain(value:DspChain){
-  chain.set(value)
-  // Re-read after publishing to the audio thread so a concurrent UI update cannot be overwritten by a stale snapshot.
-  while(true){
-   val latest=settings.get()
-   value.updateSettings(latest)
-   if(settings.get()===latest)break
-  }
-  while(true){
-   val latest=active.get()
-   value.setMeteringActive(latest)
-   if(active.get()==latest)break
-  }
- }
+ internal fun attachChain(value:DspChain){chain.set(value);value.updateSettings(settings.get());value.setMeteringActive(active.get())}
  internal fun detachChain(value:DspChain){chain.compareAndSet(value,null)}
 }
