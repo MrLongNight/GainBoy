@@ -147,6 +147,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /** Call from Activity/Compose lifecycle; telemetry work stops completely when UI is backgrounded. */
+    fun readMeteringSnapshot(): DspMetering = _meteringState.value
+
     fun setUiForeground(foreground: Boolean) {
         if (foreground) {
             DspEngineBridge.setMeteringActive(true)
@@ -220,6 +222,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private companion object {
-        const val METERING_INTERVAL_MS = 20L
+        const val METERING_INTERVAL_MS = 16L
     }
 }
