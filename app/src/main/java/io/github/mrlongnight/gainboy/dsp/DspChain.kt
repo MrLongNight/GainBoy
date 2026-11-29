@@ -19,6 +19,7 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     private val limiter = LookaheadLimiterStage()
     private val metering = MeteringTapStage()
     private var channelCount = 2
+    private var sampleRate = 48000
     private var wasMasterBypassed = false
     private var preGain = 1f
     private var outputTrim = 1f
@@ -28,9 +29,21 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     fun currentSettings(): DspSettings = settings.get()
     fun setMeteringActive(active: Boolean) { metering.setMeteringEnabled(active) }
     fun readMeteringSnapshot(): MeteringTapStage.Snapshot = metering.readSnapshot()
+    val lookaheadLatencyUs: Long
+        get() {
+            val limiterSettings = settings.get().limiter
+            if (!limiterSettings.enabled) return 0L
+            val rate = sampleRate.coerceAtLeast(8000)
+            val requestedMs = if (limiterSettings.lookaheadMs.isFinite()) {
+                limiterSettings.lookaheadMs.coerceIn(0f, 10f)
+            } else 0f
+            val samples = (rate * requestedMs / 1000f).toInt().coerceIn(1, (rate / 10) + 1)
+            return samples.toLong() * 1_000_000L / rate
+        }
 
     fun configure(sampleRate: Int, channelCount: Int) {
         val rate = sampleRate.coerceAtLeast(8000)
+        this.sampleRate = rate
         this.channelCount = channelCount.coerceIn(1, 2)
         staticEq.configure(rate, this.channelCount)
         balancer.configure(rate, this.channelCount)

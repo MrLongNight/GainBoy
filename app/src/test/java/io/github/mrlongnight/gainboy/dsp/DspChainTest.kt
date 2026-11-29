@@ -5,6 +5,7 @@ import io.github.mrlongnight.gainboy.dsp.model.DynamicBalancerSettings
 import io.github.mrlongnight.gainboy.dsp.model.LookaheadLimiterSettings
 import io.github.mrlongnight.gainboy.dsp.model.SidechainAgcSettings
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -66,6 +67,19 @@ class DspChainTest {
         chain.processBlock(afterBypassLeft, afterBypassRight, afterBypassLeft.size)
         assertTrue("pre-bypass samples leaked out after bypass", afterBypassLeft.all { kotlin.math.abs(it) < 1e-6f })
         assertTrue("pre-bypass samples leaked out after bypass", afterBypassRight.all { kotlin.math.abs(it) < 1e-6f })
+    }
+
+    @Test fun lookaheadLatencyUsesActualSampleCountAndTracksLimiterState() {
+        val chain = DspChain()
+        chain.configure(44_100, 2)
+        chain.updateSettings(DspSettings(limiter = LookaheadLimiterSettings(lookaheadMs = 5f)))
+        assertEquals(4_988L, chain.lookaheadLatencyUs)
+
+        chain.updateSettings(DspSettings(limiter = LookaheadLimiterSettings(lookaheadMs = 0f)))
+        assertEquals(22L, chain.lookaheadLatencyUs)
+
+        chain.updateSettings(DspSettings(limiter = LookaheadLimiterSettings(enabled = false)))
+        assertEquals(0L, chain.lookaheadLatencyUs)
     }
 
 }
