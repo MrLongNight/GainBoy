@@ -49,17 +49,23 @@ fun OutputMeters(
         val meterColorR = if (rightPeak >= 15) GainBoyColors.Play else GainBoyColors.Olive
         val barLeft = 18f
         val barWidth = size.width * 0.53f
-        val rowHeight = if (compact) 13f else 17f
+        val rowHeight = if (compact) 8f else 14f
+        val rowGap = if (compact) 4f else 6f
+        val firstY = if (compact) 2f else 4f
+        val row1 = firstY
+        val row2 = firstY + rowHeight + rowGap
+        val row3 = firstY + 2f * (rowHeight + rowGap)
+        val row4 = firstY + 3f * (rowHeight + rowGap)
         VisualizerUtils.run {
-            drawSegments(barLeft, 4f, barWidth, rowHeight, 16, leftPeak, meterColorL, 1f)
-            drawSegments(barLeft, 20f, barWidth, rowHeight, 16, leftRms, GainBoyColors.Amber, 1f)
-            drawSegments(barLeft, 36f, barWidth, rowHeight, 16, rightPeak, meterColorR, 1f)
-            if (!compact) drawSegments(barLeft, 56f, barWidth, rowHeight, 16, rightRms, GainBoyColors.Amber, 1f)
+            drawSegments(barLeft, row1, barWidth, rowHeight, 16, leftPeak, meterColorL, 1f)
+            drawSegments(barLeft, row2, barWidth, rowHeight, 16, leftRms, GainBoyColors.Amber, 1f)
+            drawSegments(barLeft, row3, barWidth, rowHeight, 16, rightPeak, meterColorR, 1f)
+            drawSegments(barLeft, row4, barWidth, rowHeight, 16, rightRms, GainBoyColors.Amber, 1f)
         }
-        canvas.drawText("L", 3f, 15f, textPaint)
-        canvas.drawText("L RMS", 3f, 31f, textPaint)
-        canvas.drawText("R", 3f, 47f, textPaint)
-        if (!compact) canvas.drawText("R RMS", 3f, 67f, textPaint)
+        canvas.drawText("L", 3f, row1 + rowHeight, textPaint)
+        canvas.drawText("L RMS", 3f, row2 + rowHeight, textPaint)
+        canvas.drawText("R", 3f, row3 + rowHeight, textPaint)
+        canvas.drawText("R RMS", 3f, row4 + rowHeight, textPaint)
 
         val textX = barLeft + barWidth + 10f
         val lufsLength = writeNumber(meter.shortTermLufs, valueChars)
@@ -71,11 +77,11 @@ fun OutputMeters(
 
         val gr = meter.limiterGainReductionDb.coerceIn(0f, 12f)
         val grSegments = (gr / 12f * 12f).toInt()
-        canvas.drawText("GR", textX, 49f, textPaint)
+        val grY = if (compact) 51f else 82f
+        canvas.drawText("GR", textX, grY + 9f, textPaint)
         VisualizerUtils.run {
-            drawSegmentsFromRight(size.width - 3f, 40f, size.width * 0.25f, 10f, 12, grSegments, GainBoyColors.Amber, 1f)
-        }
-    }
+            drawSegmentsFromRight(size.width - 3f, grY, size.width * 0.25f, 8f, 12, grSegments, GainBoyColors.Amber, 1f)
+        }    }
 }
 
 private fun writeNumber(value: Float, target: CharArray): Int {
