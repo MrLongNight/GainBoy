@@ -22,6 +22,7 @@ import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.service.DspEngineBridge
 import io.github.mrlongnight.gainboy.service.PlaybackService
 import java.util.concurrent.Executor
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 /** Coordinates slow player state, persistence, Media3 transport, and a separate foreground meter loop. */
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = DspPreferencesRepository(application)
@@ -50,6 +52,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var pendingStartIndex = 0
     private var meteringJob: Job? = null
     private var analysisJob: Job? = null
+    private val savedQueueRestorePolicy = SavedQueueRestorePolicy()
+    private var userSelectedQueue = false
     private val mainExecutor = Executor { Handler(Looper.getMainLooper()).post(it) }
     private val controllerFuture = MediaController.Builder(
         application,
@@ -85,6 +89,23 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         viewModelScope.launch {
+            repository.lastTrackUris.collect { savedUris ->
+                if (!savedQueueRestorePolicy.shouldRestore(savedUris, userSelectedQueue)) return@collect
+                val resolver = getApplication<Application>().contentResolver
+                val restoredItems = withContext(Dispatchers.IO) {
+                    savedUris.mapNotNull { raw ->
+                        runCatching { Uri.parse(raw) }.getOrNull()?.let { uri ->
+                            runCatching {
+                                resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            runCatching { uri.toGainBoyMediaItem(resolver) }.getOrNull()
+                        }
+                    }
+                }
+                if (!userSelectedQueue && restoredItems.isNotEmpty()) queueMediaItems(restoredItems, 0)
+            }
+        }
+        viewModelScope.launch {
             while (isActive) {
                 updatePlayerUi()
                 delay(250L)
@@ -114,6 +135,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun next() { controller?.seekToNextMediaItem() }
     fun loadTracks(uris: List<Uri>) {
         if (uris.isEmpty()) return
+        userSelectedQueue = true
         val resolver = getApplication<Application>().contentResolver
         uris.forEach { uri ->
             runCatching {
@@ -129,6 +151,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun showAudioFolders() = audioLibraryController.showFolders()
     fun playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int) {
         if (tracks.isEmpty()) return
+        userSelectedQueue = true
         val items = tracks.map { it.toMediaItem() }
         queueMediaItems(items, startIndex.coerceIn(0, items.lastIndex))
         viewModelScope.launch { repository.saveLastTrackUris(tracks.map { it.uri.toString() }) }
@@ -152,9 +175,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun setActiveTab(tab: PlayerTab) {
         _uiState.update { it.copy(activeTab = tab) }
-    }
-    fun setAnalysisStatus(status: String?) {
-        _uiState.update { it.copy(analysisStatus = status) }
     }
     fun analyzeCurrentTrack() {
         val uri = controller?.currentMediaItem?.localConfiguration?.uri

@@ -20,7 +20,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
+import io.github.mrlongnight.gainboy.dsp.model.DspMetering
 import io.github.mrlongnight.gainboy.ui.controls.TactileChip
+import io.github.mrlongnight.gainboy.ui.visualizer.OutputMeters
 import io.github.mrlongnight.gainboy.ui.state.PlayerUiState
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
 import io.github.mrlongnight.gainboy.ui.state.WaveformState
@@ -33,6 +35,7 @@ fun WaveformDeck(
     state: PlayerUiState,
     waveform: WaveformState,
     viewModel: PlayerViewModel,
+    meteringProvider: () -> DspMetering,
     modifier: Modifier = Modifier
 ) {
     val duration = state.durationMs.coerceAtLeast(0L)
@@ -46,6 +49,7 @@ fun WaveformDeck(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            OutputMeters(meteringProvider = meteringProvider, compact = true)
             Text(state.trackTitle, color = GainBoyColors.Text, maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(formatDeckTime(state.positionMs), color = GainBoyColors.Olive)

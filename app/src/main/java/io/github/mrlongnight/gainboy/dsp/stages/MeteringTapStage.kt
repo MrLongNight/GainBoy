@@ -5,6 +5,7 @@ import io.github.mrlongnight.gainboy.dsp.model.DspMetering
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.sqrt
 import kotlin.math.log10
 
@@ -31,6 +32,9 @@ class MeteringTapStage : DspStage {
     private var writeTarget = second
     @Volatile private var enabled = true
     private var channelCount = 2
+    private var sampleRate = 48000
+    private var shortTermPower = 0.0
+    private var shortTermInitialized = false
     private var inputPeakL = 0f; private var inputPeakR = 0f
     private var inputSumL = 0.0; private var inputSumR = 0.0
     private var inputFrames = 0
@@ -63,12 +67,14 @@ class MeteringTapStage : DspStage {
     }
 
     override fun configure(sampleRate: Int, channelCount: Int) {
+        this.sampleRate = sampleRate.coerceAtLeast(8000)
         this.channelCount = channelCount.coerceIn(1, 2)
-        fft.configure(sampleRate)
+        fft.configure(this.sampleRate)
         reset()
     }
     override fun reset() {
         inputPeakL = 0f; inputPeakR = 0f; inputSumL = 0.0; inputSumR = 0.0; inputFrames = 0
+        shortTermPower = 0.0; shortTermInitialized = false
         fft.reset()
     }
 
@@ -94,8 +100,16 @@ class MeteringTapStage : DspStage {
         target.inputRmsR = if (inputFrames > 0) sqrt(inputSumR / inputFrames).toFloat() else 0f
         target.outputRmsL = sqrt(sumL / frameCount).toFloat()
         target.outputRmsR = sqrt(sumR / frameCount).toFloat()
-        val rms = sqrt((sumL + sumR) / (2.0 * frameCount)).coerceAtLeast(1e-6)
-        target.shortTermLufs = (20.0 * log10(rms) - 0.691).toFloat()
+        val blockPower = (sumL + sumR) / (2.0 * frameCount)
+        val smoothing = 1.0 - exp(-frameCount.toDouble() / (sampleRate * SHORT_TERM_SECONDS))
+        if (!shortTermInitialized) {
+            shortTermPower = blockPower
+            shortTermInitialized = true
+        } else {
+            shortTermPower += (blockPower - shortTermPower) * smoothing
+        }
+        val shortTermRms = sqrt(shortTermPower.coerceAtLeast(1e-12))
+        target.shortTermLufs = (20.0 * log10(shortTermRms) - 0.691).toFloat()
         target.limiterGainReductionDb = limiterGrDb; target.agcGainDb = agcGain
         val gains = balancerGains; val freezes = balancerFreeze
         i = 0
@@ -113,4 +127,8 @@ class MeteringTapStage : DspStage {
     }
 
     private fun finite(v: Float) = if (v.isFinite()) v else 0f
+
+    private companion object {
+        const val SHORT_TERM_SECONDS = 3.0
+    }
 }
