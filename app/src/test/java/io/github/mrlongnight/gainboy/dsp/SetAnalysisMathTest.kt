@@ -1,0 +1,45 @@
+package io.github.mrlongnight.gainboy.dsp
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.sin
+
+class SetAnalysisMathTest {
+    @Test fun halfScaleSineReportsRmsPeakHeadroomAndTrim() {
+        val accumulator = SetAnalysisAccumulator()
+        repeat(48000) { index ->
+            accumulator.add((0.5 * sin(2.0 * PI * 1000.0 * index / 48000.0)).toFloat())
+        }
+        val result = accumulator.result(windowsAnalyzed = 3, sampledSeconds = 3f)
+        assertEquals(-9.03f, result.rmsDbfs, 0.08f)
+        assertEquals(-6.02f, result.peakDbfs, 0.02f)
+        assertEquals(6.02f, result.headroomDb, 0.02f)
+        assertEquals(-4.28f, result.recommendedTrimDb, 0.1f)
+        assertEquals(48000L, result.samplesAnalyzed)
+    }
+
+    @Test fun silenceHasSafeFloorAndCappedBoost() {
+        val accumulator = SetAnalysisAccumulator()
+        repeat(100) { accumulator.add(0f) }
+        val result = accumulator.result(1, 0.01f)
+        assertEquals(-120f, result.rmsDbfs, 0f)
+        assertEquals(12f, result.recommendedTrimDb, 0f)
+    }
+
+    @Test fun nonFiniteSamplesAreIgnoredAndTrimIsBounded() {
+        val accumulator = SetAnalysisAccumulator()
+        accumulator.add(Float.NaN)
+        accumulator.add(Float.POSITIVE_INFINITY)
+        repeat(32) { accumulator.add(1.5f) }
+        val result = accumulator.result(1, 0.01f)
+        assertTrue(result.recommendedTrimDb in -12f..12f)
+        assertEquals(32L, result.samplesAnalyzed)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun emptyAnalysisFailsClearly() {
+        SetAnalysisAccumulator().result(0, 0f)
+    }
+}
