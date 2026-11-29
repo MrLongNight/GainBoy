@@ -132,6 +132,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun deleteCustomPreset(id: String) {
+        viewModelScope.launch {
+            repository.saveCustomPresets(_uiState.value.customPresets.filterNot { it.id == id })
+        }
+    }
+
     fun setActiveTab(tab: PlayerTab) {
         _uiState.update { it.copy(activeTab = tab) }
     }
