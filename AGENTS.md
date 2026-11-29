@@ -1,6 +1,7 @@
 # GainBoy Engineering Rules
-## Hard constraints
-- Target at most 300 lines per Kotlin source file; more than 400 lines is a hard failure. Split files before reaching the hard limit.
+## Maintainability guidance
+- Aim for roughly 300 lines or fewer per Kotlin source file. This is a guideline, not a reason to split cohesive code artificially.
+- More than 400 lines is a hard failure; document a structural reason before retaining an oversized file. Split files before reaching the hard limit.
 - Everything under dsp/ is platform-independent Kotlin: no Android, Media3, Compose, or UI imports. The named exceptions are dsp/CustomDspAudioProcessor.kt (Media3 BaseAudioProcessor and minimum audio types) and dsp/SetAudioAnalyzer.kt (Android MediaExtractor/MediaCodec for sampled set decoding). Keep all other dsp/ code platform-independent.
 - Every processBlock() implementation is zero-allocation: no object/array creation, boxing, collection operations that allocate, locks, logging, or I/O. Allocate filter state, delay lines, and scratch buffers in configure().
 - Keep slow uiState separate from high-frequency meteringState. Screens and navigation must not collect/read metering values; visualizers receive provider lambda and read it only in Canvas/draw.
@@ -32,8 +33,8 @@
 | Preferences and serialization | app/src/main/java/io/github/mrlongnight/gainboy/data/DspPreferenceKeys.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/DspPresetSerializer.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/DspPreferencesRepository.kt (P3) |
 | Audio library and waveform sampling | app/src/main/java/io/github/mrlongnight/gainboy/data/AudioLibraryRepository.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/AudioWaveformRepository.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/AudioWaveformWindowPlanner.kt (local library and deck waveform) |
 | Player UI and metering state | app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerUiState.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt (P3/P6) |
-| Player feature controllers | app/src/main/java/io/github/mrlongnight/gainboy/ui/state/AudioLibraryController.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/state/WaveformController.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/state/MediaItemFactory.kt (library, waveform and queue item state) |
-| Theme | app/src/main/java/io/github/mrlongnight/gainboy/ui/theme/ (P4a) |
+| Player feature controllers | app/src/main/java/io/github/mrlongnight/gainboy/ui/state/AudioLibraryController.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/state/WaveformController.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/state/MediaItemFactory.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SavedQueueRestorePolicy.kt (library, waveform and initial saved-queue restoration) |
+| Theme | app/src/main/java/io/github/mrlongnight/gainboy/ui/theme/Color.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/theme/Type.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/theme/Theme.kt (P4a) |
 | Shared controls and preset bar | app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/CommonControls.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/PresetBar.kt (P4a) |
 | EQ and limiter controls | app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/StaticEqPanel.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/LookaheadLimiterPanel.kt (P4a) |
 | Dynamics controls | app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/DynamicBalancerPanel.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/SidechainAgcPanel.kt (P4b) |
@@ -43,5 +44,7 @@
 | Set analysis | app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt; app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMath.kt; app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisResult.kt (P6; Android decoder adapter is a named platform exception) |
 | DSP tests | app/src/test/java/io/github/mrlongnight/gainboy/dsp/BiquadFilterTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/StaticEqStageTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/LookaheadLimiterStageTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/DspChainTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/FftEngineTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/DynamicBalancerStageTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/SidechainAgcStageTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessorTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/MeteringTapStageTest.kt (P1a/P1b/P2/P5) |
 | Serializer tests | app/src/test/java/io/github/mrlongnight/gainboy/data/DspPresetSerializerTest.kt (P3) |
+| Saved-queue policy tests | app/src/test/java/io/github/mrlongnight/gainboy/ui/state/SavedQueueRestorePolicyTest.kt (P3) |
+| Architecture audit | app/src/test/java/io/github/mrlongnight/gainboy/GainBoyArchitectureAuditTest.kt (P6 source-boundary, realtime-path, lifecycle, build and routing-map checks) |
 | Set-analysis tests | app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMathTest.kt (P6) |
 | Audio waveform planner tests | app/src/test/java/io/github/mrlongnight/gainboy/data/AudioWaveformWindowPlannerTest.kt |
