@@ -1,7 +1,7 @@
 # GainBoy Engineering Rules
 ## Hard constraints
 - Target at most 300 lines per Kotlin source file; more than 400 lines is a hard failure. Split files before reaching the hard limit.
-- Everything under dsp/ is platform-independent Kotlin: no Android, Media3, Compose, or UI imports. The sole named exception is dsp/CustomDspAudioProcessor.kt, which may import Media3 BaseAudioProcessor and the minimum required Media3 audio types.
+- Everything under dsp/ is platform-independent Kotlin: no Android, Media3, Compose, or UI imports. The named exceptions are dsp/CustomDspAudioProcessor.kt (Media3 BaseAudioProcessor and minimum audio types) and dsp/SetAudioAnalyzer.kt (Android MediaExtractor/MediaCodec for sampled set decoding). Keep all other dsp/ code platform-independent.
 - Every processBlock() implementation is zero-allocation: no object/array creation, boxing, collection operations that allocate, locks, logging, or I/O. Allocate filter state, delay lines, and scratch buffers in configure().
 - Keep slow uiState separate from high-frequency meteringState. Screens and navigation must not collect/read metering values; visualizers receive provider lambda and read it only in Canvas/draw.
 - Preserve 1:1 naming correspondence between DSP stages, their UI controls/visualizers where applicable, and matching pure-JVM tests.
@@ -37,6 +37,7 @@
 | Dynamics controls | app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/DynamicBalancerPanel.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/SidechainAgcPanel.kt (P4b) |
 | Deck, rack and app navigation | app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/PlayerScreen.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/RackScreen.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/AppRoot.kt (P4a/P4b/P5) |
 | Live visualizers | app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/VisualizerUtils.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/SpectrumVisualizer.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/DynamicBalancerMeter.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/OutputMeters.kt (P5) |
-| Set analysis | app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt (P6) |
+| Set analysis | app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt; app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMath.kt; app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisResult.kt (P6; Android decoder adapter is a named platform exception) |
 | DSP tests | app/src/test/java/io/github/mrlongnight/gainboy/dsp/ (P1a/P1b/P2) |
 | Serializer tests | app/src/test/java/io/github/mrlongnight/gainboy/data/DspPresetSerializerTest.kt (P3) |
+| Set-analysis math tests | app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMathTest.kt (P6) |

@@ -18,7 +18,5 @@ jobs:
           gradle-version: '8.11.1'
       - name: Generate Gradle wrapper
         run: gradle wrapper --gradle-version 8.11.1
-      - name: Build debug APK
-        run: ./gradlew assembleDebug
-      - name: Run unit tests
-        run: ./gradlew testDebugUnitTest
+      - name: Build debug/release and run unit tests
+        run: ./gradlew assembleDebug assembleRelease testDebugUnitTest

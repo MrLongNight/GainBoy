@@ -1,4 +1,9 @@
--keepattributes *Annotation*,Signature
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 -keepclassmembers class kotlinx.serialization.** { *** Companion; }
 -keepclasseswithmembers class **$$serializer { *; }
 -keepclassmembers enum * { public static **[] values(); public static ** valueOf(java.lang.String); }
+-keep @kotlinx.serialization.Serializable class io.github.mrlongnight.gainboy.dsp.model.** { *; }
+-keep class io.github.mrlongnight.gainboy.dsp.model.**$$serializer { *; }
+-keep class io.github.mrlongnight.gainboy.dsp.CustomDspAudioProcessor { *; }
+-keep class io.github.mrlongnight.gainboy.service.PlaybackService { *; }
+-keep class androidx.media3.session.MediaSessionService { *; }
