@@ -28,16 +28,24 @@ import java.util.concurrent.Executor
 class MainActivity:ComponentActivity(){
  private var controller:MediaController?=null
  private var future:com.google.common.util.concurrent.ListenableFuture<MediaController>?=null
+ private var pendingTrack:Uri?=null
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
   val token=SessionToken(this,ComponentName(this,PlaybackService::class.java))
-  future=MediaController.Builder(this,token).buildAsync().also{f->f.addListener({if(!isFinishing)controller=f.get()},Executor{it.run()})}
+  future=MediaController.Builder(this,token).buildAsync().also{f->
+   f.addListener({if(!isFinishing&&!isDestroyed){controller=f.get();pendingTrack?.let{loadTrack(it);pendingTrack=null}}},Executor{it.run()})
+  }
   DspEngineBridge.setMeteringActive(true)
   setContent{MaterialTheme{SmokeTestScreen(::chooseTrack,::togglePlayback)}}
  }
- private fun chooseTrack(uri:Uri){controller?.setMediaItem(MediaItem.fromUri(uri));controller?.prepare()}
+ private fun chooseTrack(uri:Uri){if(controller==null)pendingTrack=uri else loadTrack(uri)}
+ private fun loadTrack(uri:Uri){controller?.setMediaItem(MediaItem.fromUri(uri));controller?.prepare()}
  private fun togglePlayback(){controller?.let{if(it.isPlaying)it.pause() else it.play()}}
- override fun onDestroy(){future?.let{MediaController.releaseFuture(it)};controller=null;super.onDestroy()}
+ override fun onDestroy(){
+  DspEngineBridge.setMeteringActive(false)
+  future?.let{MediaController.releaseFuture(it)}
+  controller=null;pendingTrack=null;super.onDestroy()
+ }
 }
 @Composable private fun SmokeTestScreen(onChoose:(Uri)->Unit,onToggle:()->Unit){
  var bypass by remember{mutableStateOf(false)};var gain by remember{mutableFloatStateOf(0f)}
