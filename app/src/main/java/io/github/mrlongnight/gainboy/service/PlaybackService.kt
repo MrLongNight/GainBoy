@@ -28,6 +28,6 @@ class PlaybackService:MediaSessionService(){
  override fun onDestroy(){session?.release();session=null;player?.release();player=null;super.onDestroy()}
  private class DspRenderersFactory(context:Context,private val processor:CustomDspAudioProcessor):DefaultRenderersFactory(context){
   override fun buildAudioSink(context:Context,enableFloatOutput:Boolean,enableAudioOutputPlaybackParameters:Boolean):AudioSink=
-   DefaultAudioSink.Builder(context).setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioOutputPlaybackParameters).setAudioProcessors(arrayOf<AudioProcessor>(processor)).build()
+   DefaultAudioSink.Builder(context).setEnableFloatOutput(false).setAudioProcessors(arrayOf<AudioProcessor>(processor)).build()
  }
 }
