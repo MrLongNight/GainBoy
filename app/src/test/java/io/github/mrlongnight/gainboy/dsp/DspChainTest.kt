@@ -40,4 +40,32 @@ class DspChainTest {
         val snapshot = chain.readMeteringSnapshot()
         assertTrue(snapshot.fftBins.size == 64); assertTrue(snapshot.balancerGainsDb.size == 5)
     }
+    @Test fun bypassClearsDelayedAudioBeforeProcessingResumes() {
+        val limiter = LookaheadLimiterSettings(ceilingDbtp = -1f, lookaheadMs = 10f)
+        val chain = DspChain(DspSettings(limiter = limiter))
+        chain.configure(48000, 2)
+
+        val warmLeft = FloatArray(1024)
+        val warmRight = FloatArray(1024)
+        warmLeft[900] = 0.75f
+        warmRight[900] = 0.75f
+        chain.processBlock(warmLeft, warmRight, warmLeft.size)
+
+        val bypassLeft = floatArrayOf(0.125f, -0.25f, 0.5f, -0.75f)
+        val bypassRight = floatArrayOf(-0.125f, 0.25f, -0.5f, 0.75f)
+        val expectedLeft = bypassLeft.copyOf()
+        val expectedRight = bypassRight.copyOf()
+        chain.updateSettings(DspSettings(masterBypass = true, limiter = limiter))
+        chain.processBlock(bypassLeft, bypassRight, bypassLeft.size)
+        assertArrayEquals(expectedLeft, bypassLeft, 0f)
+        assertArrayEquals(expectedRight, bypassRight, 0f)
+
+        chain.updateSettings(DspSettings(limiter = limiter))
+        val afterBypassLeft = FloatArray(1024)
+        val afterBypassRight = FloatArray(1024)
+        chain.processBlock(afterBypassLeft, afterBypassRight, afterBypassLeft.size)
+        assertTrue("pre-bypass samples leaked out after bypass", afterBypassLeft.all { kotlin.math.abs(it) < 1e-6f })
+        assertTrue("pre-bypass samples leaked out after bypass", afterBypassRight.all { kotlin.math.abs(it) < 1e-6f })
+    }
+
 }
