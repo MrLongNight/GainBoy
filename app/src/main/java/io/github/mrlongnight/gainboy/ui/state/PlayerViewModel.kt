@@ -41,7 +41,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var lastWaveformUri: String? = null
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
-    private val _meteringState = MutableStateFlow(DspMetering())
+    private val _meteringState = MutableStateFlow(DspMetering.EMPTY)
     val meteringState: StateFlow<DspMetering> = _meteringState.asStateFlow()
     private var controller: MediaController? = null
     private var cleared = false
@@ -195,7 +195,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             meteringJob?.cancel()
             meteringJob = null
             DspEngineBridge.setMeteringActive(false)
-            _meteringState.value = DspMetering()
+            _meteringState.value = DspMetering.EMPTY
         }
     }
     override fun onCleared() {

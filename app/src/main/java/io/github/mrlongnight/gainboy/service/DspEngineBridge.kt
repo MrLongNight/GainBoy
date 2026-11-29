@@ -11,10 +11,8 @@ object DspEngineBridge{
  fun currentSettings()=settings.get()
  fun setMeteringActive(value:Boolean){active.set(value);chain.get()?.setMeteringActive(value)}
  fun isMeteringActive()=active.get()
- fun readMeteringSnapshot():DspMetering{
-  val s=chain.get()?.readMeteringSnapshot()?:return DspMetering()
-  return DspMetering(fftBins=s.fftBins.toList(),inputPeakL=s.inputPeakL,inputPeakR=s.inputPeakR,outputPeakL=s.outputPeakL,outputPeakR=s.outputPeakR,inputRmsL=s.inputRmsL,inputRmsR=s.inputRmsR,outputRmsL=s.outputRmsL,outputRmsR=s.outputRmsR,shortTermLufs=s.shortTermLufs,limiterGainReductionDb=s.limiterGainReductionDb,agcGainDb=s.agcGainDb,balancerGainsDb=s.balancerGainsDb.toList(),breakFreeze=s.breakFreeze,bandKillFreeze=s.bandKillFreeze.toList())
- }
+ fun readMeteringSnapshot():DspMetering =
+  chain.get()?.readMeteringSnapshot() ?: DspMetering.EMPTY
  internal fun attachChain(value:DspChain){chain.set(value);value.updateSettings(settings.get());value.setMeteringActive(active.get())}
  internal fun detachChain(value:DspChain){chain.compareAndSet(value,null)}
 }
