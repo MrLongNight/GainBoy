@@ -29,8 +29,8 @@
 | DSP chain/orchestration | app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt (P1a/P1b) |
 | Media3 DSP adapter | app/src/main/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessor.kt (P2; only DSP platform-import exception) |
 | Playback service and engine bridge | app/src/main/java/io/github/mrlongnight/gainboy/service/PlaybackService.kt; app/src/main/java/io/github/mrlongnight/gainboy/service/DspEngineBridge.kt (P2) |
-| Preferences and serialization | app/src/main/java/io/github/mrlongnight/gainboy/data/ (P3) |
-| Player UI and metering state | app/src/main/java/io/github/mrlongnight/gainboy/ui/state/ (P3) |
+| Preferences and serialization | app/src/main/java/io/github/mrlongnight/gainboy/data/DspPreferenceKeys.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/DspPresetSerializer.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/DspPreferencesRepository.kt (P3) |
+| Player UI and metering state | app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerUiState.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt (P3/P6) |
 | Theme | app/src/main/java/io/github/mrlongnight/gainboy/ui/theme/ (P4a) |
 | Shared controls and preset bar | app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/CommonControls.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/PresetBar.kt (P4a) |
 | EQ and limiter controls | app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/StaticEqPanel.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/LookaheadLimiterPanel.kt (P4a) |
@@ -38,6 +38,6 @@
 | Deck, rack and app navigation | app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/PlayerScreen.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/RackScreen.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/AppRoot.kt (P4a/P4b/P5) |
 | Live visualizers | app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/VisualizerUtils.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/SpectrumVisualizer.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/DynamicBalancerMeter.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/OutputMeters.kt (P5) |
 | Set analysis | app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt; app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMath.kt; app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisResult.kt (P6; Android decoder adapter is a named platform exception) |
-| DSP tests | app/src/test/java/io/github/mrlongnight/gainboy/dsp/ (P1a/P1b/P2) |
+| DSP tests | app/src/test/java/io/github/mrlongnight/gainboy/dsp/BiquadFilterTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/StaticEqStageTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/LookaheadLimiterStageTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/DspChainTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/FftEngineTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/DynamicBalancerStageTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/SidechainAgcStageTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessorTest.kt (P1a/P1b/P2) |
 | Serializer tests | app/src/test/java/io/github/mrlongnight/gainboy/data/DspPresetSerializerTest.kt (P3) |
-| Set-analysis math tests | app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMathTest.kt (P6) |
+| Set-analysis tests | app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMathTest.kt (P6) |

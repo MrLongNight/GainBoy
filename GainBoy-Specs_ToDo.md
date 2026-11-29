@@ -219,3 +219,90 @@ Aufgaben:
    - `AGENTS.md` Routing Map vollständig aktuell.
 
 Gate: `./gradlew assembleDebug assembleRelease testDebugUnitTest` komplett grün.
+
+
+---
+
+## Verifizierter Implementierungsstand – 29.11.2026, 08:36 MEZ
+
+| Phase | Ergebnis |
+|---|---|
+| P0 | Erledigt – Fundament und Debug-Build erfolgreich |
+| P1a | Erledigt – DSP-Basis und Pure-JVM-Tests erfolgreich |
+| P1b | Erledigt – FFT, Dynamic Balancer, Sidechain-AGC und Pure-JVM-Tests erfolgreich |
+| P2 | Implementierung und automatisierte Build-/Unit-Test-Gates erfolgreich; **manueller Hörtest auf echtem Gerät steht noch aus** |
+| P3 | Erledigt – Persistenz, Serializer und Dual-State-ViewModel; Tests erfolgreich |
+| P4a | Erledigt – Deck, Rack, Presets, EQ und Limiter; Build-/Unit-Test-Gate erfolgreich |
+| P4b | Erledigt – Dynamic-Balancer- und AGC-Panels; Build-/Unit-Test-Gate erfolgreich |
+| P5 | Erledigt – Spectrum-, 5-Band- und Output-Visualizer; Build-/Unit-Test-Gate erfolgreich |
+| P6 | Implementierung, Release-Härtung und statischer Architektur-Audit erledigt; vollständiges CI-Gate erfolgreich |
+
+**Letztes CI-Gate:** [Android CI – Run 46234152642](https://github.com/MrLongNight/GainBoy/actions/runs/46234152642), Commit `ba0459ef744b9bf958571cf670b26490905b709f`. Der Workflow führte `./gradlew assembleDebug assembleRelease testDebugUnitTest` aus; der Schritt endete erfolgreich.
+
+### P6 – Audit-Ergebnis
+
+- 51 Kotlin-Dateien geprüft; keine Datei über 300 Zeilen. Längste Datei: `ui/state/PlayerViewModel.kt`, 267 Zeilen.
+- Keine Android-, Media3- oder Compose-Imports in `dsp/math/` oder `dsp/stages/`.
+- Quelltextprüfung aller `processBlock()`-Implementierungen: keine expliziten Objekt-/Array-Allokationen, kein Boxing, keine allokierenden Collection-Operationen, Locks, Logs oder I/O im Audio-Callback.
+- Canvas-Draw-Blöcke verwenden vorgehaltene Meter-Snapshots, `remember`-Puffer und `TextPaint`; keine expliziten Heap-Puffer-Allokationen im Draw-Block.
+- Release-Log-Suche nach `Log.d`, `Log.v`, `Log.i`, `println(`, `System.out` und `Timber.`: keine Treffer.
+- Routing Map in `AGENTS.md` auf konkrete Dateien und Tests aktualisiert.
+- Die Allokationsaussage ist ein statischer Source-Audit, keine Messung mit einem Runtime-Allocation-Profiler.
+
+### Vollständige Kotlin-Dateiliste und Zeilenanzahl
+
+| Datei | Zeilen |
+|---|---:|
+| `app/src/main/java/io/github/mrlongnight/gainboy/data/DspPreferenceKeys.kt` | 10 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/data/DspPreferencesRepository.kt` | 82 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/data/DspPresetSerializer.kt` | 27 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessor.kt` | 41 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt` | 82 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/PcmCodec.kt` | 13 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMath.kt` | 43 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisResult.kt` | 12 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt` | 151 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/math/BiquadFilter.kt` | 105 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/math/FftEngine.kt` | 144 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspMetering.kt` | 19 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspPresets.kt` | 16 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspSettings.kt` | 59 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/DspStage.kt` | 11 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/DynamicBalancerStage.kt` | 130 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/LookaheadLimiterStage.kt` | 74 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/MeteringTapStage.kt` | 112 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/SidechainAgcStage.kt` | 70 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/StaticEqStage.kt` | 80 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/service/DspEngineBridge.kt` | 20 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/service/PlaybackService.kt` | 33 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/MainActivity.kt` | 22 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/CommonControls.kt` | 48 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/DynamicBalancerPanel.kt` | 60 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/LookaheadLimiterPanel.kt` | 18 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/PresetBar.kt` | 49 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/SidechainAgcPanel.kt` | 45 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/StaticEqPanel.kt` | 31 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/AppRoot.kt` | 48 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/PlayerScreen.kt` | 67 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/RackScreen.kt` | 65 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerUiState.kt` | 31 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt` | 267 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/theme/Color.kt` | 7 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/theme/Theme.kt` | 12 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/theme/Type.kt` | 15 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/DynamicBalancerMeter.kt` | 100 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/OutputMeters.kt` | 100 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/SpectrumVisualizer.kt` | 60 |
+| `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/VisualizerUtils.kt` | 81 |
+| `app/src/test/java/io/github/mrlongnight/gainboy/data/DspPresetSerializerTest.kt` | 66 |
+| `app/src/test/java/io/github/mrlongnight/gainboy/dsp/BiquadFilterTest.kt` | 35 |
+| `app/src/test/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessorTest.kt` | 63 |
+| `app/src/test/java/io/github/mrlongnight/gainboy/dsp/DspChainTest.kt` | 43 |
+| `app/src/test/java/io/github/mrlongnight/gainboy/dsp/DynamicBalancerStageTest.kt` | 80 |
+| `app/src/test/java/io/github/mrlongnight/gainboy/dsp/FftEngineTest.kt` | 27 |
+| `app/src/test/java/io/github/mrlongnight/gainboy/dsp/LookaheadLimiterStageTest.kt` | 25 |
+| `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMathTest.kt` | 45 |
+| `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SidechainAgcStageTest.kt` | 31 |
+| `app/src/test/java/io/github/mrlongnight/gainboy/dsp/StaticEqStageTest.kt` | 25 |
+
+**Verbleibender manueller Schritt:** P2-Hörtest auf einem echten Android-Gerät (Background-Playback, Seeking ohne Knacksen, Kopfhörer-Abziehen pausiert, Gain/Limiter hörbar sauber). Erst nach diesem Test ist auch das ursprüngliche P2-Gesamt-Gate vollständig erfüllt.
