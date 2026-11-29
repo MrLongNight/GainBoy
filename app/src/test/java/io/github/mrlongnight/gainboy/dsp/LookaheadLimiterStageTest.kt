@@ -20,5 +20,28 @@ class LookaheadLimiterStageTest {
         assertTrue(right.all { it.isFinite() && kotlin.math.abs(it) <= ceiling })
     }
 
+    @Test fun transientKeepsItsWholeLookaheadWindowUnderGainReduction() {
+        val stage = LookaheadLimiterStage()
+        stage.configure(48_000, 2)
+        val left = FloatArray(1_200) { 0.4f }
+        val right = left.copyOf()
+        left[500] = 2f
+        right[500] = 2f
+        val settings = DspSettings(
+            limiter = LookaheadLimiterSettings(
+                ceilingDbtp = -6f,
+                lookaheadMs = 10f,
+                releaseMs = 5f
+            )
+        )
+
+        stage.processBlock(left, right, left.size, settings)
+
+        // At output frame 750 the source frame is 270, still 230 frames before
+        // the transient at 500 and therefore inside its 480-frame lookahead window.
+        assertTrue("left pre-transient frame was not held under gain reduction: ${left[750]}", left[750] < 0.15f)
+        assertTrue("right pre-transient frame was not held under gain reduction: ${right[750]}", right[750] < 0.15f)
+    }
+
     private fun Double.pow(value: Double) = Math.pow(this, value)
 }
