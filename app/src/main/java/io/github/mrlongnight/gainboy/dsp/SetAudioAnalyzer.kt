@@ -86,8 +86,10 @@ class SetAudioAnalyzer {
         val info = MediaCodec.BufferInfo()
         var inputEnded = false
         var outputEnded = false
+        var idlePolls = 0
         while (!outputEnded) {
             currentCoroutineContext().ensureActive()
+            var madeProgress = false
             if (!inputEnded) {
                 val inputIndex = codec.dequeueInputBuffer(DEQUEUE_TIMEOUT_US)
                 if (inputIndex >= 0) {
@@ -103,6 +105,7 @@ class SetAudioAnalyzer {
                         codec.queueInputBuffer(inputIndex, 0, size, sampleTime, 0)
                         extractor.advance()
                     }
+                    madeProgress = true
                 }
             }
 
@@ -110,13 +113,17 @@ class SetAudioAnalyzer {
             when {
                 outputIndex >= 0 -> {
                     val output = codec.getOutputBuffer(outputIndex)
-                    if (output != null && info.size > 0 && info.presentationTimeUs >= startUs && info.presentationTimeUs <= endUs) {
+                    val codecConfig = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
+                    if (output != null && info.size > 0 && !codecConfig &&
+                        info.presentationTimeUs >= startUs && info.presentationTimeUs <= endUs
+                    ) {
                         output.position(info.offset)
                         output.limit(info.offset + info.size)
                         accumulatePcm(output, pcmConfig[0], accumulator)
                     }
                     outputEnded = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                     codec.releaseOutputBuffer(outputIndex, false)
+                    madeProgress = true
                 }
                 outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                     val format = codec.outputFormat
@@ -126,7 +133,12 @@ class SetAudioAnalyzer {
                     if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
                         pcmConfig[1] = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                     }
+                    madeProgress = true
                 }
+            }
+            idlePolls = if (madeProgress) 0 else idlePolls + 1
+            if (idlePolls > MAX_IDLE_POLLS) {
+                throw UnsupportedAudioFormatException("Audio-Decoder liefert keine Daten mehr")
             }
         }
     }
@@ -142,5 +154,6 @@ class SetAudioAnalyzer {
 
     private companion object {
         const val DEQUEUE_TIMEOUT_US = 10_000L
+        const val MAX_IDLE_POLLS = 5_000
     }
 }
