@@ -2,6 +2,7 @@ package io.github.mrlongnight.gainboy.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
@@ -9,16 +10,15 @@ import androidx.datastore.preferences.preferencesDataStore
 import io.github.mrlongnight.gainboy.dsp.model.DspPreset
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -35,6 +35,8 @@ class DspPreferencesRepository(context: Context) {
         extraBufferCapacity = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
+    /** Latest settings that have not been written yet; flushed on close() so the last slider move is never lost. */
+    @Volatile private var unsaved: DspSettings? = null
 
     private val preferences = store.data.catch { error ->
         if (error is IOException) emit(emptyPreferences()) else throw error
@@ -57,23 +59,39 @@ class DspPreferencesRepository(context: Context) {
     }
 
     fun saveDspSettingsDebounced(value: DspSettings) {
+        unsaved = value
         pendingSettings.tryEmit(value)
     }
 
     suspend fun saveCustomPresets(value: List<DspPreset>) {
-        store.edit { it[DspPreferenceKeys.customPresets] = DspPresetSerializer.encodePresets(value) }
+        safeEdit { it[DspPreferenceKeys.customPresets] = DspPresetSerializer.encodePresets(value) }
     }
 
     suspend fun saveLastTrackUris(value: List<String>) {
-        store.edit { it[DspPreferenceKeys.lastTrackUris] = DspPresetSerializer.encodeTrackUris(value) }
+        safeEdit { it[DspPreferenceKeys.lastTrackUris] = DspPresetSerializer.encodeTrackUris(value) }
     }
 
     fun close() {
+        val pending = unsaved
         ioScope.cancel()
+        if (pending != null) {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { saveSettings(pending) }
+        }
     }
 
     private suspend fun saveSettings(value: DspSettings) {
-        store.edit { it[DspPreferenceKeys.dspSettings] = DspPresetSerializer.encodeSettings(value) }
+        val written = safeEdit { it[DspPreferenceKeys.dspSettings] = DspPresetSerializer.encodeSettings(value) }
+        if (written && unsaved === value) unsaved = null
+    }
+
+    /** A failed write must neither crash the process nor terminate the debounced writer loop. */
+    private suspend fun safeEdit(transform: (MutablePreferences) -> Unit): Boolean = try {
+        store.edit { transform(it) }
+        true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        false
     }
 
     private companion object {
