@@ -1,0 +1,78 @@
+package io.github.mrlongnight.gainboy.dsp.stages
+
+import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
+import kotlin.math.sqrt
+import kotlin.math.log10
+
+/** Reusable meter snapshots; arrays are allocated only during construction/configuration. */
+class MeteringTapStage : DspStage {
+    class Snapshot(displayFftBins: Int) {
+        val fftBins = FloatArray(displayFftBins)
+        var inputPeakL = 0f; var inputPeakR = 0f
+        var outputPeakL = 0f; var outputPeakR = 0f
+        var inputRmsL = 0f; var inputRmsR = 0f
+        var outputRmsL = 0f; var outputRmsR = 0f
+        var shortTermLufs = -120f
+        var limiterGainReductionDb = 0f
+    }
+
+    private val first = Snapshot(64)
+    private val second = Snapshot(64)
+    private val published = AtomicReference(first)
+    private var writeTarget = second
+    private var enabled = true
+    private var inputPeakL = 0f; private var inputPeakR = 0f
+    private var inputSumL = 0.0; private var inputSumR = 0.0
+    private var inputFrames = 0
+
+    fun setMeteringEnabled(active: Boolean) { enabled = active }
+    fun readSnapshot(): Snapshot = published.get()
+
+    fun captureInput(left: FloatArray, right: FloatArray, frameCount: Int) {
+        if (!enabled) return
+        var i = 0
+        while (i < frameCount) {
+            val l = abs(finite(left[i])); val r = abs(finite(right[i]))
+            if (l > inputPeakL) inputPeakL = l
+            if (r > inputPeakR) inputPeakR = r
+            inputSumL += l.toDouble() * l; inputSumR += r.toDouble() * r
+            i++
+        }
+        inputFrames += frameCount
+    }
+
+    override fun configure(sampleRate: Int, channelCount: Int) { reset() }
+    override fun reset() {
+        inputPeakL = 0f; inputPeakR = 0f; inputSumL = 0.0; inputSumR = 0.0; inputFrames = 0
+    }
+
+    override fun processBlock(left: FloatArray, right: FloatArray, frameCount: Int, settings: DspSettings) {
+        if (!enabled || frameCount <= 0) return
+        val target = writeTarget
+        var peakL = 0f; var peakR = 0f
+        var sumL = 0.0; var sumR = 0.0
+        var i = 0
+        while (i < frameCount) {
+            val l = abs(finite(left[i])); val r = abs(finite(right[i]))
+            if (l > peakL) peakL = l
+            if (r > peakR) peakR = r
+            sumL += l.toDouble() * l; sumR += r.toDouble() * r
+            i++
+        }
+        target.inputPeakL = inputPeakL; target.inputPeakR = inputPeakR
+        target.outputPeakL = peakL; target.outputPeakR = peakR
+        target.inputRmsL = if (inputFrames > 0) sqrt(inputSumL / inputFrames).toFloat() else 0f
+        target.inputRmsR = if (inputFrames > 0) sqrt(inputSumR / inputFrames).toFloat() else 0f
+        target.outputRmsL = sqrt(sumL / frameCount).toFloat()
+        target.outputRmsR = sqrt(sumR / frameCount).toFloat()
+        val rms = sqrt((sumL + sumR) / (2.0 * frameCount)).coerceAtLeast(1e-6)
+        target.shortTermLufs = (20.0 * log10(rms) - 0.691).toFloat()
+        published.set(target)
+        writeTarget = if (target === first) second else first
+        inputPeakL = 0f; inputPeakR = 0f; inputSumL = 0.0; inputSumR = 0.0; inputFrames = 0
+    }
+
+    private fun finite(v: Float) = if (v.isFinite()) v else 0f
+}
