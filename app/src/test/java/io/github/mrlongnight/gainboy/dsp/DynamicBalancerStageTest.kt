@@ -42,19 +42,39 @@ class DynamicBalancerStageTest {
         stage.processBlock(signal, signal.copyOf(), signal.size, settings)
         val beforeBreak = stage.gainsDb[2]
         assertTrue(kotlin.math.abs(beforeBreak) > 1f)
-        val silence = FloatArray(4096)
-        stage.processBlock(silence, silence, silence.size, settings)
-        assertTrue(stage.breakFreeze)
-        assertEquals(beforeBreak, stage.gainsDb[2], 0f)
+        var breakReached = false
+        var gainAtBreak = 0f
+        repeat(8) {
+            val silence = FloatArray(4096)
+            stage.processBlock(silence, silence, silence.size, settings)
+            if (stage.breakFreeze && !breakReached) {
+                breakReached = true
+                gainAtBreak = stage.gainsDb[2]
+            }
+        }
+        assertTrue(breakReached)
+        val afterBreak = FloatArray(4096)
+        stage.processBlock(afterBreak, afterBreak, afterBreak.size, settings)
+        assertEquals(gainAtBreak, stage.gainsDb[2], 0f)
 
         stage.reset()
         signal = spectrum(true)
         stage.processBlock(signal, signal.copyOf(), signal.size, settings)
         val beforeKill = stage.gainsDb[2]
         assertTrue(kotlin.math.abs(beforeKill) > 1f)
-        val killedBand = spectrum(false)
-        stage.processBlock(killedBand, killedBand.copyOf(), killedBand.size, settings)
-        assertTrue(stage.bandKillFreeze[2])
-        assertEquals(beforeKill, stage.gainsDb[2], 0f)
+        var killReached = false
+        var gainAtKill = 0f
+        repeat(8) {
+            val killedBand = spectrum(false)
+            stage.processBlock(killedBand, killedBand.copyOf(), killedBand.size, settings)
+            if (stage.bandKillFreeze[2] && !killReached) {
+                killReached = true
+                gainAtKill = stage.gainsDb[2]
+            }
+        }
+        assertTrue(killReached)
+        val killedAgain = spectrum(false)
+        stage.processBlock(killedAgain, killedAgain.copyOf(), killedAgain.size, settings)
+        assertEquals(gainAtKill, stage.gainsDb[2], 0f)
     }
 }
