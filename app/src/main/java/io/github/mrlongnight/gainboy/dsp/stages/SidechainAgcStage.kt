@@ -47,7 +47,8 @@ class SidechainAgcStage : DspStage {
         val rms = sqrt(sum / (frameCount * 2.0)).coerceAtLeast(1e-6)
         val levelDb = (20.0 * log10(rms)).toFloat()
         if (!levelDb.isFinite() || levelDb < p.freezeThresholdDb) return
-        val targetDb = (p.targetRmsDb - levelDb).coerceIn(0f, p.maxBoostDb.coerceIn(0f, 18f))
+        val targetLevelDb = (p.targetRmsDb + p.targetLufs - 3f) * 0.5f
+        val targetDb = (targetLevelDb - levelDb).coerceIn(0f, p.maxBoostDb.coerceIn(0f, 18f))
         val targetGain = 10f.pow(targetDb / 20f)
         val attackMs = p.attackMs.coerceIn(50f, 5000f)
         val releaseMs = p.releaseMs.coerceIn(100f, 10000f)

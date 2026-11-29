@@ -25,7 +25,7 @@ class DynamicBalancerStageTest {
     @Test fun breakAndBandKillFreezeAreReported() {
         val stage = DynamicBalancerStage()
         stage.configure(48000, 2)
-        val settings = DspSettings(dynamicBalancer = DynamicBalancerSettings(enabled = true, breakFreezeThresholdDb = -48f))
+        val settings = DspSettings(dynamicBalancer = DynamicBalancerSettings(enabled = true, breakFreezeThresholdDb = -48f, bandKillFreezeThresholdDb = -12f))
         val silence = FloatArray(4096)
         stage.processBlock(silence, silence, silence.size, settings)
         assertTrue(stage.breakFreeze)

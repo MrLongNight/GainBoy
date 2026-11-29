@@ -16,6 +16,7 @@ class DynamicBalancerStage : DspStage {
     private val renderL = Array(4) { LinkwitzRileyCrossover() }
     private val renderR = Array(4) { LinkwitzRileyCrossover() }
     private val bandEnergy = DoubleArray(5)
+    private val levelsDb = FloatArray(5)
     private val baselineDb = FloatArray(5) { -60f }
     private val baselineReady = BooleanArray(5)
     private val gainsLinear = FloatArray(5) { 1f }
@@ -74,13 +75,12 @@ class DynamicBalancerStage : DspStage {
         val overallDb = db(sqrt(total / (frameCount * 2.0)).toFloat())
         breakFreeze = overallDb < p.breakFreezeThresholdDb
         var meanDb = 0f
-        val levels = FloatArray(5)
         i = 0
         while (i < 5) {
-            levels[i] = db(sqrt(bandEnergy[i] / (frameCount * 2.0)).toFloat())
-            meanDb += levels[i] * 0.2f
-            if (!baselineReady[i]) { baselineDb[i] = levels[i]; baselineReady[i] = true }
-            val killed = levels[i] < baselineDb[i] + p.bandKillFreezeThresholdDb
+            levelsDb[i] = db(sqrt(bandEnergy[i] / (frameCount * 2.0)).toFloat())
+            meanDb += levelsDb[i] * 0.2f
+            if (!baselineReady[i]) { baselineDb[i] = levelsDb[i]; baselineReady[i] = true }
+            val killed = levelsDb[i] < baselineDb[i] + p.bandKillFreezeThresholdDb
             bandKillFreeze[i] = killed
             i++
         }
@@ -90,8 +90,8 @@ class DynamicBalancerStage : DspStage {
             i = 0
             while (i < 5) {
                 if (!bandKillFreeze[i]) {
-                    baselineDb[i] += (levels[i] - baselineDb[i]) * 0.001f
-                    val target = (meanDb + safeTarget(p, i) - levels[i]) * p.strength.coerceIn(0f, 1f)
+                    baselineDb[i] += (levelsDb[i] - baselineDb[i]) * 0.001f
+                    val target = (meanDb + safeTarget(p, i) - levelsDb[i]) * p.strength.coerceIn(0f, 1f)
                     val targetDb = target.coerceIn(-12f, 12f)
                     val coeff = if (targetDb < gainsDb[i]) attack else release
                     gainsDb[i] += (targetDb - gainsDb[i]) * coeff
@@ -102,19 +102,21 @@ class DynamicBalancerStage : DspStage {
         }
         i = 0
         while (i < frameCount) {
-            var l = finite(left[i]); var r = if (channelCount > 1) finite(right[i]) else l
-            var sumL = 0f; var sumR = 0f
+            val originalL = finite(left[i]); val originalR = if (channelCount > 1) finite(right[i]) else originalL
+            var l = originalL; var r = originalR
+            var correctionL = 0f; var correctionR = 0f
             var split = 0
             while (split < 4) {
                 val lowL = renderL[split].processLow(l); val highL = renderL[split].processHigh(l)
                 val lowR = renderR[split].processLow(r); val highR = renderR[split].processHigh(r)
-                sumL += lowL * gainsLinear[split]; sumR += lowR * gainsLinear[split]
+                val deltaGain = gainsLinear[split] - 1f
+                correctionL += lowL * deltaGain; correctionR += lowR * deltaGain
                 l = highL; r = highR
                 split++
             }
-            sumL += l * gainsLinear[4]; sumR += r * gainsLinear[4]
-            left[i] = finite(sumL)
-            if (channelCount > 1) right[i] = finite(sumR)
+            correctionL += l * (gainsLinear[4] - 1f); correctionR += r * (gainsLinear[4] - 1f)
+            left[i] = finite(originalL + correctionL)
+            if (channelCount > 1) right[i] = finite(originalR + correctionR)
             i++
         }
     }
