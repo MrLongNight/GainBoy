@@ -16,6 +16,11 @@ class FftEngineTest {
         assertTrue(fft.windowsProcessed == 1L)
     }
 
+    @Test fun firstFifteenLogBinsCoverTheTwentyToOneHundredHertzSubBassRange() {
+        val upperEdgeHz = 20.0 * Math.pow(1000.0, FftEngine.SUB_BASS_DISPLAY_BINS.toDouble() / 64.0)
+        assertTrue("sub-bass boundary should be approximately 100 Hz: " + upperEdgeHz, upperEdgeHz in 100.0..102.0)
+    }
+
     @Test fun detectsOneKilohertzTone() {
         val fft = FftEngine()
         fft.configure(48000)

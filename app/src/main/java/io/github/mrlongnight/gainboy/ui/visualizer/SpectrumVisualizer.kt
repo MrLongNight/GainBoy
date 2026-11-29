@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.mrlongnight.gainboy.dsp.math.FftEngine
 import io.github.mrlongnight.gainboy.dsp.model.DspMetering
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
 import kotlinx.coroutines.isActive
@@ -43,7 +44,7 @@ fun SpectrumVisualizer(
             val filled = VisualizerUtils.dbToSegments(db, 12)
             val hold = peakHold[index]
             peakHold[index] = if (filled > hold) filled.toFloat() else max(0f, hold - 0.12f)
-            val color = if (index < 10) GainBoyColors.Olive else GainBoyColors.Olive.copy(alpha = 0.82f)
+            val color = if (index < FftEngine.SUB_BASS_DISPLAY_BINS) GainBoyColors.Olive else GainBoyColors.Olive.copy(alpha = 0.82f)
             VisualizerUtils.run {
                 drawSegments(index * barWidth, top, barWidth, barHeight, 12, filled, color)
             }
