@@ -1,28 +1,37 @@
 # GainBoy Engineering Rules
 
 ## Hard constraints
-- Keep Kotlin files below 300 lines where practical; 400 lines is an absolute limit.
-- `dsp/` is pure Kotlin. The only Media3 adapter exception is `CustomDspAudioProcessor.kt`.
-- Every `processBlock()` must be allocation-free: no object allocation, boxing, locks, or logging.
-- Keep slow `uiState` separate from high-frequency `meteringState`. Visualizers read metering only inside Canvas/draw lambdas.
-- Maintain 1:1 naming symmetry between `dsp/stages/`, `ui/controls/`, `ui/visualizer/`, and DSP tests.
-- Update this routing map in the same commit as every added or moved file.
+- Target at most 300 lines per Kotlin source file; more than 400 lines is a hard failure. Split files before reaching the hard limit.
+- Everything under `dsp/` is platform-independent Kotlin: no Android, Media3, Compose, or UI imports. The sole named exception is `dsp/CustomDspAudioProcessor.kt`, which may import Media3 `BaseAudioProcessor` and the minimum required Media3 audio types.
+- Every `processBlock()` implementation is zero-allocation: no object/array creation, boxing, collection operations that allocate, locks, logging, or I/O. Allocate filter state, delay lines, and scratch buffers in `configure()`.
+- Keep slow `uiState` separate from high-frequency `meteringState`. Screens and navigation must not collect/read metering values; visualizers receive a provider lambda and read it only in the Canvas/draw phase.
+- Preserve 1:1 naming correspondence between DSP stages, their UI controls/visualizers where applicable, and matching pure-JVM tests.
+- Update this routing map in the same commit whenever a file is added, moved, or removed.
 
-## Routing map
-- App entry: `MainActivity.kt`
-- DSP contracts: `dsp/model/DspSettings.kt`, `DspMetering.kt`, `DspPresets.kt`
-- DSP math: `dsp/math/`
-- DSP stages and orchestration: `dsp/stages/`, `dsp/DspChain.kt`
-- Media3 integration: `dsp/CustomDspAudioProcessor.kt`
-- Playback service and bridge: `service/`
-- Persistence: `data/`
-- UI state: `ui/state/`
-- Theme and controls: `ui/theme/`, `ui/controls/`
-- Screens and navigation: `ui/screens/`
-- Visualizers: `ui/visualizer/`
-- Pure JVM tests: `app/src/test/java/io/github/mrlongnight/gainboy/dsp/`
+## Codebase routing map
+
+| Responsibility | Exact source files |
+|---|---|
+| Android application entry | `app/src/main/java/io/github/mrlongnight/gainboy/MainActivity.kt` |
+| DSP settings and contracts | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspSettings.kt` |
+| DSP metering snapshot | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspMetering.kt` |
+| Factory and custom presets model | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspPresets.kt` |
+| DSP math | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/math/` (P1a/P1b) |
+| DSP processing stages | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/` (P1a/P1b) |
+| DSP chain/orchestration | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt` (P1a) |
+| Media3 DSP adapter | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessor.kt` (P2; only DSP platform-import exception) |
+| Playback service and engine bridge | `app/src/main/java/io/github/mrlongnight/gainboy/service/` (P2) |
+| Preferences and serialization | `app/src/main/java/io/github/mrlongnight/gainboy/data/` (P3) |
+| Player UI and metering state | `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/` (P3) |
+| Theme and reusable controls | `app/src/main/java/io/github/mrlongnight/gainboy/ui/theme/`, `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/` (P4a/P4b) |
+| Screens and navigation | `app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/` (P4a/P4b/P5) |
+| Live visualizers | `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/` (P5) |
+| Set analysis | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt` (P6) |
+| Pure-JVM DSP tests | `app/src/test/java/io/github/mrlongnight/gainboy/dsp/` (P1a/P1b) |
+| Pure-JVM data tests | `app/src/test/java/io/github/mrlongnight/gainboy/data/` (P3) |
 
 ## Audio-path rules
 - Configure and preallocate filter state, delay lines, and scratch buffers outside audio callbacks.
 - No Compose, Android, Media3 UI, disk, network, or logging calls from DSP math/stages.
 - Prefer immutable settings snapshots and atomic handoff to the audio thread.
+- Master bypass must preserve the exact input samples when bypass semantics require bit-identical output.
