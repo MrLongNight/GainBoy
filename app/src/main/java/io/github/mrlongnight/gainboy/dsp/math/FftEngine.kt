@@ -9,7 +9,11 @@ import kotlin.math.sqrt
 
 /** Streaming, in-place 2048 point radix-2 FFT. All working memory is allocated once. */
 class FftEngine(private val displayBinCount: Int = 64) {
-    companion object { const val FFT_SIZE = 2048; private const val HALF = FFT_SIZE / 2 }
+    companion object {
+        const val FFT_SIZE = 2048
+        const val SUB_BASS_DISPLAY_BINS = 15 // 20 * 1000^(15/64) is approximately 100 Hz.
+        private const val HALF = FFT_SIZE / 2
+    }
     private val real = FloatArray(FFT_SIZE)
     private val imag = FloatArray(FFT_SIZE)
     private val ring = FloatArray(FFT_SIZE)
