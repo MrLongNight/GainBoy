@@ -35,9 +35,10 @@ class AudioWaveformRepository {
                 ?: throw IOException("Audio-MIME fehlt")
             val durationUs = format.getLong(MediaFormat.KEY_DURATION).coerceAtLeast(0L)
             if (durationUs <= 0L) throw IOException("Audiodauer für Waveform nicht verfügbar")
-            codec = MediaCodec.createDecoderByType(mime)
-            codec.configure(format, null, null, 0)
-            codec.start()
+            val decoder = MediaCodec.createDecoderByType(mime)
+            codec = decoder
+            decoder.configure(format, null, null, 0)
+            decoder.start()
 
             val windows = AudioWaveformWindowPlanner.create(durationUs, requestedBars)
             val pcmEncoding = intArrayOf(AudioFormat.ENCODING_PCM_16BIT)
@@ -45,9 +46,9 @@ class AudioWaveformRepository {
             var maximum = 0f
             windows.forEachIndexed { index, window ->
                 currentCoroutineContext().ensureActive()
-                if (index > 0) codec.flush()
+                if (index > 0) decoder.flush()
                 extractor.seekTo(window.startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-                peaks[index] = decodeWindow(extractor, codec, window.startUs, window.endUs, pcmEncoding)
+                peaks[index] = decodeWindow(extractor, decoder, window.startUs, window.endUs, pcmEncoding)
                 maximum = maxOf(maximum, peaks[index])
                 onProgress(index + 1, windows.size)
             }

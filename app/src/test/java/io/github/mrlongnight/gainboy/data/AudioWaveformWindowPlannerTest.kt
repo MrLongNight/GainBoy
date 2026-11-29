@@ -17,7 +17,7 @@ class AudioWaveformWindowPlannerTest {
             assertTrue(window.endUs - window.startUs <= AudioWaveformWindowPlanner.MAX_WINDOW_US)
         }
         assertTrue(windows.first().startUs < durationUs / 100L)
-        assertTrue(windows.last().startUs > durationUs * 0.9)
+        assertTrue(windows.last().startUs > durationUs * 9L / 10L)
     }
 
     @Test

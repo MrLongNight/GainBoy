@@ -3,6 +3,7 @@ package io.github.mrlongnight.gainboy.data
 import android.content.ContentUris
 import android.content.ContentResolver
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -55,7 +56,10 @@ class AudioLibraryRepository(private val resolver: ContentResolver) {
                 val folder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     rawPath.trim('/') + "/"
                 } else {
-                    File(rawPath).parentFile?.absolutePath.orEmpty().trim('/') + "/"
+                    val parent = File(rawPath).parentFile?.absolutePath.orEmpty()
+                    val root = Environment.getExternalStorageDirectory().absolutePath.trimEnd('/')
+                    val relative = if (parent.startsWith("$root/")) parent.removePrefix("$root/") else parent
+                    relative.trim('/') + "/"
                 }
                 result += AudioLibraryTrack(
                     id = id,
