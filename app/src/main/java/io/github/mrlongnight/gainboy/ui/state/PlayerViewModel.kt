@@ -39,6 +39,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     val meteringState: StateFlow<DspMetering> = _meteringState.asStateFlow()
 
     private var controller: MediaController? = null
+    private var cleared = false
     private var pendingUris: List<Uri> = emptyList()
     private var meteringJob: Job? = null
     private val mainExecutor = Executor { Handler(Looper.getMainLooper()).post(it) }
@@ -54,7 +55,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     init {
         DspEngineBridge.setSettings(_uiState.value.dspSettings)
         controllerFuture.addListener({
-            if (!isCleared) runCatching { controllerFuture.get() }.onSuccess { connected ->
+            if (!cleared) runCatching { controllerFuture.get() }.onSuccess { connected ->
                 controller = connected
                 connected.addListener(playerListener)
                 if (pendingUris.isNotEmpty()) {
@@ -113,7 +114,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             loadTracksNow(uris)
             pendingUris = emptyList()
         }
-        viewModelScope.launch { repository.saveLastTrackUris(uris.map(Uri::toString)) }
+        viewModelScope.launch { repository.saveLastTrackUris(uris.map { it.toString() }) }
     }
 
     fun updateDspSettings(value: DspSettings) {
@@ -160,6 +161,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     override fun onCleared() {
+        cleared = true
         setUiForeground(false)
         controller?.removeListener(playerListener)
         MediaController.releaseFuture(controllerFuture)
@@ -190,12 +192,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             var index = 0
             while (index < player.mediaItemCount) {
                 val queued = player.getMediaItemAt(index)
-                val queuedDuration = queued.mediaMetadata.durationMs?.coerceAtLeast(0L) ?: 0L
                 add(QueueTrack(
                     mediaId = queued.mediaId,
                     title = queued.mediaMetadata.title?.toString() ?: queued.mediaId,
                     uri = queued.localConfiguration?.uri?.toString(),
-                    durationMs = queuedDuration
+                    durationMs = 0L
                 ))
                 index++
             }
