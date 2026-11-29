@@ -1,5 +1,6 @@
 package io.github.mrlongnight.gainboy.ui.state
 
+import io.github.mrlongnight.gainboy.dsp.SetAnalysisResult
 import io.github.mrlongnight.gainboy.dsp.model.DspPreset
 import io.github.mrlongnight.gainboy.dsp.model.DspPresets
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
@@ -16,7 +17,8 @@ data class PlayerUiState(
     val factoryPresets: List<DspPreset> = DspPresets.all,
     val customPresets: List<DspPreset> = emptyList(),
     val activeTab: PlayerTab = PlayerTab.PLAYER,
-    val analysisStatus: String? = null
+    val analysisStatus: String? = null,
+    val analysisResult: SetAnalysisResult? = null
 )
 
 data class QueueTrack(

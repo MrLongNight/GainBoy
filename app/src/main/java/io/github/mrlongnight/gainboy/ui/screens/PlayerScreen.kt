@@ -37,6 +37,19 @@ import java.util.Locale
   Slider(value=seekValue.coerceIn(0f,state.durationMs.coerceAtLeast(1L).toFloat()),onValueChange={seeking=true;seekValue=it},onValueChangeFinished={seeking=false;viewModel.seekTo(seekValue.toLong())},valueRange=0f..state.durationMs.coerceAtLeast(1L).toFloat())
   TactileChip("DATEIEN / SET WÄHLEN",onClick={picker.launch(arrayOf("audio/*"))})
   OutputMeters(meteringProvider=viewModel::readMeteringSnapshot,compact=true)
+  TactileChip("SET ANALYSIEREN",onClick=viewModel::analyzeCurrentTrack)
+  state.analysisStatus?.let { Text(it,color=GainBoyColors.Muted) }
+  state.analysisResult?.let { result ->
+   Text(
+    String.format(Locale.US,"LUFS %.1f · RMS %.1f dBFS · Peak %.1f dBFS · Headroom %.1f dB",result.estimatedLufs,result.rmsDbfs,result.peakDbfs,result.headroomDb),
+    color=GainBoyColors.Olive,
+    style=GainBoyTypography.labelMedium
+   )
+   TactileChip(
+    String.format(Locale.US,"TRIM ANWENDEN  %+0.1f dB",result.recommendedTrimDb),
+    onClick=viewModel::applyRecommendedTrim
+   )
+  }
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
    TactileChip("PREV",onClick=viewModel::previous);TactileChip("−30s",onClick=viewModel::skipBack30Seconds)
    TactileChip(if(state.isPlaying)"PAUSE" else "PLAY",active=true,play=true,onClick=viewModel::playPause)

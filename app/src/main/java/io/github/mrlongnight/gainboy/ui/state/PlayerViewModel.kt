@@ -14,6 +14,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import io.github.mrlongnight.gainboy.data.DspPreferencesRepository
+import io.github.mrlongnight.gainboy.dsp.SetAudioAnalyzer
+import io.github.mrlongnight.gainboy.dsp.UnsupportedAudioFormatException
 import io.github.mrlongnight.gainboy.dsp.model.DspMetering
 import io.github.mrlongnight.gainboy.dsp.model.DspPreset
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
@@ -42,6 +44,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var cleared = false
     private var pendingUris: List<Uri> = emptyList()
     private var meteringJob: Job? = null
+    private var analysisJob: Job? = null
     private val mainExecutor = Executor { Handler(Looper.getMainLooper()).post(it) }
     private val controllerFuture = MediaController.Builder(
         application,
@@ -146,6 +149,42 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(analysisStatus = status) }
     }
 
+    fun analyzeCurrentTrack() {
+        val uri = controller?.currentMediaItem?.localConfiguration?.uri
+        if (uri == null) {
+            _uiState.update { it.copy(analysisStatus = "Bitte zuerst einen Track laden", analysisResult = null) }
+            return
+        }
+        analysisJob?.cancel()
+        analysisJob = viewModelScope.launch {
+            _uiState.update { it.copy(analysisStatus = "Set-Analyse wird vorbereitet", analysisResult = null) }
+            try {
+                val result = SetAudioAnalyzer().analyze(getApplication(), uri) { completed, total ->
+                    _uiState.update { it.copy(analysisStatus = "Analyse-Fenster " + completed + "/" + total) }
+                }
+                _uiState.update { it.copy(analysisStatus = "Analyse abgeschlossen", analysisResult = result) }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                _uiState.update { it.copy(analysisStatus = "Analyse abgebrochen") }
+            } catch (unsupported: UnsupportedAudioFormatException) {
+                _uiState.update { it.copy(analysisStatus = unsupported.message ?: "Audioformat nicht unterstützt", analysisResult = null) }
+            } catch (error: Exception) {
+                _uiState.update { it.copy(analysisStatus = "Analyse fehlgeschlagen: " + (error.message ?: "Unbekannter Fehler"), analysisResult = null) }
+            }
+        }
+    }
+
+    fun cancelAnalysis() {
+        analysisJob?.cancel()
+        analysisJob = null
+    }
+
+    fun applyRecommendedTrim() {
+        val trim = _uiState.value.analysisResult?.recommendedTrimDb ?: return
+        val current = _uiState.value.dspSettings
+        updateDspSettings(current.copy(preGainDb = (current.preGainDb + trim).coerceIn(-12f, 12f)))
+        _uiState.update { it.copy(analysisStatus = "Empfohlener Trim angewendet") }
+    }
+
     /** Call from Activity/Compose lifecycle; telemetry work stops completely when UI is backgrounded. */
     fun readMeteringSnapshot(): DspMetering = _meteringState.value
 
@@ -170,6 +209,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     override fun onCleared() {
         cleared = true
+        analysisJob?.cancel()
         setUiForeground(false)
         controller?.removeListener(playerListener)
         MediaController.releaseFuture(controllerFuture)
