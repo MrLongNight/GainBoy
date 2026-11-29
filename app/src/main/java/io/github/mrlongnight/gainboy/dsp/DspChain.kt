@@ -57,13 +57,14 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
             i++
         }
         staticEq.processBlock(left, right, frameCount, p)
-        limiter.processBlock(left, right, frameCount, p)
         i = 0
         while (i < frameCount) {
             left[i] = finite(left[i] * outputTrim)
             if (channelCount > 1) right[i] = finite(right[i] * outputTrim)
             i++
         }
+        limiter.processBlock(left, right, frameCount, p)
+        metering.setLimiterGainReductionDb(limiter.gainReductionDb)
         metering.processBlock(left, right, frameCount, p)
     }
 

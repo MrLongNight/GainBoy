@@ -16,9 +16,13 @@
 | DSP settings and contracts | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspSettings.kt` |
 | DSP metering snapshot | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspMetering.kt` |
 | Factory and custom presets model | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspPresets.kt` |
-| DSP math | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/math/` (P1a/P1b) |
-| DSP processing stages | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/` (P1a/P1b) |
-| DSP chain/orchestration | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt` (P1a) |
+| DSP math | `dsp/math/BiquadFilter.kt` (P1a); `dsp/math/FftEngine.kt` (P1b) |
+| DSP stage contract | `dsp/stages/DspStage.kt` (P1a) |
+| Static EQ stage | `dsp/stages/StaticEqStage.kt` (P1a) |
+| Lookahead limiter stage | `dsp/stages/LookaheadLimiterStage.kt` (P1a) |
+| Metering tap stage | `dsp/stages/MeteringTapStage.kt` (P1a) |
+| Dynamic DSP stages | `dsp/stages/DynamicBalancerStage.kt`, `dsp/stages/SidechainAgcStage.kt` (P1b) |
+| DSP chain/orchestration | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt` (P1a/P1b) |
 | Media3 DSP adapter | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessor.kt` (P2; only DSP platform-import exception) |
 | Playback service and engine bridge | `app/src/main/java/io/github/mrlongnight/gainboy/service/` (P2) |
 | Preferences and serialization | `app/src/main/java/io/github/mrlongnight/gainboy/data/` (P3) |
@@ -27,7 +31,11 @@
 | Screens and navigation | `app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/` (P4a/P4b/P5) |
 | Live visualizers | `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/` (P5) |
 | Set analysis | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt` (P6) |
-| Pure-JVM DSP tests | `app/src/test/java/io/github/mrlongnight/gainboy/dsp/` (P1a/P1b) |
+| Biquad and crossover tests | `app/src/test/java/io/github/mrlongnight/gainboy/dsp/BiquadFilterTest.kt` (P1a) |
+| Static EQ tests | `app/src/test/java/io/github/mrlongnight/gainboy/dsp/StaticEqStageTest.kt` (P1a) |
+| Lookahead limiter tests | `app/src/test/java/io/github/mrlongnight/gainboy/dsp/LookaheadLimiterStageTest.kt` (P1a) |
+| DSP chain tests | `app/src/test/java/io/github/mrlongnight/gainboy/dsp/DspChainTest.kt` (P1a/P1b) |
+| FFT and dynamics tests | `app/src/test/java/io/github/mrlongnight/gainboy/dsp/{FftEngine,DynamicBalancerStage,SidechainAgcStage}Test.kt` (P1b) |
 | Pure-JVM data tests | `app/src/test/java/io/github/mrlongnight/gainboy/data/` (P3) |
 
 ## Audio-path rules

@@ -26,8 +26,10 @@ class MeteringTapStage : DspStage {
     private var inputPeakL = 0f; private var inputPeakR = 0f
     private var inputSumL = 0.0; private var inputSumR = 0.0
     private var inputFrames = 0
+    private var limiterGrDb = 0f
 
     fun setMeteringEnabled(active: Boolean) { enabled = active }
+    fun setLimiterGainReductionDb(value: Float) { limiterGrDb = if (value.isFinite()) value.coerceAtLeast(0f) else 0f }
     fun readSnapshot(): Snapshot = published.get()
 
     fun captureInput(left: FloatArray, right: FloatArray, frameCount: Int) {
@@ -69,6 +71,7 @@ class MeteringTapStage : DspStage {
         target.outputRmsR = sqrt(sumR / frameCount).toFloat()
         val rms = sqrt((sumL + sumR) / (2.0 * frameCount)).coerceAtLeast(1e-6)
         target.shortTermLufs = (20.0 * log10(rms) - 0.691).toFloat()
+        target.limiterGainReductionDb = limiterGrDb
         published.set(target)
         writeTarget = if (target === first) second else first
         inputPeakL = 0f; inputPeakR = 0f; inputSumL = 0.0; inputSumR = 0.0; inputFrames = 0
