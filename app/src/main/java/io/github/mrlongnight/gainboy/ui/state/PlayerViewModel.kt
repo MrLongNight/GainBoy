@@ -94,8 +94,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         controller?.let { if (it.isPlaying) it.pause() else it.play() }
     }
     fun seekTo(positionMs: Long) {
-        controller?.seekTo(positionMs.coerceAtLeast(0L))
-        updatePlayerUi()
+        val duration = _uiState.value.durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE
+        val target = positionMs.coerceIn(0L, duration)
+        controller?.seekTo(target)
+        _uiState.update { it.copy(positionMs = target) }
+    }
+    fun playQueueItem(index: Int) {
+        controller?.let { player ->
+            if (index in 0 until player.mediaItemCount) {
+                player.seekToDefaultPosition(index)
+                player.play()
+            }
+        }
     }
     fun skipBack30Seconds() = seekBy(-30_000L)
     fun skipForward30Seconds() = seekBy(30_000L)

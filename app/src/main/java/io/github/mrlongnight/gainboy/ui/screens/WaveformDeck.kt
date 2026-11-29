@@ -26,6 +26,7 @@ import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
 import io.github.mrlongnight.gainboy.ui.state.WaveformState
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
 import java.util.Locale
+import kotlin.math.abs
 
 @Composable
 fun WaveformDeck(
@@ -56,22 +57,39 @@ fun WaveformDeck(
                     .fillMaxWidth()
                     .height(104.dp)
                     .pointerInput(duration) {
+                        val touchSlop = viewConfiguration.touchSlop
                         awaitEachGesture {
-                            val down = awaitFirstDown()
-                            var lastX = down.position.x
-                            down.consume()
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val downX = down.position.x
+                            val downY = down.position.y
+                            var lastX = downX
+                            var horizontalScrub = false
+                            var verticalScroll = false
+                            var totalX = 0f
+                            var totalY = 0f
                             do {
                                 val event = awaitPointerEvent()
                                 val change = event.changes.first()
                                 lastX = change.position.x
-                                if (change.position != change.previousPosition) {
+                                totalX = lastX - downX
+                                totalY = change.position.y - downY
+                                if (!horizontalScrub && !verticalScroll &&
+                                    (abs(totalX) > touchSlop || abs(totalY) > touchSlop)
+                                ) {
+                                    horizontalScrub = abs(totalX) > abs(totalY)
+                                    verticalScroll = !horizontalScrub
+                                }
+                                if (horizontalScrub && !change.isConsumed) {
                                     change.consume()
                                     if (duration > 0L && size.width > 0) {
                                         viewModel.seekTo((lastX / size.width * duration).toLong())
                                     }
                                 }
                             } while (event.changes.any { it.pressed })
-                            if (duration > 0L && size.width > 0) {
+                            if (!horizontalScrub && !verticalScroll &&
+                                totalX * totalX + totalY * totalY <= touchSlop * touchSlop &&
+                                duration > 0L && size.width > 0
+                            ) {
                                 viewModel.seekTo((lastX / size.width * duration).toLong())
                             }
                         }

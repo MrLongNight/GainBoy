@@ -112,5 +112,23 @@ fun PlayerScreen(
                 onClick = viewModel::applyRecommendedTrim
             )
         }
+        if (state.queue.isNotEmpty()) {
+            Text("WIEDERGABELISTE · ${state.queue.size} TITEL", color = GainBoyColors.Olive)
+            state.queue.forEachIndexed { index, track ->
+                androidx.compose.foundation.layout.Row(
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Text(
+                        (if (index == state.queueIndex) "▶  " else "") + track.title,
+                        modifier = Modifier.weight(1f),
+                        color = if (index == state.queueIndex) GainBoyColors.Olive else GainBoyColors.Text,
+                        maxLines = 1
+                    )
+                    if (index != state.queueIndex) {
+                        TactileChip("SPIELEN", onClick = { viewModel.playQueueItem(index) })
+                    }
+                }
+            }
+        }
     }
 }
