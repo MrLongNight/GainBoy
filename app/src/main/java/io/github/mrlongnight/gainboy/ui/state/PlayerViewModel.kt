@@ -9,7 +9,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -110,7 +109,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         }
-        queueMediaItems(uris.map(::createUriMediaItem), 0)
+        queueMediaItems(uris.map { it.toGainBoyMediaItem() }, 0)
         viewModelScope.launch { repository.saveLastTrackUris(uris.map { it.toString() }) }
     }
     fun refreshAudioLibrary() = audioLibraryController.refresh()
@@ -119,15 +118,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun showAudioFolders() = audioLibraryController.showFolders()
     fun playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int) {
         if (tracks.isEmpty()) return
-        val items = tracks.map { track ->
-            val metadata = MediaMetadata.Builder()
-                .setTitle(track.title)
-                .setArtist(track.artist)
-                .setAlbumTitle(track.album)
-                .build()
-            MediaItem.Builder().setMediaId(track.id.toString()).setUri(track.uri)
-                .setMediaMetadata(metadata).build()
-        }
+        val items = tracks.map { it.toMediaItem() }
         queueMediaItems(items, startIndex.coerceIn(0, items.lastIndex))
         viewModelScope.launch { repository.saveLastTrackUris(tracks.map { it.uri.toString() }) }
     }
@@ -224,12 +215,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE
             player.seekTo((player.currentPosition + deltaMs).coerceIn(0L, duration))
         }
-    }
-    private fun createUriMediaItem(uri: Uri): MediaItem {
-        val rawTitle = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')
-        val title = rawTitle?.takeIf { it.isNotBlank() } ?: "Audio-Datei"
-        return MediaItem.Builder().setUri(uri)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build()).build()
     }
     private fun queueMediaItems(items: List<MediaItem>, startIndex: Int) {
         pendingItems = items

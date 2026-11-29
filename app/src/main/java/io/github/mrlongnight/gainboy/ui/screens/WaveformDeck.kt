@@ -1,8 +1,8 @@
 package io.github.mrlongnight.gainboy.ui.screens
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,26 +56,25 @@ fun WaveformDeck(
                     .fillMaxWidth()
                     .height(104.dp)
                     .pointerInput(duration) {
-                        detectTapGestures { point ->
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            var lastX = down.position.x
+                            down.consume()
+                            do {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.first()
+                                lastX = change.position.x
+                                if (change.position != change.previousPosition) {
+                                    change.consume()
+                                    if (duration > 0L && size.width > 0) {
+                                        viewModel.seekTo((lastX / size.width * duration).toLong())
+                                    }
+                                }
+                            } while (event.changes.any { it.pressed })
                             if (duration > 0L && size.width > 0) {
-                                viewModel.seekTo((point.x / size.width * duration).toLong())
+                                viewModel.seekTo((lastX / size.width * duration).toLong())
                             }
                         }
-                    }
-                    .pointerInput(duration) {
-                        detectDragGestures(
-                            onDragStart = { point ->
-                                if (duration > 0L && size.width > 0) {
-                                    viewModel.seekTo((point.x / size.width * duration).toLong())
-                                }
-                            },
-                            onDrag = { change, _ ->
-                                change.consume()
-                                if (duration > 0L && size.width > 0) {
-                                    viewModel.seekTo((change.position.x / size.width * duration).toLong())
-                                }
-                            }
-                        )
                     }
             ) {
                 val bars = waveform.bars
