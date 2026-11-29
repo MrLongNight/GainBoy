@@ -3,8 +3,6 @@ name: GainBoy bootstrap, build and test
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
 
 permissions:
   contents: write
@@ -13,12 +11,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
+      - name: Check out main
         uses: actions/checkout@v4
         with:
           persist-credentials: true
 
-      - name: Restore full source tree on initial bootstrap
+      - name: Restore complete source tree
         run: |
           set -euo pipefail
           if [ -d .bootstrap ]; then
@@ -69,10 +67,12 @@ jobs:
           if-no-files-found: warn
 
       - name: Commit expanded source and wrapper directly to main
-        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: success() && github.ref == 'refs/heads/main'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "feat: implement GainBoy Android player and DSP rack"
-          git push origin HEAD:main
+          if ! git diff --cached --quiet; then
+            git commit -m "feat: implement GainBoy Android player and DSP rack"
+            git push origin HEAD:main
+          fi
