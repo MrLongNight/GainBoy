@@ -1,0 +1,128 @@
+package io.github.mrlongnight.gainboy.dsp.stages
+
+import io.github.mrlongnight.gainboy.dsp.math.LinkwitzRileyCrossover
+import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import io.github.mrlongnight.gainboy.dsp.model.DynamicBalancerSettings
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.log10
+import kotlin.math.pow
+import kotlin.math.sqrt
+
+/** Five-band, stereo-linked spectral balancer with DJ break and isolated-band freezes. */
+class DynamicBalancerStage : DspStage {
+    private val analysisL = Array(4) { LinkwitzRileyCrossover() }
+    private val analysisR = Array(4) { LinkwitzRileyCrossover() }
+    private val renderL = Array(4) { LinkwitzRileyCrossover() }
+    private val renderR = Array(4) { LinkwitzRileyCrossover() }
+    private val bandEnergy = DoubleArray(5)
+    private val baselineDb = FloatArray(5) { -60f }
+    private val baselineReady = BooleanArray(5)
+    private val gainsLinear = FloatArray(5) { 1f }
+    val gainsDb = FloatArray(5)
+    val bandKillFreeze = BooleanArray(5)
+    var breakFreeze: Boolean = false
+        private set
+    private var sampleRate = 48000
+    private var channelCount = 2
+
+    override fun configure(sampleRate: Int, channelCount: Int) {
+        this.sampleRate = sampleRate.coerceAtLeast(8000)
+        this.channelCount = channelCount.coerceIn(1, 2)
+        val cuts = floatArrayOf(120f, 500f, 2000f, 8000f)
+        var i = 0
+        while (i < 4) {
+            analysisL[i].configure(this.sampleRate, cuts[i]); analysisR[i].configure(this.sampleRate, cuts[i])
+            renderL[i].configure(this.sampleRate, cuts[i]); renderR[i].configure(this.sampleRate, cuts[i])
+            i++
+        }
+        reset()
+    }
+
+    override fun reset() {
+        var i = 0
+        while (i < 4) {
+            analysisL[i].reset(); analysisR[i].reset()
+            renderL[i].reset(); renderR[i].reset()
+            i++
+        }
+        bandEnergy.fill(0.0); baselineDb.fill(-60f); baselineReady.fill(false)
+        gainsLinear.fill(1f); gainsDb.fill(0f); bandKillFreeze.fill(false); breakFreeze = false
+    }
+
+    override fun processBlock(left: FloatArray, right: FloatArray, frameCount: Int, settings: DspSettings) {
+        val p = settings.dynamicBalancer
+        if (!p.enabled || frameCount <= 0) return
+        bandEnergy.fill(0.0)
+        var i = 0
+        while (i < frameCount) {
+            var l = finite(left[i]); var r = if (channelCount > 1) finite(right[i]) else l
+            var split = 0
+            while (split < 4) {
+                val lowL = analysisL[split].processLow(l); val highL = analysisL[split].processHigh(l)
+                val lowR = analysisR[split].processLow(r); val highR = analysisR[split].processHigh(r)
+                bandEnergy[split] += lowL.toDouble() * lowL + lowR.toDouble() * lowR
+                l = highL; r = highR
+                split++
+            }
+            bandEnergy[4] += l.toDouble() * l + r.toDouble() * r
+            i++
+        }
+        var total = 0.0
+        i = 0
+        while (i < 5) { total += bandEnergy[i]; i++ }
+        val overallDb = db(sqrt(total / (frameCount * 2.0)).toFloat())
+        breakFreeze = overallDb < p.breakFreezeThresholdDb
+        var meanDb = 0f
+        val levels = FloatArray(5)
+        i = 0
+        while (i < 5) {
+            levels[i] = db(sqrt(bandEnergy[i] / (frameCount * 2.0)).toFloat())
+            meanDb += levels[i] * 0.2f
+            if (!baselineReady[i]) { baselineDb[i] = levels[i]; baselineReady[i] = true }
+            val killed = levels[i] < baselineDb[i] + p.bandKillFreezeThresholdDb
+            bandKillFreeze[i] = killed
+            i++
+        }
+        if (!breakFreeze) {
+            val attack = 1f - exp(-frameCount.toFloat() / (sampleRate * p.attackMs.coerceIn(10f, 2000f) / 1000f))
+            val release = 1f - exp(-frameCount.toFloat() / (sampleRate * p.releaseMs.coerceIn(20f, 5000f) / 1000f))
+            i = 0
+            while (i < 5) {
+                if (!bandKillFreeze[i]) {
+                    baselineDb[i] += (levels[i] - baselineDb[i]) * 0.001f
+                    val target = (meanDb + safeTarget(p, i) - levels[i]) * p.strength.coerceIn(0f, 1f)
+                    val targetDb = target.coerceIn(-12f, 12f)
+                    val coeff = if (targetDb < gainsDb[i]) attack else release
+                    gainsDb[i] += (targetDb - gainsDb[i]) * coeff
+                    gainsLinear[i] = 10f.pow(gainsDb[i] / 20f)
+                }
+                i++
+            }
+        }
+        i = 0
+        while (i < frameCount) {
+            var l = finite(left[i]); var r = if (channelCount > 1) finite(right[i]) else l
+            var sumL = 0f; var sumR = 0f
+            var split = 0
+            while (split < 4) {
+                val lowL = renderL[split].processLow(l); val highL = renderL[split].processHigh(l)
+                val lowR = renderR[split].processLow(r); val highR = renderR[split].processHigh(r)
+                sumL += lowL * gainsLinear[split]; sumR += lowR * gainsLinear[split]
+                l = highL; r = highR
+                split++
+            }
+            sumL += l * gainsLinear[4]; sumR += r * gainsLinear[4]
+            left[i] = finite(sumL)
+            if (channelCount > 1) right[i] = finite(sumR)
+            i++
+        }
+    }
+
+    private fun safeTarget(settings: DynamicBalancerSettings, index: Int): Float {
+        val value = if (settings.targetDb.size > index) settings.targetDb[index] else 0f
+        return if (value.isFinite()) value.coerceIn(-12f, 12f) else 0f
+    }
+    private fun db(value: Float): Float = if (value > 1e-6f && value.isFinite()) (20f * log10(value)).coerceIn(-120f, 24f) else -120f
+    private fun finite(value: Float) = if (value.isFinite() && abs(value) > 1e-20f) value else 0f
+}

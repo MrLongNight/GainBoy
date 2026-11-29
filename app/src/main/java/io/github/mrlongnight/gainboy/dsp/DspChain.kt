@@ -1,8 +1,10 @@
 package io.github.mrlongnight.gainboy.dsp
 
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import io.github.mrlongnight.gainboy.dsp.stages.DynamicBalancerStage
 import io.github.mrlongnight.gainboy.dsp.stages.LookaheadLimiterStage
 import io.github.mrlongnight.gainboy.dsp.stages.MeteringTapStage
+import io.github.mrlongnight.gainboy.dsp.stages.SidechainAgcStage
 import io.github.mrlongnight.gainboy.dsp.stages.StaticEqStage
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.exp
@@ -12,9 +14,10 @@ import kotlin.math.pow
 class DspChain(initialSettings: DspSettings = DspSettings()) {
     private val settings = AtomicReference(initialSettings)
     private val staticEq = StaticEqStage()
+    private val balancer = DynamicBalancerStage()
+    private val agc = SidechainAgcStage()
     private val limiter = LookaheadLimiterStage()
     private val metering = MeteringTapStage()
-    private var sampleRate = 48000
     private var channelCount = 2
     private var preGain = 1f
     private var outputTrim = 1f
@@ -26,17 +29,19 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     fun readMeteringSnapshot(): MeteringTapStage.Snapshot = metering.readSnapshot()
 
     fun configure(sampleRate: Int, channelCount: Int) {
-        this.sampleRate = sampleRate.coerceAtLeast(8000)
+        val rate = sampleRate.coerceAtLeast(8000)
         this.channelCount = channelCount.coerceIn(1, 2)
-        staticEq.configure(this.sampleRate, this.channelCount)
-        limiter.configure(this.sampleRate, this.channelCount)
-        metering.configure(this.sampleRate, this.channelCount)
+        staticEq.configure(rate, this.channelCount)
+        balancer.configure(rate, this.channelCount)
+        agc.configure(rate, this.channelCount)
+        limiter.configure(rate, this.channelCount)
+        metering.configure(rate, this.channelCount)
         preGain = 1f; outputTrim = 1f
-        smoothing = (1f - exp(-128f / (this.sampleRate * 0.02f))).coerceIn(0.001f, 1f)
+        smoothing = (1f - exp(-128f / (rate * 0.02f))).coerceIn(0.001f, 1f)
     }
 
     fun reset() {
-        staticEq.reset(); limiter.reset(); metering.reset()
+        staticEq.reset(); balancer.reset(); agc.reset(); limiter.reset(); metering.reset()
         preGain = 1f; outputTrim = 1f
     }
 
@@ -57,6 +62,8 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
             i++
         }
         staticEq.processBlock(left, right, frameCount, p)
+        balancer.processBlock(left, right, frameCount, p)
+        agc.processBlock(left, right, frameCount, p)
         i = 0
         while (i < frameCount) {
             left[i] = finite(left[i] * outputTrim)
@@ -65,6 +72,8 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
         }
         limiter.processBlock(left, right, frameCount, p)
         metering.setLimiterGainReductionDb(limiter.gainReductionDb)
+        metering.setAgcGainDb(agc.currentGainDb)
+        metering.setBalancerTelemetry(balancer.gainsDb, balancer.bandKillFreeze, balancer.breakFreeze)
         metering.processBlock(left, right, frameCount, p)
     }
 

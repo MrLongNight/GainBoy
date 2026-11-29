@@ -1,15 +1,20 @@
 package io.github.mrlongnight.gainboy.dsp.stages
 
+import io.github.mrlongnight.gainboy.dsp.math.FftEngine
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
 import kotlin.math.sqrt
 import kotlin.math.log10
 
-/** Reusable meter snapshots; arrays are allocated only during construction/configuration. */
+/** Reusable meter snapshots; arrays and FFT work buffers are allocated outside the audio callback. */
 class MeteringTapStage : DspStage {
     class Snapshot(displayFftBins: Int) {
         val fftBins = FloatArray(displayFftBins)
+        val balancerGainsDb = FloatArray(5)
+        val bandKillFreeze = BooleanArray(5)
+        var breakFreeze = false
+        var agcGainDb = 0f
         var inputPeakL = 0f; var inputPeakR = 0f
         var outputPeakL = 0f; var outputPeakR = 0f
         var inputRmsL = 0f; var inputRmsR = 0f
@@ -18,18 +23,28 @@ class MeteringTapStage : DspStage {
         var limiterGainReductionDb = 0f
     }
 
+    private val fft = FftEngine(64)
     private val first = Snapshot(64)
     private val second = Snapshot(64)
     private val published = AtomicReference(first)
     private var writeTarget = second
     private var enabled = true
+    private var channelCount = 2
     private var inputPeakL = 0f; private var inputPeakR = 0f
     private var inputSumL = 0.0; private var inputSumR = 0.0
     private var inputFrames = 0
     private var limiterGrDb = 0f
+    private var agcGain = 0f
+    private var balancerGains: FloatArray? = null
+    private var balancerFreeze: BooleanArray? = null
+    private var breakIsFrozen = false
 
     fun setMeteringEnabled(active: Boolean) { enabled = active }
     fun setLimiterGainReductionDb(value: Float) { limiterGrDb = if (value.isFinite()) value.coerceAtLeast(0f) else 0f }
+    fun setAgcGainDb(value: Float) { agcGain = if (value.isFinite()) value else 0f }
+    fun setBalancerTelemetry(gains: FloatArray, freeze: BooleanArray, breakFreeze: Boolean) {
+        balancerGains = gains; balancerFreeze = freeze; breakIsFrozen = breakFreeze
+    }
     fun readSnapshot(): Snapshot = published.get()
 
     fun captureInput(left: FloatArray, right: FloatArray, frameCount: Int) {
@@ -45,13 +60,19 @@ class MeteringTapStage : DspStage {
         inputFrames += frameCount
     }
 
-    override fun configure(sampleRate: Int, channelCount: Int) { reset() }
+    override fun configure(sampleRate: Int, channelCount: Int) {
+        this.channelCount = channelCount.coerceIn(1, 2)
+        fft.configure(sampleRate)
+        reset()
+    }
     override fun reset() {
         inputPeakL = 0f; inputPeakR = 0f; inputSumL = 0.0; inputSumR = 0.0; inputFrames = 0
+        fft.reset()
     }
 
     override fun processBlock(left: FloatArray, right: FloatArray, frameCount: Int, settings: DspSettings) {
         if (!enabled || frameCount <= 0) return
+        fft.processBlock(left, right, frameCount, channelCount)
         val target = writeTarget
         var peakL = 0f; var peakR = 0f
         var sumL = 0.0; var sumR = 0.0
@@ -71,7 +92,17 @@ class MeteringTapStage : DspStage {
         target.outputRmsR = sqrt(sumR / frameCount).toFloat()
         val rms = sqrt((sumL + sumR) / (2.0 * frameCount)).coerceAtLeast(1e-6)
         target.shortTermLufs = (20.0 * log10(rms) - 0.691).toFloat()
-        target.limiterGainReductionDb = limiterGrDb
+        target.limiterGainReductionDb = limiterGrDb; target.agcGainDb = agcGain
+        val gains = balancerGains; val freezes = balancerFreeze
+        i = 0
+        while (i < 5) {
+            target.balancerGainsDb[i] = gains?.get(i) ?: 0f
+            target.bandKillFreeze[i] = freezes?.get(i) ?: false
+            i++
+        }
+        target.breakFreeze = breakIsFrozen
+        i = 0
+        while (i < target.fftBins.size) { target.fftBins[i] = fft.displayBins[i]; i++ }
         published.set(target)
         writeTarget = if (target === first) second else first
         inputPeakL = 0f; inputPeakR = 0f; inputSumL = 0.0; inputSumR = 0.0; inputFrames = 0

@@ -20,7 +20,7 @@
 | DSP stage contract | `dsp/stages/DspStage.kt` (P1a) |
 | Static EQ stage | `dsp/stages/StaticEqStage.kt` (P1a) |
 | Lookahead limiter stage | `dsp/stages/LookaheadLimiterStage.kt` (P1a) |
-| Metering tap stage | `dsp/stages/MeteringTapStage.kt` (P1a) |
+| Metering tap stage | `dsp/stages/MeteringTapStage.kt` (P1a/P1b; FFT and dynamic telemetry) |
 | Dynamic DSP stages | `dsp/stages/DynamicBalancerStage.kt`, `dsp/stages/SidechainAgcStage.kt` (P1b) |
 | DSP chain/orchestration | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt` (P1a/P1b) |
 | Media3 DSP adapter | `app/src/main/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessor.kt` (P2; only DSP platform-import exception) |
