@@ -13,6 +13,7 @@ object DspEngineBridge{
  fun isMeteringActive()=active.get()
  fun readMeteringSnapshot():DspMetering =
   chain.get()?.readMeteringSnapshot() ?: DspMetering.EMPTY
+ fun lookaheadLatencyUs():Long = chain.get()?.lookaheadLatencyUs ?: 0L
  internal fun attachChain(value:DspChain){chain.set(value);value.updateSettings(settings.get());value.setMeteringActive(active.get())}
  internal fun detachChain(value:DspChain){chain.compareAndSet(value,null)}
 }

@@ -38,6 +38,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val waveformController = WaveformController(application, viewModelScope)
     val audioLibraryState: StateFlow<AudioLibraryState> = audioLibraryController.state
     val waveformState: StateFlow<WaveformState> = waveformController.state
+    val limiterLatencyUs: Long get() = DspEngineBridge.lookaheadLatencyUs()
     private var lastWaveformUri: String? = null
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
