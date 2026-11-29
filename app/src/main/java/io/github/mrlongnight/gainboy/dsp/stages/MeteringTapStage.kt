@@ -29,7 +29,7 @@ class MeteringTapStage : DspStage {
     private val second = Snapshot(64)
     private val published = AtomicReference(first)
     private var writeTarget = second
-    private var enabled = true
+    @Volatile private var enabled = true
     private var channelCount = 2
     private var inputPeakL = 0f; private var inputPeakR = 0f
     private var inputSumL = 0.0; private var inputSumR = 0.0
@@ -50,9 +50,10 @@ class MeteringTapStage : DspStage {
 
     fun captureInput(left: FloatArray, right: FloatArray, frameCount: Int) {
         if (!enabled) return
+        val stereo = channelCount > 1
         var i = 0
         while (i < frameCount) {
-            val l = abs(finite(left[i])); val r = abs(finite(right[i]))
+            val l = abs(finite(left[i])); val r = if (stereo) abs(finite(right[i])) else l
             if (l > inputPeakL) inputPeakL = l
             if (r > inputPeakR) inputPeakR = r
             inputSumL += l.toDouble() * l; inputSumR += r.toDouble() * r
@@ -75,11 +76,13 @@ class MeteringTapStage : DspStage {
         if (!enabled || frameCount <= 0) return
         fft.processBlock(left, right, frameCount, channelCount)
         val target = writeTarget
+        val stereo = channelCount > 1
         var peakL = 0f; var peakR = 0f
         var sumL = 0.0; var sumR = 0.0
         var i = 0
         while (i < frameCount) {
-            val l = abs(finite(left[i])); val r = abs(finite(right[i]))
+            // Mono: the right buffer is not processed by the chain, so meter the left channel for both sides.
+            val l = abs(finite(left[i])); val r = if (stereo) abs(finite(right[i])) else l
             if (l > peakL) peakL = l
             if (r > peakR) peakR = r
             sumL += l.toDouble() * l; sumR += r.toDouble() * r

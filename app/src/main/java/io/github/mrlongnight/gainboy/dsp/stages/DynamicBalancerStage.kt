@@ -20,6 +20,9 @@ class DynamicBalancerStage : DspStage {
     private val baselineDb = FloatArray(5) { -60f }
     private val baselineReady = BooleanArray(5)
     private val gainsLinear = FloatArray(5) { 1f }
+    private val prevGainsLinear = FloatArray(5) { 1f }
+    private val rampCurrent = FloatArray(5) { 1f }
+    private val rampStep = FloatArray(5)
     val gainsDb = FloatArray(5)
     val bandKillFreeze = BooleanArray(5)
     var breakFreeze: Boolean = false
@@ -48,7 +51,7 @@ class DynamicBalancerStage : DspStage {
             i++
         }
         bandEnergy.fill(0.0); baselineDb.fill(-60f); baselineReady.fill(false)
-        gainsLinear.fill(1f); gainsDb.fill(0f); bandKillFreeze.fill(false); breakFreeze = false
+        gainsLinear.fill(1f); prevGainsLinear.fill(1f); gainsDb.fill(0f); bandKillFreeze.fill(false); breakFreeze = false
     }
 
     override fun processBlock(left: FloatArray, right: FloatArray, frameCount: Int, settings: DspSettings) {
@@ -100,6 +103,14 @@ class DynamicBalancerStage : DspStage {
                 i++
             }
         }
+        // Ramp each band gain per sample from the previous block's value to avoid zipper steps.
+        i = 0
+        while (i < 5) {
+            rampCurrent[i] = prevGainsLinear[i]
+            rampStep[i] = (gainsLinear[i] - prevGainsLinear[i]) / frameCount
+            prevGainsLinear[i] = gainsLinear[i]
+            i++
+        }
         i = 0
         while (i < frameCount) {
             val originalL = finite(left[i]); val originalR = if (channelCount > 1) finite(right[i]) else originalL
@@ -109,12 +120,15 @@ class DynamicBalancerStage : DspStage {
             while (split < 4) {
                 val lowL = renderL[split].processLow(l); val highL = renderL[split].processHigh(l)
                 val lowR = renderR[split].processLow(r); val highR = renderR[split].processHigh(r)
-                val deltaGain = gainsLinear[split] - 1f
+                rampCurrent[split] += rampStep[split]
+                val deltaGain = rampCurrent[split] - 1f
                 correctionL += lowL * deltaGain; correctionR += lowR * deltaGain
                 l = highL; r = highR
                 split++
             }
-            correctionL += l * (gainsLinear[4] - 1f); correctionR += r * (gainsLinear[4] - 1f)
+            rampCurrent[4] += rampStep[4]
+            val topDelta = rampCurrent[4] - 1f
+            correctionL += l * topDelta; correctionR += r * topDelta
             left[i] = finite(originalL + correctionL)
             if (channelCount > 1) right[i] = finite(originalR + correctionR)
             i++
