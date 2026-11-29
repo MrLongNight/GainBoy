@@ -80,6 +80,11 @@ class DspChainTest {
 
         chain.updateSettings(DspSettings(limiter = LookaheadLimiterSettings(enabled = false)))
         assertEquals(0L, chain.lookaheadLatencyUs)
+
+        chain.updateSettings(
+            DspSettings(masterBypass = true, limiter = LookaheadLimiterSettings(lookaheadMs = 5f))
+        )
+        assertEquals(0L, chain.lookaheadLatencyUs)
     }
 
 }

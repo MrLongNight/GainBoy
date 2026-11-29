@@ -31,8 +31,9 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     fun readMeteringSnapshot(): MeteringTapStage.Snapshot = metering.readSnapshot()
     val lookaheadLatencyUs: Long
         get() {
-            val limiterSettings = settings.get().limiter
-            if (!limiterSettings.enabled) return 0L
+            val currentSettings = settings.get()
+            val limiterSettings = currentSettings.limiter
+            if (currentSettings.masterBypass || !limiterSettings.enabled) return 0L
             val rate = sampleRate.coerceAtLeast(8000)
             val requestedMs = if (limiterSettings.lookaheadMs.isFinite()) {
                 limiterSettings.lookaheadMs.coerceIn(0f, 10f)
