@@ -14,6 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
@@ -24,6 +26,7 @@ import kotlinx.coroutines.launch
 private val Context.gainBoyDataStore: DataStore<Preferences> by preferencesDataStore(name = "gainboy_preferences")
 
 /** DataStore-backed settings repository with debounced writes for high-frequency sliders. */
+@OptIn(FlowPreview::class)
 class DspPreferencesRepository(context: Context) {
     private val store = context.applicationContext.gainBoyDataStore
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
