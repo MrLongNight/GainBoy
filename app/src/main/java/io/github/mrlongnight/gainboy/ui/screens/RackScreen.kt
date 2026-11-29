@@ -13,7 +13,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.mrlongnight.gainboy.ui.controls.DynamicBalancerPanel
 import io.github.mrlongnight.gainboy.ui.controls.LookaheadLimiterPanel
+import io.github.mrlongnight.gainboy.ui.controls.SidechainAgcPanel
 import io.github.mrlongnight.gainboy.ui.controls.PresetBar
 import io.github.mrlongnight.gainboy.ui.controls.StaticEqPanel
 import io.github.mrlongnight.gainboy.ui.controls.TactileChip
@@ -32,8 +34,8 @@ private enum class RackSection{EQ,BAL,AGC,LIM}
   when(section){
    RackSection.EQ->StaticEqPanel(state,viewModel)
    RackSection.LIM->LookaheadLimiterPanel(state,viewModel)
-   RackSection.BAL->PlaceholderPanel("DYNAMIC BALANCER","Dynamik-Panel folgt in P4b")
-   RackSection.AGC->PlaceholderPanel("SIDECHAIN AGC","AGC-Panel folgt in P4b")
+   RackSection.BAL->DynamicBalancerPanel(state,viewModel)
+   RackSection.AGC->SidechainAgcPanel(state,viewModel)
   }
  }
 }
