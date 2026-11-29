@@ -9,22 +9,23 @@ import kotlin.math.pow
 
 /** Slow loudness rider; its detector is high-passed so sub bass cannot dominate the sidechain. */
 class SidechainAgcStage : DspStage {
-    internal val highPassCoefficientUpdateCount: Int
-        get() = highPassL.coefficientUpdateCount + highPassR.coefficientUpdateCount
     private val highPassL = BiquadFilter()
     private val highPassR = BiquadFilter()
     private var sampleRate = 48000
     private var channelCount = 2
+    private var highPassFrequencyHz = Float.NaN
     private var gain = 1f
     private var gainDb = 0f
 
     val currentGainDb: Float get() = gainDb
+    internal val highPassCoefficientUpdateCount: Int
+        get() = highPassL.coefficientUpdateCount + highPassR.coefficientUpdateCount
 
     override fun configure(sampleRate: Int, channelCount: Int) {
         this.sampleRate = sampleRate.coerceAtLeast(8000)
         this.channelCount = channelCount.coerceIn(1, 2)
-        highPassL.setHighPass(this.sampleRate, 150f)
-        highPassR.setHighPass(this.sampleRate, 150f)
+        highPassFrequencyHz = Float.NaN
+        updateHighPass(150f)
         reset()
     }
 
@@ -36,8 +37,10 @@ class SidechainAgcStage : DspStage {
     override fun processBlock(left: FloatArray, right: FloatArray, frameCount: Int, settings: DspSettings) {
         val p = settings.sidechainAgc
         if (!p.enabled || frameCount <= 0) return
-        val hp = p.sidechainHpfHz.coerceIn(30f, sampleRate * 0.4f)
-        highPassL.setHighPass(sampleRate, hp); highPassR.setHighPass(sampleRate, hp)
+        val requestedHz = if (p.sidechainHpfHz.isFinite()) p.sidechainHpfHz else 150f
+        val hp = requestedHz.coerceIn(30f, sampleRate * 0.4f)
+        if (hp != highPassFrequencyHz) updateHighPass(hp)
+
         var sum = 0.0
         var i = 0
         while (i < frameCount) {
@@ -66,6 +69,12 @@ class SidechainAgcStage : DspStage {
             if (channelCount > 1) right[i] = finite(right[i] * gain)
             i++
         }
+    }
+
+    private fun updateHighPass(frequencyHz: Float) {
+        highPassL.setHighPass(sampleRate, frequencyHz)
+        highPassR.setHighPass(sampleRate, frequencyHz)
+        highPassFrequencyHz = frequencyHz
     }
 
     private fun finite(value: Float) = if (value.isFinite()) value else 0f

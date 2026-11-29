@@ -19,6 +19,7 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     private val limiter = LookaheadLimiterStage()
     private val metering = MeteringTapStage()
     private var channelCount = 2
+    private var wasMasterBypassed = false
     private var preGain = 1f
     private var outputTrim = 1f
     private var smoothing = 0.01f
@@ -43,13 +44,19 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     fun reset() {
         staticEq.reset(); balancer.reset(); agc.reset(); limiter.reset(); metering.reset()
         preGain = 1f; outputTrim = 1f
+        wasMasterBypassed = false
     }
 
     /** Processes frameCount samples in-place. Caller must configure before first use. */
     fun processBlock(left: FloatArray, right: FloatArray, frameCount: Int) {
         if (frameCount <= 0) return
         val p = settings.get()
-        if (p.masterBypass) return
+        if (p.masterBypass) {
+            if (!wasMasterBypassed) reset()
+            wasMasterBypassed = true
+            return
+        }
+        wasMasterBypassed = false
         metering.captureInput(left, right, frameCount)
         val targetPre = dbToLinear(p.preGainDb)
         preGain += (targetPre - preGain) * smoothing
