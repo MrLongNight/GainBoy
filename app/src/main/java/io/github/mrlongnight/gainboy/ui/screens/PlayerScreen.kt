@@ -24,6 +24,7 @@ import io.github.mrlongnight.gainboy.ui.state.PlayerUiState
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyTypography
+import io.github.mrlongnight.gainboy.ui.visualizer.OutputMeters
 import java.util.Locale
 @Composable fun PlayerScreen(state:PlayerUiState,viewModel:PlayerViewModel,modifier:Modifier=Modifier){
  val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->if(uris.isNotEmpty())viewModel.loadTracks(uris)}
@@ -35,9 +36,7 @@ import java.util.Locale
   Row(verticalAlignment=Alignment.CenterVertically){Text(formatTime(state.positionMs),color=GainBoyColors.Olive,style=GainBoyTypography.labelMedium);Spacer(Modifier.weight(1f));Text(formatTime(state.durationMs),color=GainBoyColors.Muted,style=GainBoyTypography.labelMedium)}
   Slider(value=seekValue.coerceIn(0f,state.durationMs.coerceAtLeast(1L).toFloat()),onValueChange={seeking=true;seekValue=it},onValueChangeFinished={seeking=false;viewModel.seekTo(seekValue.toLong())},valueRange=0f..state.durationMs.coerceAtLeast(1L).toFloat())
   TactileChip("DATEIEN / SET WÄHLEN",onClick={picker.launch(arrayOf("audio/*"))})
-  Card(colors=CardDefaults.cardColors(containerColor=GainBoyColors.Card),border=BorderStroke(1.dp,GainBoyColors.Outline)){
-   Column(Modifier.fillMaxWidth().padding(16.dp)){Text("OUTPUT METER",color=GainBoyColors.Amber);Text("Live-Pegel folgt in P5",color=GainBoyColors.Muted)}
-  }
+  OutputMeters(meteringProvider=viewModel::readMeteringSnapshot,compact=true)
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
    TactileChip("PREV",onClick=viewModel::previous);TactileChip("−30s",onClick=viewModel::skipBack30Seconds)
    TactileChip(if(state.isPlaying)"PAUSE" else "PLAY",active=true,play=true,onClick=viewModel::playPause)

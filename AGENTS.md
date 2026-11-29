@@ -36,7 +36,7 @@
 | EQ and limiter controls | app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/StaticEqPanel.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/LookaheadLimiterPanel.kt (P4a) |
 | Dynamics controls | app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/DynamicBalancerPanel.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/SidechainAgcPanel.kt (P4b) |
 | Deck, rack and app navigation | app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/PlayerScreen.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/RackScreen.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/AppRoot.kt (P4a/P4b/P5) |
-| Live visualizers | app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/ (P5) |
+| Live visualizers | app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/VisualizerUtils.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/SpectrumVisualizer.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/DynamicBalancerMeter.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/OutputMeters.kt (P5) |
 | Set analysis | app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt (P6) |
 | DSP tests | app/src/test/java/io/github/mrlongnight/gainboy/dsp/ (P1a/P1b/P2) |
 | Serializer tests | app/src/test/java/io/github/mrlongnight/gainboy/data/DspPresetSerializerTest.kt (P3) |
