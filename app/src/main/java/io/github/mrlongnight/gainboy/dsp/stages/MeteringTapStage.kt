@@ -1,6 +1,7 @@
 package io.github.mrlongnight.gainboy.dsp.stages
 
 import io.github.mrlongnight.gainboy.dsp.math.FftEngine
+import io.github.mrlongnight.gainboy.dsp.model.DspMetering
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
@@ -9,18 +10,18 @@ import kotlin.math.log10
 
 /** Reusable meter snapshots; arrays and FFT work buffers are allocated outside the audio callback. */
 class MeteringTapStage : DspStage {
-    class Snapshot(displayFftBins: Int) {
-        val fftBins = FloatArray(displayFftBins)
-        val balancerGainsDb = FloatArray(5)
-        val bandKillFreeze = BooleanArray(5)
-        var breakFreeze = false
-        var agcGainDb = 0f
-        var inputPeakL = 0f; var inputPeakR = 0f
-        var outputPeakL = 0f; var outputPeakR = 0f
-        var inputRmsL = 0f; var inputRmsR = 0f
-        var outputRmsL = 0f; var outputRmsR = 0f
-        var shortTermLufs = -120f
-        var limiterGainReductionDb = 0f
+    class Snapshot(displayFftBins: Int) : DspMetering {
+        override val fftBins = FloatArray(displayFftBins)
+        override val balancerGainsDb = FloatArray(5)
+        override val bandKillFreeze = BooleanArray(5)
+        override var breakFreeze = false
+        override var agcGainDb = 0f
+        override var inputPeakL = 0f; override var inputPeakR = 0f
+        override var outputPeakL = 0f; override var outputPeakR = 0f
+        override var inputRmsL = 0f; override var inputRmsR = 0f
+        override var outputRmsL = 0f; override var outputRmsR = 0f
+        override var shortTermLufs = -120f
+        override var limiterGainReductionDb = 0f
     }
 
     private val fft = FftEngine(64)

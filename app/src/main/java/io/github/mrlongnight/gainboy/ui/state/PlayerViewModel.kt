@@ -1,5 +1,4 @@
 package io.github.mrlongnight.gainboy.ui.state
-
 import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
@@ -13,6 +12,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import io.github.mrlongnight.gainboy.data.AudioLibraryTrack
 import io.github.mrlongnight.gainboy.data.DspPreferencesRepository
 import io.github.mrlongnight.gainboy.dsp.SetAudioAnalyzer
 import io.github.mrlongnight.gainboy.dsp.UnsupportedAudioFormatException
@@ -31,18 +31,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
 /** Coordinates slow player state, persistence, Media3 transport, and a separate foreground meter loop. */
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = DspPreferencesRepository(application)
+    private val audioLibraryController = AudioLibraryController(application, viewModelScope)
+    private val waveformController = WaveformController(application, viewModelScope)
+    val audioLibraryState: StateFlow<AudioLibraryState> = audioLibraryController.state
+    val waveformState: StateFlow<WaveformState> = waveformController.state
+    private var lastWaveformUri: String? = null
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
-    private val _meteringState = MutableStateFlow(DspMetering())
+    private val _meteringState = MutableStateFlow(DspMetering.EMPTY)
     val meteringState: StateFlow<DspMetering> = _meteringState.asStateFlow()
-
     private var controller: MediaController? = null
     private var cleared = false
-    private var pendingUris: List<Uri> = emptyList()
+    private var pendingItems: List<MediaItem> = emptyList()
+    private var pendingStartIndex = 0
     private var meteringJob: Job? = null
     private var analysisJob: Job? = null
     private val mainExecutor = Executor { Handler(Looper.getMainLooper()).post(it) }
@@ -50,25 +54,22 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         application,
         SessionToken(application, ComponentName(application, PlaybackService::class.java))
     ).buildAsync()
-
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = updatePlayerUi()
     }
-
     init {
         DspEngineBridge.setSettings(_uiState.value.dspSettings)
         controllerFuture.addListener({
             if (!cleared) runCatching { controllerFuture.get() }.onSuccess { connected ->
                 controller = connected
                 connected.addListener(playerListener)
-                if (pendingUris.isNotEmpty()) {
-                    loadTracksNow(pendingUris)
-                    pendingUris = emptyList()
+                if (pendingItems.isNotEmpty()) {
+                    loadMediaItemsNow(pendingItems, pendingStartIndex)
+                    pendingItems = emptyList()
                 }
                 updatePlayerUi()
             }
         }, mainExecutor)
-
         viewModelScope.launch {
             repository.dspSettings.collect { saved ->
                 if (saved != _uiState.value.dspSettings) {
@@ -89,21 +90,27 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     }
-
     fun playPause() {
         controller?.let { if (it.isPlaying) it.pause() else it.play() }
     }
-
     fun seekTo(positionMs: Long) {
-        controller?.seekTo(positionMs.coerceAtLeast(0L))
-        updatePlayerUi()
+        val duration = _uiState.value.durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE
+        val target = positionMs.coerceIn(0L, duration)
+        controller?.seekTo(target)
+        _uiState.update { it.copy(positionMs = target) }
     }
-
+    fun playQueueItem(index: Int) {
+        controller?.let { player ->
+            if (index in 0 until player.mediaItemCount) {
+                player.seekToDefaultPosition(index)
+                player.play()
+            }
+        }
+    }
     fun skipBack30Seconds() = seekBy(-30_000L)
     fun skipForward30Seconds() = seekBy(30_000L)
     fun previous() { controller?.seekToPreviousMediaItem() }
     fun next() { controller?.seekToNextMediaItem() }
-
     fun loadTracks(uris: List<Uri>) {
         if (uris.isEmpty()) return
         val resolver = getApplication<Application>().contentResolver
@@ -112,43 +119,42 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         }
-        pendingUris = uris
-        if (controller != null) {
-            loadTracksNow(uris)
-            pendingUris = emptyList()
-        }
+        queueMediaItems(uris.map { it.toGainBoyMediaItem(resolver) }, 0)
         viewModelScope.launch { repository.saveLastTrackUris(uris.map { it.toString() }) }
     }
-
+    fun refreshAudioLibrary() = audioLibraryController.refresh()
+    fun openAudioFolder(path: String) = audioLibraryController.openFolder(path)
+    fun showAllAudioTracks() = audioLibraryController.showAllTracks()
+    fun showAudioFolders() = audioLibraryController.showFolders()
+    fun playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int) {
+        if (tracks.isEmpty()) return
+        val items = tracks.map { it.toMediaItem() }
+        queueMediaItems(items, startIndex.coerceIn(0, items.lastIndex))
+        viewModelScope.launch { repository.saveLastTrackUris(tracks.map { it.uri.toString() }) }
+    }
     fun updateDspSettings(value: DspSettings) {
         _uiState.update { it.copy(dspSettings = value) }
         DspEngineBridge.setSettings(value)
         repository.saveDspSettingsDebounced(value)
     }
-
     fun selectPreset(preset: DspPreset) = updateDspSettings(preset.settings)
-
     fun saveCustomPreset(preset: DspPreset) {
         viewModelScope.launch {
             val updated = _uiState.value.customPresets.filterNot { it.id == preset.id } + preset.copy(factory = false)
             repository.saveCustomPresets(updated)
         }
     }
-
     fun deleteCustomPreset(id: String) {
         viewModelScope.launch {
             repository.saveCustomPresets(_uiState.value.customPresets.filterNot { it.id == id })
         }
     }
-
     fun setActiveTab(tab: PlayerTab) {
         _uiState.update { it.copy(activeTab = tab) }
     }
-
     fun setAnalysisStatus(status: String?) {
         _uiState.update { it.copy(analysisStatus = status) }
     }
-
     fun analyzeCurrentTrack() {
         val uri = controller?.currentMediaItem?.localConfiguration?.uri
         if (uri == null) {
@@ -172,22 +178,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     }
-
     fun cancelAnalysis() {
         analysisJob?.cancel()
         analysisJob = null
     }
-
     fun applyRecommendedTrim() {
         val trim = _uiState.value.analysisResult?.recommendedTrimDb ?: return
         val current = _uiState.value.dspSettings
         updateDspSettings(current.copy(preGainDb = (current.preGainDb + trim).coerceIn(-12f, 12f)))
         _uiState.update { it.copy(analysisStatus = "Empfohlener Trim angewendet") }
     }
-
     /** Call from Activity/Compose lifecycle; telemetry work stops completely when UI is backgrounded. */
     fun readMeteringSnapshot(): DspMetering = _meteringState.value
-
     fun setUiForeground(foreground: Boolean) {
         if (foreground) {
             DspEngineBridge.setMeteringActive(true)
@@ -203,13 +205,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             meteringJob?.cancel()
             meteringJob = null
             DspEngineBridge.setMeteringActive(false)
-            _meteringState.value = DspMetering()
+            _meteringState.value = DspMetering.EMPTY
         }
     }
-
     override fun onCleared() {
         cleared = true
         analysisJob?.cancel()
+        audioLibraryController.stop()
+        waveformController.clear()
         setUiForeground(false)
         controller?.removeListener(playerListener)
         MediaController.releaseFuture(controllerFuture)
@@ -217,24 +220,34 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         repository.close()
         super.onCleared()
     }
-
     private fun seekBy(deltaMs: Long) {
         controller?.let { player ->
             val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE
             player.seekTo((player.currentPosition + deltaMs).coerceIn(0L, duration))
         }
     }
-
-    private fun loadTracksNow(uris: List<Uri>) {
-        val items = uris.map { MediaItem.fromUri(it) }
-        controller?.setMediaItems(items, true)
+    private fun queueMediaItems(items: List<MediaItem>, startIndex: Int) {
+        pendingItems = items
+        pendingStartIndex = startIndex
+        if (controller != null) {
+            loadMediaItemsNow(items, startIndex)
+            pendingItems = emptyList()
+        }
+    }
+    private fun loadMediaItemsNow(items: List<MediaItem>, startIndex: Int) {
+        controller?.setMediaItems(items, startIndex, 0L)
         controller?.prepare()
         updatePlayerUi()
     }
-
     private fun updatePlayerUi() {
         val player = controller ?: return
         val item = player.currentMediaItem
+        val currentUri = item?.localConfiguration?.uri
+        val uriKey = currentUri?.toString()
+        if (uriKey != lastWaveformUri) {
+            lastWaveformUri = uriKey
+            waveformController.load(currentUri)
+        }
         val duration = player.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0L) ?: 0L
         val queue = buildList {
             var index = 0
@@ -260,7 +273,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
     }
-
     private companion object {
         const val METERING_INTERVAL_MS = 16L
     }

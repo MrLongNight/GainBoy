@@ -6,6 +6,7 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -30,23 +31,36 @@ class SetAudioAnalyzer {
             val inputFormat = extractor.getTrackFormat(trackIndex)
             val mime = inputFormat.getString(MediaFormat.KEY_MIME)
                 ?: throw UnsupportedAudioFormatException("Audio-MIME fehlt")
-            codec = MediaCodec.createDecoderByType(mime)
-            codec.configure(inputFormat, null, null, 0)
-            codec.start()
+            val isRawPcm = mime.equals("audio/raw", ignoreCase = true)
+            if (!isRawPcm) {
+                val decoder = MediaCodec.createDecoderByType(mime)
+                codec = decoder
+                decoder.configure(inputFormat, null, null, 0)
+                decoder.start()
+            }
 
             val durationUs = if (inputFormat.containsKey(MediaFormat.KEY_DURATION)) {
                 inputFormat.getLong(MediaFormat.KEY_DURATION).coerceAtLeast(0L)
             } else 0L
             val windows = sampleWindows(durationUs)
-            val pcmConfig = intArrayOf(AudioFormat.ENCODING_PCM_16BIT, inputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT))
+            val pcmEncoding = if (inputFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+                inputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
+            } else AudioFormat.ENCODING_PCM_16BIT
+            val pcmConfig = intArrayOf(pcmEncoding, inputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT))
+            val rawBuffer = if (isRawPcm) ByteBuffer.allocate(rawBufferCapacity(inputFormat)).order(ByteOrder.LITTLE_ENDIAN) else null
             val accumulator = SetAnalysisAccumulator()
             var sampledUs = 0L
 
             windows.forEachIndexed { index, window ->
                 currentCoroutineContext().ensureActive()
-                if (index > 0) codec.flush()
                 extractor.seekTo(window.first, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-                decodeWindow(extractor, codec, window.first, window.second, pcmConfig, accumulator)
+                if (isRawPcm) {
+                    decodeRawWindow(extractor, window.first, window.second, rawBuffer!!, pcmConfig[0], accumulator)
+                } else {
+                    val decoder = codec ?: throw UnsupportedAudioFormatException("Audio-Decoder fehlt")
+                    if (index > 0) decoder.flush()
+                    decodeWindow(extractor, decoder, window.first, window.second, pcmConfig, accumulator)
+                }
                 sampledUs += (window.second - window.first).coerceAtLeast(0L)
                 onProgress(index + 1, windows.size)
             }
@@ -55,6 +69,37 @@ class SetAudioAnalyzer {
             runCatching { codec?.stop() }
             runCatching { codec?.release() }
             runCatching { extractor.release() }
+        }
+    }
+
+    private fun rawBufferCapacity(format: MediaFormat): Int {
+        val requested = if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
+            format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE)
+        } else DEFAULT_RAW_BUFFER_BYTES
+        return requested.coerceIn(MIN_RAW_BUFFER_BYTES, MAX_RAW_BUFFER_BYTES)
+    }
+
+    private suspend fun decodeRawWindow(
+        extractor: MediaExtractor,
+        startUs: Long,
+        endUs: Long,
+        buffer: ByteBuffer,
+        encoding: Int,
+        accumulator: SetAnalysisAccumulator
+    ) {
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val sampleTime = extractor.sampleTime
+            if (sampleTime < 0L || sampleTime > endUs) break
+            buffer.clear()
+            val size = extractor.readSampleData(buffer, 0)
+            if (size <= 0) break
+            if (sampleTime >= startUs) {
+                buffer.position(0)
+                buffer.limit(size)
+                accumulatePcm(buffer, encoding, accumulator)
+            }
+            extractor.advance()
         }
     }
 
@@ -86,8 +131,10 @@ class SetAudioAnalyzer {
         val info = MediaCodec.BufferInfo()
         var inputEnded = false
         var outputEnded = false
+        var idlePolls = 0
         while (!outputEnded) {
             currentCoroutineContext().ensureActive()
+            var madeProgress = false
             if (!inputEnded) {
                 val inputIndex = codec.dequeueInputBuffer(DEQUEUE_TIMEOUT_US)
                 if (inputIndex >= 0) {
@@ -103,6 +150,7 @@ class SetAudioAnalyzer {
                         codec.queueInputBuffer(inputIndex, 0, size, sampleTime, 0)
                         extractor.advance()
                     }
+                    madeProgress = true
                 }
             }
 
@@ -110,13 +158,17 @@ class SetAudioAnalyzer {
             when {
                 outputIndex >= 0 -> {
                     val output = codec.getOutputBuffer(outputIndex)
-                    if (output != null && info.size > 0 && info.presentationTimeUs >= startUs && info.presentationTimeUs <= endUs) {
+                    val codecConfig = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
+                    if (output != null && info.size > 0 && !codecConfig &&
+                        info.presentationTimeUs >= startUs && info.presentationTimeUs <= endUs
+                    ) {
                         output.position(info.offset)
                         output.limit(info.offset + info.size)
                         accumulatePcm(output, pcmConfig[0], accumulator)
                     }
                     outputEnded = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                     codec.releaseOutputBuffer(outputIndex, false)
+                    madeProgress = true
                 }
                 outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                     val format = codec.outputFormat
@@ -126,7 +178,12 @@ class SetAudioAnalyzer {
                     if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
                         pcmConfig[1] = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                     }
+                    madeProgress = true
                 }
+            }
+            idlePolls = if (madeProgress) 0 else idlePolls + 1
+            if (idlePolls > MAX_IDLE_POLLS) {
+                throw UnsupportedAudioFormatException("Audio-Decoder liefert keine Daten mehr")
             }
         }
     }
@@ -136,11 +193,28 @@ class SetAudioAnalyzer {
         when (encoding) {
             AudioFormat.ENCODING_PCM_FLOAT -> while (buffer.remaining() >= 4) accumulator.add(buffer.float)
             AudioFormat.ENCODING_PCM_16BIT -> while (buffer.remaining() >= 2) accumulator.add(buffer.short / 32768f)
+            AudioFormat.ENCODING_PCM_8BIT -> while (buffer.remaining() >= 1) {
+                accumulator.add(((buffer.get().toInt() and 0xFF) - 128) / 128f)
+            }
+            AudioFormat.ENCODING_PCM_24BIT_PACKED -> while (buffer.remaining() >= 3) {
+                val value = (buffer.get().toInt() and 0xFF) or
+                    ((buffer.get().toInt() and 0xFF) shl 8) or
+                    ((buffer.get().toInt() and 0xFF) shl 16)
+                val signed = if (value and 0x800000 != 0) value or -0x1000000 else value
+                accumulator.add(signed / 8_388_608f)
+            }
+            AudioFormat.ENCODING_PCM_32BIT -> while (buffer.remaining() >= 4) {
+                accumulator.add(buffer.int / 2_147_483_648f)
+            }
             else -> throw UnsupportedAudioFormatException("PCM-Encoding $encoding wird nicht unterstützt")
         }
     }
 
     private companion object {
         const val DEQUEUE_TIMEOUT_US = 10_000L
+        const val MAX_IDLE_POLLS = 5_000
+        const val DEFAULT_RAW_BUFFER_BYTES = 512 * 1024
+        const val MIN_RAW_BUFFER_BYTES = 64 * 1024
+        const val MAX_RAW_BUFFER_BYTES = 4 * 1024 * 1024
     }
 }
