@@ -31,7 +31,7 @@ import java.util.Locale
   }
  }
 }
-@Composable fun PrecisionSlider(label:String,value:Float,valueRange:ClosedFloatingPointRange<Float>,unit:String,defaultValue:Float,onValueChange:(Float)->Unit,modifier:Modifier=Modifier){
+@Composable fun PrecisionSlider(label:String,value:Float,valueRange:ClosedFloatingPointRange<Float>,unit:String,defaultValue:Float,modifier:Modifier=Modifier,onValueChange:(Float)->Unit){
  Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(2.dp)){
   Row(verticalAlignment=Alignment.CenterVertically){
    Text(label,modifier=Modifier.weight(1f))
