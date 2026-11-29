@@ -3,6 +3,7 @@ package io.github.mrlongnight.gainboy.dsp
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.dsp.model.SidechainAgcSettings
 import io.github.mrlongnight.gainboy.dsp.stages.SidechainAgcStage
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
