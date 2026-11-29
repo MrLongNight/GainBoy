@@ -25,6 +25,7 @@ class BiquadFilter {
         val inv = 1f / na0
         b0 = finite(nb0 * inv); b1 = finite(nb1 * inv); b2 = finite(nb2 * inv)
         a1 = finite(na1 * inv); a2 = finite(na2 * inv)
+        coefficientUpdateCount++
     }
 
     fun setIdentity() { b0 = 1f; b1 = 0f; b2 = 0f; a1 = 0f; a2 = 0f; reset(); coefficientUpdateCount++ }
