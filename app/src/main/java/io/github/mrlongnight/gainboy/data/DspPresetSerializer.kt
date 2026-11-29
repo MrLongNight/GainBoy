@@ -1,0 +1,26 @@
+package io.github.mrlongnight.gainboy.data
+
+import io.github.mrlongnight.gainboy.dsp.model.DspPreset
+import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+/** Centralized tolerant JSON boundary for all persisted user-owned DSP data. */
+object DspPresetSerializer {
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    fun encodeSettings(value: DspSettings): String = json.encodeToString(value)
+    fun decodeSettings(raw: String): DspSettings =
+        runCatching { json.decodeFromString<DspSettings>(raw) }.getOrDefault(DspSettings())
+
+    fun encodePresets(value: List<DspPreset>): String = json.encodeToString(value)
+    fun decodePresets(raw: String): List<DspPreset> =
+        runCatching { json.decodeFromString<List<DspPreset>>(raw) }.getOrDefault(emptyList())
+
+    fun encodeTrackUris(value: List<String>): String = json.encodeToString(value)
+    fun decodeTrackUris(raw: String): List<String> =
+        runCatching { json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList())
+}

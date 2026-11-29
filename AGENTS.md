@@ -44,4 +44,4 @@
 | DSP chain tests | app/src/test/java/io/github/mrlongnight/gainboy/dsp/DspChainTest.kt (P1a/P1b) |
 | FFT and dynamics tests | app/src/test/java/io/github/mrlongnight/gainboy/dsp/FftEngineTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/DynamicBalancerStageTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/SidechainAgcStageTest.kt (P1b) |
 | PCM conversion tests | app/src/test/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessorTest.kt (P2) |
-| Pure-JVM data tests | app/src/test/java/io/github/mrlongnight/gainboy/data/ (P3) |
+| Serializer tests | app/src/test/java/io/github/mrlongnight/gainboy/data/DspPresetSerializerTest.kt (P3) |
