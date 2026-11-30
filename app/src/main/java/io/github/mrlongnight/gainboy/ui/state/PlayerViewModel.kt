@@ -115,9 +115,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     }
-    fun playPause() {
-        controller?.let { if (it.isPlaying) it.pause() else it.play() }
-    }
+    fun playPause() = controller?.let { if (it.isPlaying) it.pause() else it.play() }
     fun seekTo(positionMs: Long) {
         val duration = _uiState.value.durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE
         val target = positionMs.coerceIn(0L, duration)
@@ -176,9 +174,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             repository.saveCustomPresets(_uiState.value.customPresets.filterNot { it.id == id })
         }
     }
-    fun setActiveTab(tab: PlayerTab) {
-        _uiState.update { it.copy(activeTab = tab) }
-    }
+    fun setActiveTab(tab: PlayerTab) = _uiState.update { it.copy(activeTab = tab) }
     fun analyzeCurrentTrack() {
         val uri = controller?.currentMediaItem?.localConfiguration?.uri
         if (uri == null) {
