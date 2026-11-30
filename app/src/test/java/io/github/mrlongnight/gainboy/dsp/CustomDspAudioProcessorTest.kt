@@ -1,5 +1,10 @@
 package io.github.mrlongnight.gainboy.dsp
 
+import androidx.media3.common.C
+import androidx.media3.common.audio.AudioProcessor
+import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import io.github.mrlongnight.gainboy.dsp.model.LookaheadLimiterSettings
+import io.github.mrlongnight.gainboy.service.DspEngineBridge
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -59,5 +64,42 @@ class CustomDspAudioProcessorTest {
         assertEquals(-0.5f, decoded[0], 0f)
         assertEquals(0f, decoded[1], 0f)
         assertEquals(1.25f, decoded[2], 0f)
+    }
+
+    @Test fun endOfStreamDrainsLookaheadSamplesAndPreservesTheTrackTail() {
+        val settings = DspSettings(
+            limiter = LookaheadLimiterSettings(ceilingDbtp = 0f, lookaheadMs = 5f)
+        )
+        DspEngineBridge.setSettings(settings)
+        val processor = CustomDspAudioProcessor()
+        try {
+            val format = AudioProcessor.AudioFormat(48_000, 1, C.ENCODING_PCM_FLOAT)
+            assertEquals(format, processor.configure(format))
+            processor.flush()
+
+            val sourceFrames = 64
+            val input = ByteBuffer.allocateDirect(sourceFrames * Float.SIZE_BYTES)
+                .order(ByteOrder.nativeOrder())
+            repeat(sourceFrames - 1) { input.putFloat(0f) }
+            input.putFloat(0.5f)
+            input.flip()
+
+            processor.queueInput(input)
+            val immediate = processor.getOutput()
+            assertEquals(sourceFrames * Float.SIZE_BYTES, immediate.remaining())
+            while (immediate.hasRemaining()) assertEquals(0f, immediate.float, 0f)
+
+            processor.queueEndOfStream()
+            val tail = processor.getOutput()
+            val lookaheadFrames = 240
+            assertEquals(lookaheadFrames * Float.SIZE_BYTES, tail.remaining())
+            var finalSample = 0f
+            while (tail.hasRemaining()) finalSample = tail.float
+            assertEquals(0.5f, finalSample, 0.0001f)
+            assertTrue(processor.isEnded())
+        } finally {
+            processor.reset()
+            DspEngineBridge.setSettings(DspSettings())
+        }
     }
 }
