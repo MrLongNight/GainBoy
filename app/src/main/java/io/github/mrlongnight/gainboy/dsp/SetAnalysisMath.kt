@@ -3,6 +3,7 @@ package io.github.mrlongnight.gainboy.dsp
 import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sqrt
 
 /** Pure sample accumulator shared by the Android decoder and deterministic JVM tests. */
@@ -25,12 +26,17 @@ class SetAnalysisAccumulator {
         val rmsDb = 20f * log10(max(rms, 1e-6f))
         val estimatedLufs = rmsDb - LUFS_RMS_OFFSET
         val peakDb = 20f * log10(max(peak, 1e-6f))
+        val headroomDb = -peakDb
+        val loudnessTrimDb = targetLufs - estimatedLufs
+        // Do not chase the loudness target past a -1 dBFS peak ceiling.
+        val peakSafeTrimDb = headroomDb - TRUE_PEAK_SAFETY_DB
+        val recommendedTrimDb = min(loudnessTrimDb, peakSafeTrimDb).coerceIn(-12f, 12f)
         return SetAnalysisResult(
             estimatedLufs = estimatedLufs,
             rmsDbfs = rmsDb,
             peakDbfs = peakDb,
-            headroomDb = -peakDb,
-            recommendedTrimDb = (targetLufs - estimatedLufs).coerceIn(-12f, 12f),
+            headroomDb = headroomDb,
+            recommendedTrimDb = recommendedTrimDb,
             samplesAnalyzed = sampleCount,
             windowsAnalyzed = windowsAnalyzed,
             sampledSeconds = sampledSeconds
@@ -39,6 +45,7 @@ class SetAnalysisAccumulator {
 
     private companion object {
         const val LUFS_RMS_OFFSET = 0.691f
+        const val TRUE_PEAK_SAFETY_DB = 1f
     }
 }
 
