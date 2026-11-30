@@ -85,9 +85,13 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     ) {
         lastProcessedSettings = p
         if (p.masterBypass) {
-            // Bit-identical pass-through. Stage memory (limiter delay line, filter state) is cleared once so
-            // stale audio cannot leak out when processing resumes.
+            // Bit-identical pass-through. Clear DSP memory once, but keep the input/output meters live.
             if (!bypassed) { resetStages(); bypassed = true }
+            metering.captureInput(left, right, frameCount)
+            metering.setLimiterGainReductionDb(0f)
+            metering.setAgcGainDb(0f)
+            metering.setBalancerTelemetry(balancer.gainsDb, balancer.bandKillFreeze, balancer.breakFreeze)
+            metering.processBlock(left, right, frameCount, p)
             return
         }
         bypassed = false
