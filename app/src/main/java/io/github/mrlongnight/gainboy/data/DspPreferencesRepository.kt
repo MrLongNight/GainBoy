@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
@@ -37,6 +38,8 @@ class DspPreferencesRepository(context: Context) {
     )
     /** Latest settings that have not been written yet; flushed on close() so the last slider move is never lost. */
     @Volatile private var unsaved: DspSettings? = null
+    @Volatile private var closed = false
+    private var writerJob: Job? = null
 
     private val preferences = store.data.catch { error ->
         if (error is IOException) emit(emptyPreferences()) else throw error
@@ -53,12 +56,13 @@ class DspPreferencesRepository(context: Context) {
     }
 
     init {
-        ioScope.launch {
+        writerJob = ioScope.launch {
             pendingSettings.debounce(SAVE_DEBOUNCE_MS).collect { saveSettings(it) }
         }
     }
 
     fun saveDspSettingsDebounced(value: DspSettings) {
+        if (closed) return
         unsaved = value
         pendingSettings.tryEmit(value)
     }
@@ -72,10 +76,13 @@ class DspPreferencesRepository(context: Context) {
     }
 
     fun close() {
+        if (closed) return
+        closed = true
         val pending = unsaved
-        ioScope.cancel()
-        if (pending != null) {
-            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { saveSettings(pending) }
+        writerJob?.cancel()
+        ioScope.launch {
+            if (pending != null) saveSettings(pending)
+            ioScope.cancel()
         }
     }
 
