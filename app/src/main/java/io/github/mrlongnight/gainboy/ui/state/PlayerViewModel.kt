@@ -269,37 +269,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
     private fun updatePlayerUi() {
         val player = controller ?: return
-        val item = player.currentMediaItem
-        val currentUri = item?.localConfiguration?.uri
+        val currentUri = player.currentMediaItem?.localConfiguration?.uri
         val uriKey = currentUri?.toString()
         if (uriKey != lastWaveformUri) {
             lastWaveformUri = uriKey
             waveformController.load(currentUri)
         }
-        val duration = player.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0L) ?: 0L
-        val queue = buildList {
-            var index = 0
-            while (index < player.mediaItemCount) {
-                val queued = player.getMediaItemAt(index)
-                add(QueueTrack(
-                    mediaId = queued.mediaId,
-                    title = queued.mediaMetadata.title?.toString() ?: queued.mediaId,
-                    uri = queued.localConfiguration?.uri?.toString(),
-                    durationMs = 0L
-                ))
-                index++
-            }
-        }
-        _uiState.update {
-            it.copy(
-                trackTitle = item?.mediaMetadata?.title?.toString() ?: item?.mediaId ?: "No track selected",
-                durationMs = duration,
-                positionMs = player.currentPosition.coerceAtLeast(0L),
-                isPlaying = player.isPlaying,
-                queueIndex = player.currentMediaItemIndex,
-                queue = queue
-            )
-        }
+        _uiState.update { PlayerUiStateMapper.merge(it, player) }
     }
     private companion object {
         const val METERING_INTERVAL_MS = 16L
