@@ -60,8 +60,10 @@ class LookaheadLimiterStage : DspStage {
     }
 
     /** Effective lookahead in samples for a setting, clamped to the preallocated delay line. */
-    fun lookaheadSamplesFor(lookaheadMs: Float): Int =
-        (sampleRate * lookaheadMs.coerceIn(0f, 10f) / 1000f).toInt().coerceIn(1, delayL.size - 1)
+    fun lookaheadSamplesFor(lookaheadMs: Float): Int {
+        val safeLookaheadMs = finiteOr(lookaheadMs, DEFAULT_LOOKAHEAD_MS).coerceIn(0f, 10f)
+        return (sampleRate * safeLookaheadMs / 1000f).toInt().coerceIn(1, delayL.size - 1)
+    }
 
     fun latencyUsFor(lookaheadMs: Float): Long =
         lookaheadSamplesFor(lookaheadMs).toLong() * 1_000_000L / sampleRate
@@ -74,12 +76,16 @@ class LookaheadLimiterStage : DspStage {
             pendingDrainSamples = 0
             return
         }
-        ceiling = 10f.pow(p.ceilingDbtp.coerceIn(-12f, 0f) / 20f)
-        drive = 10f.pow((p.driveDb + p.makeupDb).coerceIn(-24f, 24f) / 20f)
+        val ceilingDbtp = finiteOr(p.ceilingDbtp, DEFAULT_CEILING_DBTP).coerceIn(-12f, 0f)
+        val driveDb = finiteOr(p.driveDb, DEFAULT_DRIVE_DB)
+        val makeupDb = finiteOr(p.makeupDb, DEFAULT_MAKEUP_DB)
+        ceiling = 10f.pow(ceilingDbtp / 20f)
+        drive = 10f.pow((driveDb + makeupDb).coerceIn(-24f, 24f) / 20f)
         lookaheadSamples = lookaheadSamplesFor(p.lookaheadMs)
         pendingDrainSamples = lookaheadSamples
         lookaheadLatencyUs = lookaheadSamples.toLong() * 1_000_000L / sampleRate
-        val releaseSamples = (sampleRate * p.releaseMs.coerceIn(5f, 2000f) / 1000f).coerceAtLeast(1f)
+        val releaseMs = finiteOr(p.releaseMs, DEFAULT_RELEASE_MS).coerceIn(5f, 2000f)
+        val releaseSamples = (sampleRate * releaseMs / 1000f).coerceAtLeast(1f)
         release = 1f - exp(-1f / releaseSamples)
         val attackStep = 2f / lookaheadSamples
         var minGain = 1f
@@ -124,4 +130,13 @@ class LookaheadLimiterStage : DspStage {
         return n
     }
     private fun finite(v: Float) = if (v.isFinite()) v else 0f
+    private fun finiteOr(value: Float, fallback: Float) = if (value.isFinite()) value else fallback
+
+    private companion object {
+        const val DEFAULT_CEILING_DBTP = -1f
+        const val DEFAULT_DRIVE_DB = 0f
+        const val DEFAULT_MAKEUP_DB = 0f
+        const val DEFAULT_LOOKAHEAD_MS = 5f
+        const val DEFAULT_RELEASE_MS = 80f
+    }
 }
