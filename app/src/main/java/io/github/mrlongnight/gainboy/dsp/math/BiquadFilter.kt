@@ -57,9 +57,10 @@ class BiquadFilter {
         if (sr < 2 || !hz.isFinite() || hz <= 0f || hz >= sr * 0.49f) { setIdentity(); return }
         val w = (2.0 * PI * hz / sr).toFloat()
         val c = cos(w); val s = sin(w)
-        val q = qValue.coerceIn(0.1f, 20f)
+        val q = if (qValue.isFinite()) qValue.coerceIn(0.1f, 20f) else 0.70710677f
         val alpha = s / (2f * q)
-        val a = 10.0.pow((gain.coerceIn(-36f, 24f) / 40.0)).toFloat()
+        val safeGain = if (gain.isFinite()) gain.coerceIn(-36f, 24f) else 0f
+        val a = 10.0.pow(safeGain / 40.0).toFloat()
         val a0: Float
         val aa1: Float
         val aa2: Float
@@ -71,8 +72,11 @@ class BiquadFilter {
             1 -> { bb0=(1f+c)*0.5f; bb1=-(1f+c); bb2=bb0; a0=1f+alpha; aa1=-2f*c; aa2=1f-alpha }
             2 -> { bb0=1f+alpha*a; bb1=-2f*c; bb2=1f-alpha*a; a0=1f+alpha/a; aa1=-2f*c; aa2=1f-alpha/a }
             else -> {
-                val sh = sqrt((a + 1f / a) * (1f / slope.coerceIn(0.1f, 4f) - 1f) + 2f)
-                val ap = 2f * sqrt(a) * alpha * sh * 0.5f
+                val safeSlope = if (slope.isFinite()) slope.coerceIn(0.1f, 4f) else 1f
+                val sh = sqrt((a + 1f / a) * (1f / safeSlope - 1f) + 2f)
+                // RBJ shelf alpha is sin(w0)/2 * sh; unlike LP/HP/Q filters, it does not use Q.
+                val shelfAlpha = 0.5f * s * sh
+                val ap = 2f * sqrt(a) * shelfAlpha
                 if (type == 3) {
                     bb0=a*((a+1f)-(a-1f)*c+ap); bb1=2f*a*((a-1f)-(a+1f)*c); bb2=a*((a+1f)-(a-1f)*c-ap)
                     a0=(a+1f)+(a-1f)*c+ap; aa1=-2f*((a-1f)+(a+1f)*c); aa2=(a+1f)+(a-1f)*c-ap
