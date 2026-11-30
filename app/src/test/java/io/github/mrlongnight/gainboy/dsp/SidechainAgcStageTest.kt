@@ -37,6 +37,33 @@ class SidechainAgcStageTest {
         assertEquals(updates + 2, stage.highPassCoefficientUpdateCount)
     }
 
+    @Test fun nonFiniteParametersUseDefaultsAndKeepHpfCoefficientsStable() {
+        val stage = SidechainAgcStage()
+        stage.configure(48_000, 2)
+        val settings = DspSettings(
+            sidechainAgc = SidechainAgcSettings(
+                enabled = true,
+                targetLufs = Float.NaN,
+                targetRmsDb = Float.POSITIVE_INFINITY,
+                sidechainHpfHz = Float.NaN,
+                maxBoostDb = Float.NaN,
+                attackMs = Float.NaN,
+                releaseMs = Float.NEGATIVE_INFINITY,
+                freezeThresholdDb = Float.NaN
+            )
+        )
+        repeat(48) {
+            val left = FloatArray(1024) {
+                (0.01 * sin(2.0 * PI * 1_000.0 * it / 48_000.0)).toFloat()
+            }
+            stage.processBlock(left, left.copyOf(), left.size, settings)
+        }
+
+        assertTrue("invalid thresholds must not freeze the AGC", stage.currentGainDb > 0.5f)
+        assertTrue("fallback max boost must remain bounded", stage.currentGainDb <= 6.01f)
+        assertEquals("invalid HPF must resolve once to its default", 2, stage.highPassCoefficientUpdateCount)
+    }
+
     @Test fun fortyHertzSubDoesNotCauseStrongDuckingWithHighPassSidechain() {
         val stage = SidechainAgcStage()
         stage.configure(48000, 2)
