@@ -141,16 +141,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         importJob?.cancel()
         importJob = viewModelScope.launch {
             val resolver = getApplication<Application>().contentResolver
-            val items = withContext(Dispatchers.IO) {
-                uris.forEach { uri ->
+            val imported = withContext(Dispatchers.IO) {
+                uris.mapNotNull { uri ->
                     runCatching {
                         resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
+                        uri to uri.toGainBoyMediaItem(resolver)
+                    }.getOrNull()
                 }
-                uris.map { it.toGainBoyMediaItem(resolver) }
             }
-            if (items.isNotEmpty()) queueMediaItems(items, 0)
-            repository.saveLastTrackUris(uris.map { it.toString() })
+            if (imported.isNotEmpty()) {
+                queueMediaItems(imported.map { it.second }, 0)
+                repository.saveLastTrackUris(imported.map { it.first.toString() })
+            }
         }
     }
     fun refreshAudioLibrary() = audioLibraryController.refresh()
