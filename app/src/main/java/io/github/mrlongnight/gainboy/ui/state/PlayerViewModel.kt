@@ -55,6 +55,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var pendingItems: List<MediaItem> = emptyList()
     private var pendingStartIndex = 0
     private var meteringJob: Job? = null
+    private var importJob: Job? = null
     private val savedQueueRestorePolicy = SavedQueueRestorePolicy()
     private var userSelectedQueue = false
     private val mainExecutor = Executor { Handler(Looper.getMainLooper()).post(it) }
@@ -137,14 +138,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun loadTracks(uris: List<Uri>) {
         if (uris.isEmpty()) return
         userSelectedQueue = true
-        val resolver = getApplication<Application>().contentResolver
-        uris.forEach { uri ->
-            runCatching {
-                resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        importJob?.cancel()
+        importJob = viewModelScope.launch {
+            val resolver = getApplication<Application>().contentResolver
+            val items = withContext(Dispatchers.IO) {
+                uris.forEach { uri ->
+                    runCatching {
+                        resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                }
+                uris.map { it.toGainBoyMediaItem(resolver) }
             }
+            if (items.isNotEmpty()) queueMediaItems(items, 0)
+            repository.saveLastTrackUris(uris.map { it.toString() })
         }
-        queueMediaItems(uris.map { it.toGainBoyMediaItem(resolver) }, 0)
-        viewModelScope.launch { repository.saveLastTrackUris(uris.map { it.toString() }) }
     }
     fun refreshAudioLibrary() = audioLibraryController.refresh()
     fun openAudioFolder(path: String) = audioLibraryController.openFolder(path)
@@ -152,6 +159,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun showAudioFolders() = audioLibraryController.showFolders()
     fun playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int) {
         if (tracks.isEmpty()) return
+        importJob?.cancel()
+        importJob = null
         userSelectedQueue = true
         val items = tracks.map { it.toMediaItem() }
         queueMediaItems(items, startIndex.coerceIn(0, items.lastIndex))
@@ -211,6 +220,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     override fun onCleared() {
         cleared = true
         analysisController.clear()
+        importJob?.cancel()
+        importJob = null
         audioLibraryController.stop()
         waveformController.clear()
         setUiForeground(false)
