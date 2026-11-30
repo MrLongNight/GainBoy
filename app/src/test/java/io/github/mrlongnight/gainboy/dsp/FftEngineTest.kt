@@ -21,6 +21,21 @@ class FftEngineTest {
         assertTrue("sub-bass boundary should be approximately 100 Hz: " + upperEdgeHz, upperEdgeHz in 100.0..102.0)
     }
 
+    @Test fun hannWindowSpectrumMagnitudeIsCalibratedToInputAmplitude() {
+        val fft = FftEngine()
+        fft.configure(48_000)
+        val amplitude = 0.8f
+        val bin = 42
+        val left = FloatArray(FftEngine.FFT_SIZE) {
+            (amplitude * sin(2.0 * PI * bin * it / FftEngine.FFT_SIZE)).toFloat()
+        }
+
+        fft.processBlock(left, left, left.size, 1)
+
+        val measured = fft.displayBins.maxOrNull() ?: 0f
+        assertTrue("expected calibrated amplitude near $amplitude, measured=$measured", kotlin.math.abs(measured - amplitude) < 0.02f)
+    }
+
     @Test fun detectsOneKilohertzTone() {
         val fft = FftEngine()
         fft.configure(48000)
