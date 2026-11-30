@@ -76,25 +76,30 @@ class DynamicBalancerStage : DspStage {
         i = 0
         while (i < 5) { total += bandEnergy[i]; i++ }
         val overallDb = db(sqrt(total / (frameCount * 2.0)).toFloat())
-        breakFreeze = overallDb < p.breakFreezeThresholdDb
+        val breakThresholdDb = finiteOr(p.breakFreezeThresholdDb, DEFAULT_BREAK_FREEZE_DB)
+        val bandKillThresholdDb = finiteOr(p.bandKillFreezeThresholdDb, DEFAULT_BAND_KILL_FREEZE_DB)
+        val strength = finiteOr(p.strength, DEFAULT_STRENGTH).coerceIn(0f, 1f)
+        val attackMs = finiteOr(p.attackMs, DEFAULT_ATTACK_MS).coerceIn(10f, 2000f)
+        val releaseMs = finiteOr(p.releaseMs, DEFAULT_RELEASE_MS).coerceIn(20f, 5000f)
+        breakFreeze = overallDb < breakThresholdDb
         var meanDb = 0f
         i = 0
         while (i < 5) {
             levelsDb[i] = db(sqrt(bandEnergy[i] / (frameCount * 2.0)).toFloat())
             meanDb += levelsDb[i] * 0.2f
             if (!baselineReady[i]) { baselineDb[i] = levelsDb[i]; baselineReady[i] = true }
-            val killed = levelsDb[i] < baselineDb[i] + p.bandKillFreezeThresholdDb
+            val killed = levelsDb[i] < baselineDb[i] + bandKillThresholdDb
             bandKillFreeze[i] = killed
             i++
         }
         if (!breakFreeze) {
-            val attack = 1f - exp(-frameCount.toFloat() / (sampleRate * p.attackMs.coerceIn(10f, 2000f) / 1000f))
-            val release = 1f - exp(-frameCount.toFloat() / (sampleRate * p.releaseMs.coerceIn(20f, 5000f) / 1000f))
+            val attack = 1f - exp(-frameCount.toFloat() / (sampleRate * attackMs / 1000f))
+            val release = 1f - exp(-frameCount.toFloat() / (sampleRate * releaseMs / 1000f))
             i = 0
             while (i < 5) {
                 if (!bandKillFreeze[i]) {
                     baselineDb[i] += (levelsDb[i] - baselineDb[i]) * 0.001f
-                    val target = (meanDb + safeTarget(p, i) - levelsDb[i]) * p.strength.coerceIn(0f, 1f)
+                    val target = (meanDb + safeTarget(p, i) - levelsDb[i]) * strength
                     val targetDb = target.coerceIn(-12f, 12f)
                     val coeff = if (targetDb < gainsDb[i]) attack else release
                     gainsDb[i] += (targetDb - gainsDb[i]) * coeff
@@ -141,4 +146,13 @@ class DynamicBalancerStage : DspStage {
     }
     private fun db(value: Float): Float = if (value > 1e-6f && value.isFinite()) (20f * log10(value)).coerceIn(-120f, 24f) else -120f
     private fun finite(value: Float) = if (value.isFinite() && abs(value) > 1e-20f) value else 0f
+    private fun finiteOr(value: Float, fallback: Float) = if (value.isFinite()) value else fallback
+
+    private companion object {
+        const val DEFAULT_STRENGTH = 0.35f
+        const val DEFAULT_ATTACK_MS = 180f
+        const val DEFAULT_RELEASE_MS = 900f
+        const val DEFAULT_BREAK_FREEZE_DB = -48f
+        const val DEFAULT_BAND_KILL_FREEZE_DB = -30f
+    }
 }
