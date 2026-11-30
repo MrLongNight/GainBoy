@@ -10,7 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** Keeps a long-running set analysis bound to the track that started it. */
+/** Keeps a long-running set analysis bound to the track and request that started it. */
 internal class SetAnalysisController(
     context: Context,
     private val scope: CoroutineScope,
@@ -18,42 +18,51 @@ internal class SetAnalysisController(
 ) {
     private val appContext = context.applicationContext
     private var job: Job? = null
-    private var analyzedUriKey: String? = null
+    private var nextGeneration = 0L
+    @Volatile private var activeGeneration = 0L
+    @Volatile private var analyzedUriKey: String? = null
 
     fun analyze(uri: Uri?) {
         if (uri == null) {
-            cancelJob()
             analyzedUriKey = null
+            cancelJob()
             onState("Bitte zuerst einen Track laden", null)
             return
         }
+
+        analyzedUriKey = null
         cancelJob()
         val requestKey = uri.toString()
+        val requestGeneration = ++nextGeneration
+        activeGeneration = requestGeneration
         analyzedUriKey = requestKey
+
         job = scope.launch {
-            onState("Set-Analyse wird vorbereitet", null)
             try {
+                if (isCurrentRequest(requestGeneration, requestKey)) {
+                    onState("Set-Analyse wird vorbereitet", null)
+                }
                 val result = SetAudioAnalyzer().analyze(appContext, uri) { completed, total ->
-                    if (SetAnalysisTrackPolicy.mayPublish(analyzedUriKey, requestKey)) {
+                    if (isCurrentRequest(requestGeneration, requestKey)) {
                         onState("Analyse-Fenster $completed/$total", null)
                     }
                 }
-                if (SetAnalysisTrackPolicy.mayPublish(analyzedUriKey, requestKey)) {
+                if (isCurrentRequest(requestGeneration, requestKey)) {
                     onState("Analyse abgeschlossen", result)
                 }
-                job = null
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (unsupported: UnsupportedAudioFormatException) {
-                if (SetAnalysisTrackPolicy.mayPublish(analyzedUriKey, requestKey)) {
+                if (isCurrentRequest(requestGeneration, requestKey)) {
                     onState(unsupported.message ?: "Audioformat nicht unterstützt", null)
                 }
-                job = null
             } catch (error: Exception) {
-                if (SetAnalysisTrackPolicy.mayPublish(analyzedUriKey, requestKey)) {
+                if (isCurrentRequest(requestGeneration, requestKey)) {
                     onState("Analyse fehlgeschlagen: " + (error.message ?: "Unbekannter Fehler"), null)
                 }
-                job = null
+            } finally {
+                // A stale request must never clear the Job reference of a newer analysis.
+                if (activeGeneration == requestGeneration) job = null
             }
         }
     }
@@ -61,27 +70,36 @@ internal class SetAnalysisController(
     /** Cancel and discard a result whenever the player moves to another track. */
     fun onTrackChanged(uri: Uri?) {
         if (SetAnalysisTrackPolicy.shouldCancel(analyzedUriKey, uri?.toString())) {
-            cancelJob()
             analyzedUriKey = null
+            cancelJob()
             onState(null, null)
         }
     }
 
     fun cancel() {
-        cancelJob()
         analyzedUriKey = null
+        cancelJob()
         onState("Analyse abgebrochen", null)
     }
 
     fun clear() {
-        cancelJob()
         analyzedUriKey = null
+        cancelJob()
     }
 
     private fun cancelJob() {
+        activeGeneration = ++nextGeneration
         job?.cancel()
         job = null
     }
+
+    private fun isCurrentRequest(requestGeneration: Long, requestKey: String): Boolean =
+        SetAnalysisTrackPolicy.mayPublish(
+            activeGeneration,
+            requestGeneration,
+            analyzedUriKey,
+            requestKey
+        )
 }
 
 internal object SetAnalysisTrackPolicy {
@@ -90,4 +108,12 @@ internal object SetAnalysisTrackPolicy {
 
     fun mayPublish(analysisUriKey: String?, requestUriKey: String?): Boolean =
         analysisUriKey != null && analysisUriKey == requestUriKey
+
+    fun mayPublish(
+        activeGeneration: Long,
+        requestGeneration: Long,
+        analysisUriKey: String?,
+        requestUriKey: String?
+    ): Boolean =
+        activeGeneration == requestGeneration && mayPublish(analysisUriKey, requestUriKey)
 }

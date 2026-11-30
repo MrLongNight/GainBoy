@@ -12,6 +12,25 @@ class SetAnalysisTrackPolicyTest {
         assertFalse(SetAnalysisTrackPolicy.shouldCancel(null, "content://audio/2"))
     }
 
+    @Test fun completedOldRequestCannotPublishAfterANewerRequestForTheSameTrackStarts() {
+        assertFalse(
+            SetAnalysisTrackPolicy.mayPublish(
+                activeGeneration = 12L,
+                requestGeneration = 11L,
+                analysisUriKey = "content://audio/1",
+                requestUriKey = "content://audio/1"
+            )
+        )
+        assertTrue(
+            SetAnalysisTrackPolicy.mayPublish(
+                activeGeneration = 12L,
+                requestGeneration = 12L,
+                analysisUriKey = "content://audio/1",
+                requestUriKey = "content://audio/1"
+            )
+        )
+    }
+
     @Test fun onlyTheStillSelectedTrackCanPublishAnAnalysisResult() {
         assertTrue(SetAnalysisTrackPolicy.mayPublish("content://audio/1", "content://audio/1"))
         assertFalse(SetAnalysisTrackPolicy.mayPublish("content://audio/2", "content://audio/1"))
