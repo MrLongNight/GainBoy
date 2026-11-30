@@ -96,6 +96,29 @@ class MeteringTapStageTest {
         assertEquals(5, first.bandKillFreeze.size)
     }
     @Test
+    fun resumingMeteringDoesNotReusePeaksOrSpectrumFromBeforeBackgrounding() {
+        val stage = MeteringTapStage()
+        stage.configure(sampleRate = 48_000, channelCount = 2)
+        val loud = FloatArray(256) { 0.8f }
+        val silent = FloatArray(256)
+
+        stage.captureInput(loud, loud, loud.size)
+        stage.processBlock(loud, loud, loud.size, DspSettings())
+        assertEquals(0.8f, stage.readSnapshot().inputPeakL, 0.001f)
+
+        stage.setMeteringEnabled(false)
+        stage.captureInput(loud, loud, loud.size)
+        stage.processBlock(loud, loud, loud.size, DspSettings())
+        stage.setMeteringEnabled(true)
+
+        stage.captureInput(silent, silent, silent.size)
+        stage.processBlock(silent, silent, silent.size, DspSettings())
+
+        assertEquals(0f, stage.readSnapshot().inputPeakL, 0.001f)
+        assertEquals(0f, stage.readSnapshot().inputRmsL, 0.001f)
+    }
+
+    @Test
     fun shortTermLufsSmoothsPowerAcrossAudioBlocks() {
         val stage = MeteringTapStage()
         stage.configure(sampleRate = 48_000, channelCount = 2)
