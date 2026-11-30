@@ -10,6 +10,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DspChainTest {
+    @Test fun masterBypassKeepsLiveMetersRunningWithoutChangingAudio() {
+        val chain = DspChain(DspSettings(masterBypass = true))
+        chain.configure(48_000, 2)
+        chain.setMeteringActive(true)
+        val left = FloatArray(2048) { (0.5 * kotlin.math.sin(2.0 * Math.PI * 1000.0 * it / 48_000.0)).toFloat() }
+        val right = left.copyOf()
+        val expectedLeft = left.copyOf()
+        val expectedRight = right.copyOf()
+
+        chain.processBlock(left, right, left.size)
+
+        assertArrayEquals(expectedLeft, left, 0f)
+        assertArrayEquals(expectedRight, right, 0f)
+        val meters = chain.readMeteringSnapshot()
+        assertTrue("bypass must still publish output peak", meters.outputPeakL > 0.49f)
+        assertTrue("bypass must still publish output RMS", meters.outputRmsL > 0.3f)
+        assertTrue("bypass must report no limiter gain reduction", meters.limiterGainReductionDb == 0f)
+    }
+
     @Test fun masterBypassIsBitIdentical() {
         val chain = DspChain(DspSettings(masterBypass = true))
         chain.configure(48000, 2)
