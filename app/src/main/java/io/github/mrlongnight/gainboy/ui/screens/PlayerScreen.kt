@@ -110,10 +110,12 @@ fun PlayerScreen(
                 ),
                 color = GainBoyColors.Olive
             )
-            TactileChip(
-                String.format(java.util.Locale.US, "TRIM ANWENDEN  %+0.1f dB", result.recommendedTrimDb),
-                onClick = viewModel::applyRecommendedTrim
-            )
+            if (state.analysisStatus == "Analyse abgeschlossen") {
+                TactileChip(
+                    String.format(java.util.Locale.US, "TRIM ANWENDEN  %+0.1f dB", result.recommendedTrimDb),
+                    onClick = viewModel::applyRecommendedTrim
+                )
+            }
         }
         if (state.queue.isNotEmpty()) {
             Text("WIEDERGABELISTE · ${state.queue.size} TITEL", color = GainBoyColors.Olive)
