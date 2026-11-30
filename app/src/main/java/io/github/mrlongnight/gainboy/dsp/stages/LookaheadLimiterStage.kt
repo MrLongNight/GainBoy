@@ -17,6 +17,9 @@ class LookaheadLimiterStage : DspStage {
     private var delayR = FloatArray(2)
     private var holdIndex = LongArray(2)
     private var holdValue = FloatArray(2)
+    private var peakHistoryL = FloatArray(4)
+    private var peakHistoryR = FloatArray(4)
+    private var peakHistoryWrite = 0
     private var mask = 1
     private var write = 0
     private var holdHead = 0
@@ -47,12 +50,16 @@ class LookaheadLimiterStage : DspStage {
         delayR = FloatArray(size)
         holdIndex = LongArray(size)
         holdValue = FloatArray(size)
+        peakHistoryL = FloatArray(4)
+        peakHistoryR = FloatArray(4)
         mask = size - 1
         reset()
     }
 
     override fun reset() {
         delayL.fill(0f); delayR.fill(0f)
+        peakHistoryL.fill(0f); peakHistoryR.fill(0f)
+        peakHistoryWrite = 0
         write = 0; holdHead = 0; holdTail = 0; sampleCounter = 0L
         gain = 1f; gainReductionDb = 0f; dirty = false
         pendingDrainSamples = 0
@@ -94,7 +101,16 @@ class LookaheadLimiterStage : DspStage {
         while (i < frameCount) {
             val inL = finite(left[i])
             val inR = if (channelCount > 1) finite(right[i]) else inL
-            val peak = maxOf(abs(inL), abs(inR)) * drive
+            peakHistoryWrite = (peakHistoryWrite + 1) and 3
+            peakHistoryL[peakHistoryWrite] = inL
+            peakHistoryR[peakHistoryWrite] = inR
+            val samplePeak = maxOf(abs(inL), abs(inR))
+            val interSamplePeak = maxOf(
+                interpolatedPeak(peakHistoryL, peakHistoryWrite),
+                if (channelCount > 1) interpolatedPeak(peakHistoryR, peakHistoryWrite)
+                else interpolatedPeak(peakHistoryL, peakHistoryWrite)
+            )
+            val peak = maxOf(samplePeak, interSamplePeak) * drive
             val desired = if (peak > ceiling && peak > 0f) ceiling / peak else 1f
             while (holdTail != holdHead && holdValue[(holdTail - 1) and mask] >= desired) holdTail--
             holdIndex[holdTail and mask] = sampleCounter
@@ -122,6 +138,18 @@ class LookaheadLimiterStage : DspStage {
             i++
         }
         gainReductionDb = if (minGain > 0f) (-20f * log10(minGain)).coerceAtLeast(0f) else 120f
+    }
+
+    /** Four-times cubic interpolation estimates peaks between adjacent samples without audio-path allocation. */
+    private fun interpolatedPeak(history: FloatArray, newest: Int): Float {
+        val x0 = history[newest]
+        val x1 = history[(newest - 1) and 3]
+        val x2 = history[(newest - 2) and 3]
+        val x3 = history[(newest - 3) and 3]
+        val q1 = abs(0.1171875f * x0 + 1.0546875f * x1 - 0.2109375f * x2 + 0.0390625f * x3)
+        val q2 = abs(0.3125f * x0 + 0.9375f * x1 - 0.3125f * x2 + 0.0625f * x3)
+        val q3 = abs(0.6015625f * x0 + 0.6015625f * x1 - 0.2578125f * x2 + 0.0546875f * x3)
+        return maxOf(q1, q2, q3)
     }
 
     private fun nextPowerOfTwo(value: Int): Int {
