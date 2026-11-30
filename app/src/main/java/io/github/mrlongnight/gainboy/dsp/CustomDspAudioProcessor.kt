@@ -27,7 +27,7 @@ class CustomDspAudioProcessor:BaseAudioProcessor(){
    val frames=minOf(remaining,BLOCK_FRAMES)
    if(encoding==C.ENCODING_PCM_16BIT){if(channels==2)PcmCodec.decodePcm16Stereo(inputBuffer,left,right,frames) else {PcmCodec.decodePcm16(inputBuffer,left,frames);copyMono(frames)}}
    else {if(channels==2)PcmCodec.decodeFloatStereo(inputBuffer,left,right,frames) else {PcmCodec.decodeFloat(inputBuffer,left,frames);copyMono(frames)}}
-   chain.processBlock(left,right,frames)
+   chain.processEndOfStreamPadding(left,right,frames)
    if(encoding==C.ENCODING_PCM_16BIT){if(channels==2)PcmCodec.encodePcm16Stereo(left,right,output,frames) else PcmCodec.encodePcm16(left,output,frames)}
    else {if(channels==2)PcmCodec.encodeFloatStereo(left,right,output,frames) else PcmCodec.encodeFloat(left,output,frames)}
    remaining-=frames
