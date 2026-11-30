@@ -73,6 +73,28 @@ class LookaheadLimiterStageTest {
         assertTrue(left.all { it.isFinite() })
     }
 
+    @Test fun interSampleOvershootTriggersLimitingBelowTheSamplePeakCeiling() {
+        val stage = LookaheadLimiterStage()
+        stage.configure(48_000, 2)
+        val left = FloatArray(1_200)
+        val right = FloatArray(1_200)
+        // The samples peak at 0.8, but cubic 4x interpolation estimates an
+        // inter-sample peak above the -1 dBFS ceiling.
+        left[201] = -0.8f
+        left[202] = 0.8f
+        right[201] = -0.8f
+        right[202] = 0.8f
+        val settings = DspSettings(
+            limiter = LookaheadLimiterSettings(ceilingDbtp = -1f, lookaheadMs = 10f)
+        )
+
+        stage.processBlock(left, right, left.size, settings)
+
+        val delayedPeakIndex = 202 + 480
+        assertTrue("left inter-sample peak was not limited: ${left[delayedPeakIndex]}", left[delayedPeakIndex] < 0.78f)
+        assertTrue("right inter-sample peak was not limited: ${right[delayedPeakIndex]}", right[delayedPeakIndex] < 0.78f)
+    }
+
     @Test fun impulseNeverExceedsCeiling() {
         val stage = LookaheadLimiterStage()
         stage.configure(48000, 2)
