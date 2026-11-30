@@ -47,6 +47,19 @@ class BiquadFilterTest {
         assertEquals(5.625f, measureGainDb(filter, 48_000, 2_000f), 0.12f)
     }
 
+    @Test fun extremeShelfSlopeAndGainKeepFiniteNonIdentityCoefficients() {
+        val lowShelf = BiquadFilter()
+        lowShelf.setLowShelf(sampleRate = 48_000, frequencyHz = 1_000f, gainDb = 24f, slope = 4f)
+        val highShelf = BiquadFilter()
+        highShelf.setHighShelf(sampleRate = 48_000, frequencyHz = 1_000f, gainDb = -24f, slope = 4f)
+
+        val lowGain = measureGainDb(lowShelf, 48_000, 100f)
+        val highGain = measureGainDb(highShelf, 48_000, 10_000f)
+        assertTrue("extreme low shelf unexpectedly became identity: $lowGain dB", lowGain > 15f)
+        assertTrue("extreme high shelf unexpectedly became identity: $highGain dB", highGain < -15f)
+        assertTrue(lowGain.isFinite() && highGain.isFinite())
+    }
+
     private fun measureGainDb(filter: BiquadFilter, sampleRate: Int, frequencyHz: Float): Float {
         var inputPower = 0.0
         var outputPower = 0.0
