@@ -42,7 +42,8 @@ class StaticEqStage : DspStage {
         val eq = settings.staticEq
         if (!eq.enabled || frameCount <= 0) return
         val coeff = 1f - exp(-frameCount.toFloat() / (sampleRate * SMOOTHING_SECONDS))
-        val shelfHz = eq.subBassShelfHz.coerceIn(20f, sampleRate * 0.4f)
+        val shelfHz = finiteOr(eq.subBassShelfHz, DEFAULT_SUB_BASS_SHELF_HZ)
+            .coerceIn(20f, sampleRate * 0.4f)
         smoothedBand[0] = approach(smoothedBand[0], finite(eq.subBassShelfDb).coerceIn(-18f, 18f), coeff)
         if (smoothedBand[0] != appliedShelfGain || shelfHz != appliedShelfHz) {
             shelfL.setLowShelf(sampleRate, shelfHz, smoothedBand[0])
@@ -67,8 +68,16 @@ class StaticEqStage : DspStage {
             val target = if (model != null && model.enabled) finite(model.gainDb).coerceIn(-18f, 18f) else 0f
             val slot = band + 1
             smoothedBand[slot] = approach(smoothedBand[slot], target, coeff)
-            val hz = if (model != null) model.frequencyHz.coerceIn(20f, sampleRate * 0.45f) else 1000f
-            val q = if (model != null) model.q.coerceIn(0.2f, 10f) else 0.707f
+            val hz = if (model != null) {
+                finiteOr(model.frequencyHz, defaultBandFrequency(band)).coerceIn(20f, sampleRate * 0.45f)
+            } else {
+                1000f
+            }
+            val q = if (model != null) {
+                finiteOr(model.q, DEFAULT_BAND_Q).coerceIn(0.2f, 10f)
+            } else {
+                DEFAULT_BAND_Q
+            }
             if (smoothedBand[slot] != appliedGain[band] || hz != appliedHz[band] || q != appliedQ[band]) {
                 bandL[band].setPeaking(sampleRate, hz, smoothedBand[slot], q)
                 bandR[band].setPeaking(sampleRate, hz, smoothedBand[slot], q)
@@ -96,9 +105,19 @@ class StaticEqStage : DspStage {
     }
 
     private fun finite(value: Float) = if (value.isFinite()) value else 0f
+    private fun finiteOr(value: Float, fallback: Float) = if (value.isFinite()) value else fallback
+
+    private fun defaultBandFrequency(index: Int): Float = when (index) {
+        0 -> 120f
+        1 -> 800f
+        2 -> 3500f
+        else -> 10_000f
+    }
 
     private companion object {
         const val SMOOTHING_SECONDS = 0.035f
         const val SETTLE_DB = 0.001f
+        const val DEFAULT_SUB_BASS_SHELF_HZ = 55f
+        const val DEFAULT_BAND_Q = 0.707f
     }
 }
