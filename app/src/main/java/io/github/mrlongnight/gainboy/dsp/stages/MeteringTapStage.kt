@@ -32,6 +32,7 @@ class MeteringTapStage : DspStage {
     private val published = AtomicReference(first)
     private var writeTarget = second
     @Volatile private var enabled = true
+    private var meteringActiveOnAudioThread = true
     @Volatile private var publicationVersion = 0L
     private var channelCount = 2
     private var sampleRate = 48000
@@ -67,7 +68,8 @@ class MeteringTapStage : DspStage {
     }
 
     fun captureInput(left: FloatArray, right: FloatArray, frameCount: Int) {
-        if (!enabled) return
+        if (!enabled) { meteringActiveOnAudioThread = false; return }
+        beginMeteringIfNeeded()
         val stereo = channelCount > 1
         var i = 0
         while (i < frameCount) {
@@ -89,11 +91,14 @@ class MeteringTapStage : DspStage {
     override fun reset() {
         inputPeakL = 0f; inputPeakR = 0f; inputSumL = 0.0; inputSumR = 0.0; inputFrames = 0
         shortTermPower = 0.0; shortTermInitialized = false
+        meteringActiveOnAudioThread = enabled
         fft.reset()
     }
 
     override fun processBlock(left: FloatArray, right: FloatArray, frameCount: Int, settings: DspSettings) {
-        if (!enabled || frameCount <= 0) return
+        if (!enabled) { meteringActiveOnAudioThread = false; return }
+        if (frameCount <= 0) return
+        beginMeteringIfNeeded()
         publicationVersion++
         try {
             fft.processBlock(left, right, frameCount, channelCount)
@@ -142,6 +147,16 @@ class MeteringTapStage : DspStage {
         } finally {
             publicationVersion++
         }
+    }
+
+    /** Called only by the audio thread; prevents stale peaks/FFT history after foreground metering resumes. */
+    private fun beginMeteringIfNeeded() {
+        if (meteringActiveOnAudioThread) return
+        inputPeakL = 0f; inputPeakR = 0f
+        inputSumL = 0.0; inputSumR = 0.0; inputFrames = 0
+        shortTermPower = 0.0; shortTermInitialized = false
+        fft.reset()
+        meteringActiveOnAudioThread = true
     }
 
     private fun finite(v: Float) = if (v.isFinite()) v else 0f
