@@ -7,13 +7,14 @@ import io.github.mrlongnight.gainboy.dsp.stages.LookaheadLimiterStage
 import io.github.mrlongnight.gainboy.dsp.stages.MeteringTapStage
 import io.github.mrlongnight.gainboy.dsp.stages.SidechainAgcStage
 import io.github.mrlongnight.gainboy.dsp.stages.StaticEqStage
+import java.util.Collections
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.exp
 import kotlin.math.pow
 
 /** Single-owner audio-thread orchestrator. Publish immutable settings from any thread. */
 class DspChain(initialSettings: DspSettings = DspSettings()) {
-    private val settings = AtomicReference(initialSettings)
+    private val settings = AtomicReference(freezeSettings(initialSettings))
     private val staticEq = StaticEqStage()
     private val balancer = DynamicBalancerStage()
     private val agc = SidechainAgcStage()
@@ -25,7 +26,7 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     private var outputTrim = 1f
     private var bypassed = false
     /** Snapshot used by the last audio block; EOS padding must use the same DSP configuration. */
-    private var lastProcessedSettings = initialSettings
+    private var lastProcessedSettings = settings.get()
 
     /** Exact number of delayed frames held by the limiter after the most recently processed audio block. */
     val lookaheadLatencySamples: Int
@@ -38,7 +39,7 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
             return if (p.masterBypass || !p.limiter.enabled) 0L else limiter.latencyUsFor(p.limiter.lookaheadMs)
         }
 
-    fun updateSettings(value: DspSettings) { settings.set(value) }
+    fun updateSettings(value: DspSettings) { settings.set(freezeSettings(value)) }
     fun currentSettings(): DspSettings = settings.get()
     fun setMeteringActive(active: Boolean) { metering.setMeteringEnabled(active) }
     fun readMeteringSnapshot(): MeteringTapStage.Snapshot = metering.readSnapshot()
@@ -137,4 +138,19 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     private companion object {
         const val GAIN_SMOOTHING_SECONDS = 0.02f
     }
+}
+
+
+/**
+ * Freeze collection-backed settings before publishing them across threads. Kotlin's List is
+ * read-only at the type level only; callers can still pass a mutable implementation and mutate
+ * it after the atomic handoff. These copies are intentionally made on the control thread.
+ */
+private fun freezeSettings(value: DspSettings): DspSettings {
+    val eqBands = Collections.unmodifiableList(ArrayList(value.staticEq.bands))
+    val targetCurve = Collections.unmodifiableList(ArrayList(value.dynamicBalancer.targetDb))
+    return value.copy(
+        staticEq = value.staticEq.copy(bands = eqBands),
+        dynamicBalancer = value.dynamicBalancer.copy(targetDb = targetCurve)
+    )
 }
