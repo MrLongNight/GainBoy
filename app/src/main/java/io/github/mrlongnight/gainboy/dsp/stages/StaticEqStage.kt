@@ -19,6 +19,7 @@ class StaticEqStage : DspStage {
     private val appliedGain = FloatArray(4) { Float.NaN }
     private val appliedHz = FloatArray(4) { Float.NaN }
     private val appliedQ = FloatArray(4) { Float.NaN }
+    private var wasEnabled = false
 
     /** Counts coefficient recalculations; stays constant once parameter smoothing has settled. */
     var coefficientUpdateCount: Int = 0
@@ -36,11 +37,17 @@ class StaticEqStage : DspStage {
     override fun reset() {
         shelfL.reset(); shelfR.reset()
         for (i in 0..3) { bandL[i].reset(); bandR[i].reset() }
+        wasEnabled = false
     }
 
     override fun processBlock(left: FloatArray, right: FloatArray, frameCount: Int, settings: DspSettings) {
         val eq = settings.staticEq
-        if (!eq.enabled || frameCount <= 0) return
+        if (!eq.enabled) {
+            if (wasEnabled) reset()
+            return
+        }
+        wasEnabled = true
+        if (frameCount <= 0) return
         val coeff = 1f - exp(-frameCount.toFloat() / (sampleRate * SMOOTHING_SECONDS))
         val shelfHz = finiteOr(eq.subBassShelfHz, DEFAULT_SUB_BASS_SHELF_HZ)
             .coerceIn(20f, sampleRate * 0.4f)
