@@ -17,7 +17,7 @@
 | Responsibility | Exact source files |
 |---|---|
 | Android application entry | app/src/main/java/io/github/mrlongnight/gainboy/ui/MainActivity.kt |
-| DSP settings and contracts | app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspSettings.kt |
+| DSP settings, contracts and immutable cross-thread snapshots | app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspSettings.kt (data contracts and freezeForHandoff) |
 | DSP metering snapshot | app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspMetering.kt |
 | Factory and custom presets model | app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspPresets.kt |
 | PCM conversion helpers | app/src/main/java/io/github/mrlongnight/gainboy/dsp/PcmCodec.kt (P2) |
