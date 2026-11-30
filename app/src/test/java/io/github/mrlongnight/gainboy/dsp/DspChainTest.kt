@@ -1,6 +1,7 @@
 package io.github.mrlongnight.gainboy.dsp
 
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import io.github.mrlongnight.gainboy.dsp.model.EqBand
 import io.github.mrlongnight.gainboy.dsp.model.DynamicBalancerSettings
 import io.github.mrlongnight.gainboy.dsp.model.LookaheadLimiterSettings
 import io.github.mrlongnight.gainboy.dsp.model.SidechainAgcSettings
