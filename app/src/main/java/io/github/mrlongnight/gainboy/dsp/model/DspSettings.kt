@@ -1,6 +1,7 @@
 package io.github.mrlongnight.gainboy.dsp.model
 
 import kotlinx.serialization.Serializable
+import java.util.Collections
 
 @Serializable
 data class DspSettings(
@@ -56,3 +57,17 @@ data class LookaheadLimiterSettings(
     val lookaheadMs: Float = 5f,
     val releaseMs: Float = 80f
 )
+
+
+/**
+ * Copies collection-backed settings into read-only JVM lists before cross-thread publication.
+ * Kotlin's List interface alone does not prevent mutation through a caller-owned MutableList.
+ */
+internal fun DspSettings.freezeForHandoff(): DspSettings {
+    val eqBands = Collections.unmodifiableList(ArrayList(staticEq.bands))
+    val targetCurve = Collections.unmodifiableList(ArrayList(dynamicBalancer.targetDb))
+    return copy(
+        staticEq = staticEq.copy(bands = eqBands),
+        dynamicBalancer = dynamicBalancer.copy(targetDb = targetCurve)
+    )
+}
