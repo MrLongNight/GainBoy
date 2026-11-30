@@ -2,6 +2,7 @@ package io.github.mrlongnight.gainboy.dsp.stages
 
 import io.github.mrlongnight.gainboy.dsp.math.FftEngine
 import io.github.mrlongnight.gainboy.dsp.model.DspMetering
+import io.github.mrlongnight.gainboy.dsp.model.DspMeteringSnapshot
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
@@ -31,6 +32,7 @@ class MeteringTapStage : DspStage {
     private val published = AtomicReference(first)
     private var writeTarget = second
     @Volatile private var enabled = true
+    @Volatile private var publicationVersion = 0L
     private var channelCount = 2
     private var sampleRate = 48000
     private var shortTermPower = 0.0
@@ -50,7 +52,19 @@ class MeteringTapStage : DspStage {
     fun setBalancerTelemetry(gains: FloatArray, freeze: BooleanArray, breakFreeze: Boolean) {
         balancerGains = gains; balancerFreeze = freeze; breakIsFrozen = breakFreeze
     }
+    /** Borrowed engine snapshot; use copySnapshotTo() when a consumer retains data between calls. */
     fun readSnapshot(): Snapshot = published.get()
+
+    /** Seqlock copy into caller-owned storage; never allocates and never exposes a buffer being written. */
+    fun copySnapshotTo(destination: DspMeteringSnapshot) {
+        while (true) {
+            val before = publicationVersion
+            if (before and 1L != 0L) continue
+            destination.copyFrom(published.get())
+            val after = publicationVersion
+            if (before == after) return
+        }
+    }
 
     fun captureInput(left: FloatArray, right: FloatArray, frameCount: Int) {
         if (!enabled) return
@@ -80,50 +94,54 @@ class MeteringTapStage : DspStage {
 
     override fun processBlock(left: FloatArray, right: FloatArray, frameCount: Int, settings: DspSettings) {
         if (!enabled || frameCount <= 0) return
-        fft.processBlock(left, right, frameCount, channelCount)
-        val target = writeTarget
-        val stereo = channelCount > 1
-        var peakL = 0f; var peakR = 0f
-        var sumL = 0.0; var sumR = 0.0
-        var i = 0
-        while (i < frameCount) {
-            // Mono: the right buffer is not processed by the chain, so meter the left channel for both sides.
-            val l = abs(finite(left[i])); val r = if (stereo) abs(finite(right[i])) else l
-            if (l > peakL) peakL = l
-            if (r > peakR) peakR = r
-            sumL += l.toDouble() * l; sumR += r.toDouble() * r
-            i++
+        publicationVersion++
+        try {
+            fft.processBlock(left, right, frameCount, channelCount)
+            val target = writeTarget
+            val stereo = channelCount > 1
+            var peakL = 0f; var peakR = 0f
+            var sumL = 0.0; var sumR = 0.0
+            var i = 0
+            while (i < frameCount) {
+                val l = abs(finite(left[i])); val r = if (stereo) abs(finite(right[i])) else l
+                if (l > peakL) peakL = l
+                if (r > peakR) peakR = r
+                sumL += l.toDouble() * l; sumR += r.toDouble() * r
+                i++
+            }
+            target.inputPeakL = inputPeakL; target.inputPeakR = inputPeakR
+            target.outputPeakL = peakL; target.outputPeakR = peakR
+            target.inputRmsL = if (inputFrames > 0) sqrt(inputSumL / inputFrames).toFloat() else 0f
+            target.inputRmsR = if (inputFrames > 0) sqrt(inputSumR / inputFrames).toFloat() else 0f
+            target.outputRmsL = sqrt(sumL / frameCount).toFloat()
+            target.outputRmsR = sqrt(sumR / frameCount).toFloat()
+            val blockPower = (sumL + sumR) / (2.0 * frameCount)
+            val smoothing = 1.0 - exp(-frameCount.toDouble() / (sampleRate * SHORT_TERM_SECONDS))
+            if (!shortTermInitialized) {
+                shortTermPower = blockPower
+                shortTermInitialized = true
+            } else {
+                shortTermPower += (blockPower - shortTermPower) * smoothing
+            }
+            val shortTermRms = sqrt(shortTermPower.coerceAtLeast(1e-12))
+            target.shortTermLufs = (20.0 * log10(shortTermRms) - 0.691).toFloat()
+            target.limiterGainReductionDb = limiterGrDb; target.agcGainDb = agcGain
+            val gains = balancerGains; val freezes = balancerFreeze
+            i = 0
+            while (i < 5) {
+                target.balancerGainsDb[i] = gains?.get(i) ?: 0f
+                target.bandKillFreeze[i] = freezes?.get(i) ?: false
+                i++
+            }
+            target.breakFreeze = breakIsFrozen
+            i = 0
+            while (i < target.fftBins.size) { target.fftBins[i] = fft.displayBins[i]; i++ }
+            published.set(target)
+            writeTarget = if (target === first) second else first
+            inputPeakL = 0f; inputPeakR = 0f; inputSumL = 0.0; inputSumR = 0.0; inputFrames = 0
+        } finally {
+            publicationVersion++
         }
-        target.inputPeakL = inputPeakL; target.inputPeakR = inputPeakR
-        target.outputPeakL = peakL; target.outputPeakR = peakR
-        target.inputRmsL = if (inputFrames > 0) sqrt(inputSumL / inputFrames).toFloat() else 0f
-        target.inputRmsR = if (inputFrames > 0) sqrt(inputSumR / inputFrames).toFloat() else 0f
-        target.outputRmsL = sqrt(sumL / frameCount).toFloat()
-        target.outputRmsR = sqrt(sumR / frameCount).toFloat()
-        val blockPower = (sumL + sumR) / (2.0 * frameCount)
-        val smoothing = 1.0 - exp(-frameCount.toDouble() / (sampleRate * SHORT_TERM_SECONDS))
-        if (!shortTermInitialized) {
-            shortTermPower = blockPower
-            shortTermInitialized = true
-        } else {
-            shortTermPower += (blockPower - shortTermPower) * smoothing
-        }
-        val shortTermRms = sqrt(shortTermPower.coerceAtLeast(1e-12))
-        target.shortTermLufs = (20.0 * log10(shortTermRms) - 0.691).toFloat()
-        target.limiterGainReductionDb = limiterGrDb; target.agcGainDb = agcGain
-        val gains = balancerGains; val freezes = balancerFreeze
-        i = 0
-        while (i < 5) {
-            target.balancerGainsDb[i] = gains?.get(i) ?: 0f
-            target.bandKillFreeze[i] = freezes?.get(i) ?: false
-            i++
-        }
-        target.breakFreeze = breakIsFrozen
-        i = 0
-        while (i < target.fftBins.size) { target.fftBins[i] = fft.displayBins[i]; i++ }
-        published.set(target)
-        writeTarget = if (target === first) second else first
-        inputPeakL = 0f; inputPeakR = 0f; inputSumL = 0.0; inputSumR = 0.0; inputFrames = 0
     }
 
     private fun finite(v: Float) = if (v.isFinite()) v else 0f

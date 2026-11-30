@@ -45,15 +45,24 @@ class SetAnalysisAccumulator {
 /** Pure window planner; unknown duration must never fall back to a full linear scan. */
 internal object SetAnalysisWindows {
     const val WINDOW_US = 8_000_000L
+    private const val WINDOW_COUNT = 5
 
     fun create(durationUs: Long): List<Pair<Long, Long>> {
         require(durationUs > 0L) { "Audio duration is unavailable for representative sampling" }
-        val windowUs = WINDOW_US.coerceAtMost(durationUs)
-        if (durationUs <= windowUs) return listOf(0L to durationUs)
-        val fractions = floatArrayOf(0.05f, 0.25f, 0.50f, 0.75f, 0.90f)
-        return fractions.map { fraction ->
-            val start = ((durationUs - windowUs) * fraction).toLong()
-            start to (start + windowUs).coerceAtMost(durationUs)
+        if (durationUs <= WINDOW_US) return listOf(0L to durationUs)
+
+        // Sample the centre of each quintile. Windows never overlap, even for sets shorter than 40 seconds.
+        val windows = ArrayList<Pair<Long, Long>>(WINDOW_COUNT)
+        var index = 0
+        while (index < WINDOW_COUNT) {
+            val segmentStart = durationUs * index / WINDOW_COUNT
+            val segmentEnd = durationUs * (index + 1) / WINDOW_COUNT
+            val segmentLength = segmentEnd - segmentStart
+            val windowLength = minOf(WINDOW_US, segmentLength)
+            val start = segmentStart + (segmentLength - windowLength) / 2L
+            windows.add(start to (start + windowLength))
+            index++
         }
+        return windows
     }
 }

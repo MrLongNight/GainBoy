@@ -17,6 +17,7 @@ import io.github.mrlongnight.gainboy.data.DspPreferencesRepository
 import io.github.mrlongnight.gainboy.dsp.SetAudioAnalyzer
 import io.github.mrlongnight.gainboy.dsp.UnsupportedAudioFormatException
 import io.github.mrlongnight.gainboy.dsp.model.DspMetering
+import io.github.mrlongnight.gainboy.dsp.model.DspMeteringSnapshot
 import io.github.mrlongnight.gainboy.dsp.model.DspPreset
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.service.DspEngineBridge
@@ -44,7 +45,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var lastWaveformUri: String? = null
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
-    private val _meteringState = MutableStateFlow(DspMetering.EMPTY)
+    private val meteringUiBuffers = arrayOf(DspMeteringSnapshot(), DspMeteringSnapshot())
+    private var nextMeteringUiBuffer = 0
+    private val _meteringState = MutableStateFlow<DspMetering>(DspMetering.EMPTY)
     val meteringState: StateFlow<DspMetering> = _meteringState.asStateFlow()
     private var controller: MediaController? = null
     private var cleared = false
@@ -217,7 +220,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             if (meteringJob?.isActive != true) {
                 meteringJob = viewModelScope.launch {
                     while (isActive) {
-                        _meteringState.value = DspEngineBridge.readMeteringSnapshot()
+                        val target = meteringUiBuffers[nextMeteringUiBuffer]
+                        DspEngineBridge.copyMeteringSnapshotTo(target)
+                        _meteringState.value = target
+                        nextMeteringUiBuffer = nextMeteringUiBuffer xor 1
                         delay(METERING_INTERVAL_MS)
                     }
                 }
@@ -227,6 +233,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             meteringJob = null
             DspEngineBridge.setMeteringActive(false)
             _meteringState.value = DspMetering.EMPTY
+            nextMeteringUiBuffer = 0
         }
     }
     override fun onCleared() {

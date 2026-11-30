@@ -1,6 +1,7 @@
 package io.github.mrlongnight.gainboy.dsp
 
 import io.github.mrlongnight.gainboy.dsp.model.DspMetering
+import io.github.mrlongnight.gainboy.dsp.model.DspMeteringSnapshot
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.dsp.stages.MeteringTapStage
 import org.junit.Assert.assertEquals
@@ -10,6 +11,59 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MeteringTapStageTest {
+    @Test
+    fun copiedSnapshotRemainsStableAfterEngineBuffersAreReused() {
+        val stage = MeteringTapStage()
+        stage.configure(sampleRate = 48_000, channelCount = 2)
+        val uiSnapshot = DspMeteringSnapshot()
+        val left = FloatArray(256) { 0.25f }
+        val right = FloatArray(256) { 0.5f }
+
+        stage.captureInput(left, right, left.size)
+        stage.processBlock(left, right, left.size, DspSettings())
+        stage.copySnapshotTo(uiSnapshot)
+        assertEquals(0.25f, uiSnapshot.outputPeakL, 0.001f)
+        assertEquals(0.5f, uiSnapshot.outputPeakR, 0.001f)
+
+        left.fill(0.75f)
+        right.fill(0.375f)
+        repeat(4) {
+            stage.captureInput(left, right, left.size)
+            stage.processBlock(left, right, left.size, DspSettings())
+        }
+
+        assertEquals("UI-owned copy must not be overwritten by audio double-buffer reuse", 0.25f, uiSnapshot.outputPeakL, 0.001f)
+        assertEquals(0.5f, uiSnapshot.outputPeakR, 0.001f)
+    }
+
+    @Test
+    fun concurrentSnapshotCopiesNeverObservePartiallyPublishedStereoFrames() {
+        val stage = MeteringTapStage()
+        stage.configure(sampleRate = 48_000, channelCount = 2)
+        val left = FloatArray(128)
+        val right = FloatArray(128)
+        val writer = Thread {
+            repeat(2_000) { index ->
+                val level = ((index % 8) + 1) / 10f
+                left.fill(level)
+                right.fill(level * 0.5f)
+                stage.captureInput(left, right, left.size)
+                stage.processBlock(left, right, left.size, DspSettings())
+            }
+        }.apply { isDaemon = true }
+        val snapshot = DspMeteringSnapshot()
+        var inconsistent = false
+        writer.start()
+        while (writer.isAlive) {
+            stage.copySnapshotTo(snapshot)
+            if (kotlin.math.abs(snapshot.outputPeakR - snapshot.outputPeakL * 0.5f) > 0.001f ||
+                kotlin.math.abs(snapshot.outputRmsR - snapshot.outputRmsL * 0.5f) > 0.001f
+            ) inconsistent = true
+        }
+        writer.join()
+        assertTrue("seqlock copies must observe one complete stereo snapshot", !inconsistent)
+    }
+
     @Test
     fun snapshotReadReturnsThePublishedReusableBuffer() {
         val stage = MeteringTapStage()

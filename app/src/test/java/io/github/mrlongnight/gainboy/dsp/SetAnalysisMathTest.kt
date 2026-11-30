@@ -48,6 +48,21 @@ class SetAnalysisMathTest {
             assertTrue(end - start <= SetAnalysisWindows.WINDOW_US)
         }
         assertTrue(windows.last().first > durationUs / 2L)
+        windows.zipWithNext().forEach { (first, second) ->
+            assertTrue("two-hour sample windows must not overlap", first.second <= second.first)
+        }
+    }
+
+    @Test
+    fun shortSetUsesFiveDistinctNonOverlappingSamples() {
+        val durationUs = 20_000_000L
+        val windows = SetAnalysisWindows.create(durationUs)
+        assertEquals(5, windows.size)
+        windows.zipWithNext().forEach { (first, second) ->
+            assertTrue("short-set sample windows must not overlap", first.second <= second.first)
+        }
+        assertEquals(durationUs, windows.sumOf { it.second - it.first })
+        assertEquals(4_000_000L, windows.first().second - windows.first().first)
     }
 
     @Test(expected = IllegalArgumentException::class)

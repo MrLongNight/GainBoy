@@ -2,6 +2,7 @@ package io.github.mrlongnight.gainboy.service
 import io.github.mrlongnight.gainboy.dsp.DspChain
 import io.github.mrlongnight.gainboy.dsp.model.DspMetering
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import io.github.mrlongnight.gainboy.dsp.model.DspMeteringSnapshot
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 /** Thread-safe settings/meter bridge; never retains Android components. */
@@ -13,6 +14,9 @@ object DspEngineBridge{
  fun isMeteringActive()=active.get()
  fun readMeteringSnapshot():DspMetering =
   chain.get()?.readMeteringSnapshot() ?: DspMetering.EMPTY
+ fun copyMeteringSnapshotTo(target:DspMeteringSnapshot){
+  chain.get()?.copyMeteringSnapshotTo(target) ?: target.copyFrom(DspMetering.EMPTY)
+ }
  fun lookaheadLatencyUs():Long = chain.get()?.lookaheadLatencyUs ?: 0L
  internal fun attachChain(value:DspChain){
   chain.set(value)
