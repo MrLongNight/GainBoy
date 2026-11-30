@@ -29,6 +29,9 @@ class LookaheadLimiterStage : DspStage {
     private var drive = 1f
     private var release = 0.01f
     private var lookaheadSamples = 1
+    /** Exact active delay length from the most recently processed audio block. */
+    var pendingDrainSamples: Int = 0
+        private set
     private var dirty = false
     var gainReductionDb: Float = 0f
         private set
@@ -52,6 +55,8 @@ class LookaheadLimiterStage : DspStage {
         delayL.fill(0f); delayR.fill(0f)
         write = 0; holdHead = 0; holdTail = 0; sampleCounter = 0L
         gain = 1f; gainReductionDb = 0f; dirty = false
+        pendingDrainSamples = 0
+        lookaheadLatencyUs = 0L
     }
 
     /** Effective lookahead in samples for a setting, clamped to the preallocated delay line. */
@@ -66,11 +71,13 @@ class LookaheadLimiterStage : DspStage {
         if (!p.enabled) {
             if (dirty) reset()
             lookaheadLatencyUs = 0L
+            pendingDrainSamples = 0
             return
         }
         ceiling = 10f.pow(p.ceilingDbtp.coerceIn(-12f, 0f) / 20f)
         drive = 10f.pow((p.driveDb + p.makeupDb).coerceIn(-24f, 24f) / 20f)
         lookaheadSamples = lookaheadSamplesFor(p.lookaheadMs)
+        pendingDrainSamples = lookaheadSamples
         lookaheadLatencyUs = lookaheadSamples.toLong() * 1_000_000L / sampleRate
         val releaseSamples = (sampleRate * p.releaseMs.coerceIn(5f, 2000f) / 1000f).coerceAtLeast(1f)
         release = 1f - exp(-1f / releaseSamples)
