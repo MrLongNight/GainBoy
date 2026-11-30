@@ -23,6 +23,7 @@ class FftEngine(private val displayBinCount: Int = 64) {
     private val mapStart = IntArray(displayBinCount)
     private val mapEnd = IntArray(displayBinCount)
     private var writeIndex = 0
+    private var amplitudeScale = 0f
     var dominantBin: Int = 0
         private set
     var windowsProcessed: Long = 0L
@@ -105,7 +106,7 @@ class FftEngine(private val displayBinCount: Int = 64) {
             var peak = 0f
             var bin = mapStart[i]
             while (bin < mapEnd[i]) {
-                val magnitude = sqrt(real[bin] * real[bin] + imag[bin] * imag[bin]) * (2f / FFT_SIZE)
+                val magnitude = sqrt(real[bin] * real[bin] + imag[bin] * imag[bin]) * amplitudeScale
                 if (magnitude > peak) peak = magnitude
                 bin++
             }
