@@ -51,6 +51,38 @@ class DynamicBalancerStageTest {
         assertTrue("linear gains must not poison the audio path", left.all { it.isFinite() })
     }
 
+    @Test fun disablingBalancerClearsStoredBandGainsAndFreezeState() {
+        val stage = DynamicBalancerStage()
+        stage.configure(48_000, 2)
+        val active = DspSettings(
+            dynamicBalancer = DynamicBalancerSettings(
+                enabled = true,
+                targetDb = listOf(-8f, 6f, -6f, 5f, -7f),
+                strength = 1f,
+                attackMs = 10f,
+                releaseMs = 20f,
+                breakFreezeThresholdDb = -120f,
+                bandKillFreezeThresholdDb = -120f
+            )
+        )
+        repeat(12) {
+            val left = FloatArray(4096) { index ->
+                (0.12 * sin(2.0 * PI * 100.0 * index / 48_000.0) +
+                    0.18 * sin(2.0 * PI * 1_000.0 * index / 48_000.0) +
+                    0.08 * sin(2.0 * PI * 9_000.0 * index / 48_000.0)).toFloat()
+            }
+            stage.processBlock(left, left.copyOf(), left.size, active)
+        }
+        assertTrue("test must first establish non-unity band gains", stage.gainsDb.any { kotlin.math.abs(it) > 0.1f })
+
+        val disabled = active.copy(dynamicBalancer = active.dynamicBalancer.copy(enabled = false))
+        val silence = FloatArray(512)
+        stage.processBlock(silence, silence, silence.size, disabled)
+
+        assertTrue("disabled balancer must clear all stored gains", stage.gainsDb.all { it == 0f })
+        assertTrue("disabled balancer must clear stale freeze flags", stage.bandKillFreeze.none { it } && !stage.breakFreeze)
+    }
+
     @Test fun breakAndBandKillFreezeHoldTheirGainValues() {
         val stage = DynamicBalancerStage()
         stage.configure(48000, 2)
