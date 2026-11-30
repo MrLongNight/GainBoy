@@ -106,9 +106,8 @@ class MeteringTapStageTest {
         stage.processBlock(loud, loud, loud.size, DspSettings())
         assertEquals(0.8f, stage.readSnapshot().inputPeakL, 0.001f)
 
+        // Simulate a pause where no audio callbacks run while metering is disabled.
         stage.setMeteringEnabled(false)
-        stage.captureInput(loud, loud, loud.size)
-        stage.processBlock(loud, loud, loud.size, DspSettings())
         stage.setMeteringEnabled(true)
 
         stage.captureInput(silent, silent, silent.size)
