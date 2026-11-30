@@ -30,11 +30,16 @@ class FftEngine(private val displayBinCount: Int = 64) {
     val displayBins = FloatArray(displayBinCount)
 
     init {
+        var windowSum = 0.0
         var i = 0
         while (i < FFT_SIZE) {
             window[i] = (0.5 - 0.5 * cos(2.0 * PI * i / (FFT_SIZE - 1))).toFloat()
+            windowSum += window[i]
             i++
         }
+        // A Hann window has ~0.5 coherent gain. Normalize by its actual sum so
+        // a bin-centered sinus is reported at its input peak amplitude.
+        amplitudeScale = (2.0 / windowSum).toFloat()
         i = 0
         while (i < HALF) {
             val angle = 2.0 * PI * i / FFT_SIZE
