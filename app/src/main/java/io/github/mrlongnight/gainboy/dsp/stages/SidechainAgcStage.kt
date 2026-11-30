@@ -37,7 +37,13 @@ class SidechainAgcStage : DspStage {
     override fun processBlock(left: FloatArray, right: FloatArray, frameCount: Int, settings: DspSettings) {
         val p = settings.sidechainAgc
         if (!p.enabled || frameCount <= 0) return
-        val hp = p.sidechainHpfHz.coerceIn(30f, sampleRate * 0.4f)
+        val hp = finiteOr(p.sidechainHpfHz, DEFAULT_SIDECHAIN_HPF_HZ).coerceIn(30f, sampleRate * 0.4f)
+        val targetLufs = finiteOr(p.targetLufs, DEFAULT_TARGET_LUFS).coerceIn(-24f, -6f)
+        val targetRmsDb = finiteOr(p.targetRmsDb, DEFAULT_TARGET_RMS_DB).coerceIn(-36f, -6f)
+        val maxBoostDb = finiteOr(p.maxBoostDb, DEFAULT_MAX_BOOST_DB).coerceIn(0f, 18f)
+        val freezeThresholdDb = finiteOr(p.freezeThresholdDb, DEFAULT_FREEZE_THRESHOLD_DB).coerceIn(-72f, -24f)
+        val attackMs = finiteOr(p.attackMs, DEFAULT_ATTACK_MS).coerceIn(50f, 3000f)
+        val releaseMs = finiteOr(p.releaseMs, DEFAULT_RELEASE_MS).coerceIn(100f, 8000f)
         if (hp != appliedHpHz) {
             highPassL.setHighPass(sampleRate, hp); highPassR.setHighPass(sampleRate, hp)
             appliedHpHz = hp
@@ -55,12 +61,10 @@ class SidechainAgcStage : DspStage {
         val levelDb = (20.0 * log10(rms)).toFloat()
         val startGain = gain
         // Below the freeze threshold the gain is held (not dropped back to unity) and still applied.
-        if (levelDb.isFinite() && levelDb >= p.freezeThresholdDb) {
-            val targetLevelDb = (p.targetRmsDb + p.targetLufs - 3f) * 0.5f
-            val targetDb = (targetLevelDb - levelDb).coerceIn(0f, p.maxBoostDb.coerceIn(0f, 18f))
+        if (levelDb.isFinite() && levelDb >= freezeThresholdDb) {
+            val targetLevelDb = (targetRmsDb + targetLufs - 3f) * 0.5f
+            val targetDb = (targetLevelDb - levelDb).coerceIn(0f, maxBoostDb)
             val targetGain = 10f.pow(targetDb / 20f)
-            val attackMs = p.attackMs.coerceIn(50f, 5000f)
-            val releaseMs = p.releaseMs.coerceIn(100f, 10000f)
             val attackCoeff = 1f - exp(-frameCount.toFloat() / (sampleRate * attackMs / 1000f))
             val releaseCoeff = 1f - exp(-frameCount.toFloat() / (sampleRate * releaseMs / 1000f))
             val smoothing = if (targetGain < gain) attackCoeff else releaseCoeff
@@ -81,4 +85,15 @@ class SidechainAgcStage : DspStage {
     }
 
     private fun finite(value: Float) = if (value.isFinite()) value else 0f
+    private fun finiteOr(value: Float, fallback: Float) = if (value.isFinite()) value else fallback
+
+    private companion object {
+        const val DEFAULT_TARGET_LUFS = -16f
+        const val DEFAULT_TARGET_RMS_DB = -18f
+        const val DEFAULT_SIDECHAIN_HPF_HZ = 150f
+        const val DEFAULT_MAX_BOOST_DB = 6f
+        const val DEFAULT_ATTACK_MS = 500f
+        const val DEFAULT_RELEASE_MS = 2500f
+        const val DEFAULT_FREEZE_THRESHOLD_DB = -55f
+    }
 }
