@@ -16,6 +16,7 @@ class SidechainAgcStage : DspStage {
     private var gain = 1f
     private var gainDb = 0f
     private var appliedHpHz = Float.NaN
+    private var wasEnabled = false
 
     val currentGainDb: Float get() = gainDb
     /** Counts biquad coefficient recalculations (one per channel); stays constant while the HPF setting is unchanged. */
@@ -32,11 +33,17 @@ class SidechainAgcStage : DspStage {
     override fun reset() {
         highPassL.reset(); highPassR.reset()
         gain = 1f; gainDb = 0f
+        wasEnabled = false
     }
 
     override fun processBlock(left: FloatArray, right: FloatArray, frameCount: Int, settings: DspSettings) {
         val p = settings.sidechainAgc
-        if (!p.enabled || frameCount <= 0) return
+        if (!p.enabled) {
+            if (wasEnabled) reset()
+            return
+        }
+        wasEnabled = true
+        if (frameCount <= 0) return
         val hp = finiteOr(p.sidechainHpfHz, DEFAULT_SIDECHAIN_HPF_HZ).coerceIn(30f, sampleRate * 0.4f)
         val targetLufs = finiteOr(p.targetLufs, DEFAULT_TARGET_LUFS).coerceIn(-24f, -6f)
         val targetRmsDb = finiteOr(p.targetRmsDb, DEFAULT_TARGET_RMS_DB).coerceIn(-36f, -6f)
