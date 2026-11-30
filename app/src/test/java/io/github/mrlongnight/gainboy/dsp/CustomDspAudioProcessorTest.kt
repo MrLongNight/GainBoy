@@ -66,6 +66,30 @@ class CustomDspAudioProcessorTest {
         assertEquals(1.25f, decoded[2], 0f)
     }
 
+    @Test fun partialFloatFrameIsCarriedAcrossInputBuffers() {
+        DspEngineBridge.setSettings(DspSettings())
+        val processor = CustomDspAudioProcessor()
+        try {
+            val format = AudioProcessor.AudioFormat(48_000, 1, C.ENCODING_PCM_FLOAT)
+            assertEquals(format, processor.configure(format))
+            processor.flush()
+
+            val first = ByteBuffer.allocateDirect(3).order(ByteOrder.nativeOrder())
+            first.put(0x00).put(0x00).put(0x00).flip()
+            processor.queueInput(first)
+            assertEquals(0, processor.getOutput().remaining())
+
+            val second = ByteBuffer.allocateDirect(5).order(ByteOrder.nativeOrder())
+            second.put(0x3f).put(0x00).put(0x00).put(0x00).put(0x3f).flip()
+            processor.queueInput(second)
+            assertEquals("the split 4-byte sample must be reconstructed with the next frame",
+                8, processor.getOutput().remaining())
+        } finally {
+            processor.reset()
+            DspEngineBridge.setSettings(DspSettings())
+        }
+    }
+
     @Test fun endOfStreamDrainsLookaheadSamplesAndPreservesTheTrackTail() {
         val settings = DspSettings(
             limiter = LookaheadLimiterSettings(ceilingDbtp = 0f, lookaheadMs = 5f)
