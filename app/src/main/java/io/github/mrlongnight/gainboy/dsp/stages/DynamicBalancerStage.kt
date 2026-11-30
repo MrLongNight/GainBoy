@@ -29,6 +29,7 @@ class DynamicBalancerStage : DspStage {
         private set
     private var sampleRate = 48000
     private var channelCount = 2
+    private var wasEnabled = false
 
     override fun configure(sampleRate: Int, channelCount: Int) {
         this.sampleRate = sampleRate.coerceAtLeast(8000)
@@ -52,11 +53,17 @@ class DynamicBalancerStage : DspStage {
         }
         bandEnergy.fill(0.0); baselineDb.fill(-60f); baselineReady.fill(false)
         gainsLinear.fill(1f); prevGainsLinear.fill(1f); gainsDb.fill(0f); bandKillFreeze.fill(false); breakFreeze = false
+        wasEnabled = false
     }
 
     override fun processBlock(left: FloatArray, right: FloatArray, frameCount: Int, settings: DspSettings) {
         val p = settings.dynamicBalancer
-        if (!p.enabled || frameCount <= 0) return
+        if (!p.enabled) {
+            if (wasEnabled) reset()
+            return
+        }
+        wasEnabled = true
+        if (frameCount <= 0) return
         bandEnergy.fill(0.0)
         var i = 0
         while (i < frameCount) {
