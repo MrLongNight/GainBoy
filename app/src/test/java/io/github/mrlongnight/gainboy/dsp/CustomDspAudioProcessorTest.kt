@@ -89,6 +89,11 @@ class CustomDspAudioProcessorTest {
             assertEquals(sourceFrames * Float.SIZE_BYTES, immediate.remaining())
             while (immediate.hasRemaining()) assertEquals(0f, immediate.float, 0f)
 
+            // A UI update after the last audio block must not change the delay
+            // configuration needed to drain samples already held by the limiter.
+            DspEngineBridge.setSettings(
+                settings.copy(limiter = LookaheadLimiterSettings(ceilingDbtp = 0f, lookaheadMs = 1f))
+            )
             processor.queueEndOfStream()
             val tail = processor.getOutput()
             val lookaheadFrames = 240
