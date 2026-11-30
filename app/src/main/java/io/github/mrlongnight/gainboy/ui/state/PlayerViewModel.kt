@@ -190,6 +190,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         analysisController.analyze(controller?.currentMediaItem?.localConfiguration?.uri)
     fun cancelAnalysis() = analysisController.cancel()
     fun applyRecommendedTrim() {
+        if (_uiState.value.analysisStatus != "Analyse abgeschlossen") return
         val trim = _uiState.value.analysisResult?.recommendedTrimDb ?: return
         val current = _uiState.value.dspSettings
         updateDspSettings(current.copy(preGainDb = (current.preGainDb + trim).coerceIn(-12f, 12f)))
