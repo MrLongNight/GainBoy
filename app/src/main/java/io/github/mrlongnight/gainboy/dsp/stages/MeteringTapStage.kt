@@ -4,6 +4,7 @@ import io.github.mrlongnight.gainboy.dsp.math.FftEngine
 import io.github.mrlongnight.gainboy.dsp.model.DspMetering
 import io.github.mrlongnight.gainboy.dsp.model.DspMeteringSnapshot
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
 import kotlin.math.exp
@@ -32,7 +33,8 @@ class MeteringTapStage : DspStage {
     private val published = AtomicReference(first)
     private var writeTarget = second
     @Volatile private var enabled = true
-    private var meteringActiveOnAudioThread = true
+    private val meteringEpoch = AtomicLong(0L)
+    private var appliedMeteringEpoch = 0L
     @Volatile private var publicationVersion = 0L
     private var channelCount = 2
     private var sampleRate = 48000
@@ -47,7 +49,11 @@ class MeteringTapStage : DspStage {
     private var balancerFreeze: BooleanArray? = null
     private var breakIsFrozen = false
 
-    fun setMeteringEnabled(active: Boolean) { enabled = active }
+    fun setMeteringEnabled(active: Boolean) {
+        val wasEnabled = enabled
+        enabled = active
+        if (!wasEnabled && active) meteringEpoch.incrementAndGet()
+    }
     fun setLimiterGainReductionDb(value: Float) { limiterGrDb = if (value.isFinite()) value.coerceAtLeast(0f) else 0f }
     fun setAgcGainDb(value: Float) { agcGain = if (value.isFinite()) value else 0f }
     fun setBalancerTelemetry(gains: FloatArray, freeze: BooleanArray, breakFreeze: Boolean) {
@@ -68,7 +74,7 @@ class MeteringTapStage : DspStage {
     }
 
     fun captureInput(left: FloatArray, right: FloatArray, frameCount: Int) {
-        if (!enabled) { meteringActiveOnAudioThread = false; return }
+        if (!enabled) return
         beginMeteringIfNeeded()
         val stereo = channelCount > 1
         var i = 0
@@ -91,12 +97,12 @@ class MeteringTapStage : DspStage {
     override fun reset() {
         inputPeakL = 0f; inputPeakR = 0f; inputSumL = 0.0; inputSumR = 0.0; inputFrames = 0
         shortTermPower = 0.0; shortTermInitialized = false
-        meteringActiveOnAudioThread = enabled
+        appliedMeteringEpoch = meteringEpoch.get()
         fft.reset()
     }
 
     override fun processBlock(left: FloatArray, right: FloatArray, frameCount: Int, settings: DspSettings) {
-        if (!enabled) { meteringActiveOnAudioThread = false; return }
+        if (!enabled) return
         if (frameCount <= 0) return
         beginMeteringIfNeeded()
         publicationVersion++
@@ -151,12 +157,13 @@ class MeteringTapStage : DspStage {
 
     /** Called only by the audio thread; prevents stale peaks/FFT history after foreground metering resumes. */
     private fun beginMeteringIfNeeded() {
-        if (meteringActiveOnAudioThread) return
+        val epoch = meteringEpoch.get()
+        if (epoch == appliedMeteringEpoch) return
         inputPeakL = 0f; inputPeakR = 0f
         inputSumL = 0.0; inputSumR = 0.0; inputFrames = 0
         shortTermPower = 0.0; shortTermInitialized = false
         fft.reset()
-        meteringActiveOnAudioThread = true
+        appliedMeteringEpoch = epoch
     }
 
     private fun finite(v: Float) = if (v.isFinite()) v else 0f
