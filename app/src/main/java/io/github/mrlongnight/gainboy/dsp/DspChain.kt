@@ -1,6 +1,7 @@
 package io.github.mrlongnight.gainboy.dsp
 
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import io.github.mrlongnight.gainboy.dsp.model.DspMeteringSnapshot
 import io.github.mrlongnight.gainboy.dsp.stages.DynamicBalancerStage
 import io.github.mrlongnight.gainboy.dsp.stages.LookaheadLimiterStage
 import io.github.mrlongnight.gainboy.dsp.stages.MeteringTapStage
@@ -35,6 +36,7 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     fun currentSettings(): DspSettings = settings.get()
     fun setMeteringActive(active: Boolean) { metering.setMeteringEnabled(active) }
     fun readMeteringSnapshot(): MeteringTapStage.Snapshot = metering.readSnapshot()
+    fun copyMeteringSnapshotTo(destination: DspMeteringSnapshot) = metering.copySnapshotTo(destination)
 
     fun configure(sampleRate: Int, channelCount: Int) {
         val rate = sampleRate.coerceAtLeast(8000)

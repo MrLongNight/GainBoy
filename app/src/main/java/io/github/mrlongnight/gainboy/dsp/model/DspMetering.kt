@@ -1,10 +1,10 @@
 package io.github.mrlongnight.gainboy.dsp.model
 
 /**
- * Read-only view over a reusable, preallocated DSP telemetry snapshot.
+ * Read-only view over a reusable DSP telemetry snapshot.
  *
- * The arrays are owned by the publisher and must only be read by UI code.
- * Implementations are reused; callers must not retain or mutate their arrays.
+ * Engine-owned instances are borrowed views and must not be retained. UI code receives
+ * preallocated, UI-owned copies so the audio thread can never mutate data during drawing.
  */
 interface DspMetering {
     val fftBins: FloatArray
@@ -24,8 +24,57 @@ interface DspMetering {
     val bandKillFreeze: BooleanArray
 
     companion object {
-        /** One stable silent snapshot used before the audio engine is attached and while it is stopped. */
         val EMPTY: DspMetering = EmptyDspMetering
+    }
+}
+
+/** Fixed-size destination for allocation-free, consistent copies of live meter data. */
+class DspMeteringSnapshot : DspMetering {
+    override val fftBins = FloatArray(64)
+    override val balancerGainsDb = FloatArray(5)
+    override val bandKillFreeze = BooleanArray(5)
+    override var inputPeakL = 0f
+    override var inputPeakR = 0f
+    override var outputPeakL = 0f
+    override var outputPeakR = 0f
+    override var inputRmsL = 0f
+    override var inputRmsR = 0f
+    override var outputRmsL = 0f
+    override var outputRmsR = 0f
+    override var shortTermLufs = -120f
+    override var limiterGainReductionDb = 0f
+    override var agcGainDb = 0f
+    override var breakFreeze = false
+
+    fun copyFrom(source: DspMetering) {
+        source.fftBins.copyInto(fftBins, endIndex = minOf(source.fftBins.size, fftBins.size))
+        if (source.fftBins.size < fftBins.size) fftBins.fill(0f, source.fftBins.size)
+        source.balancerGainsDb.copyInto(
+            balancerGainsDb,
+            endIndex = minOf(source.balancerGainsDb.size, balancerGainsDb.size)
+        )
+        if (source.balancerGainsDb.size < balancerGainsDb.size) {
+            balancerGainsDb.fill(0f, source.balancerGainsDb.size)
+        }
+        source.bandKillFreeze.copyInto(
+            bandKillFreeze,
+            endIndex = minOf(source.bandKillFreeze.size, bandKillFreeze.size)
+        )
+        if (source.bandKillFreeze.size < bandKillFreeze.size) {
+            bandKillFreeze.fill(false, source.bandKillFreeze.size)
+        }
+        inputPeakL = source.inputPeakL
+        inputPeakR = source.inputPeakR
+        outputPeakL = source.outputPeakL
+        outputPeakR = source.outputPeakR
+        inputRmsL = source.inputRmsL
+        inputRmsR = source.inputRmsR
+        outputRmsL = source.outputRmsL
+        outputRmsR = source.outputRmsR
+        shortTermLufs = source.shortTermLufs
+        limiterGainReductionDb = source.limiterGainReductionDb
+        agcGainDb = source.agcGainDb
+        breakFreeze = source.breakFreeze
     }
 }
 
