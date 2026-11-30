@@ -25,12 +25,9 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     private var outputTrim = 1f
     private var bypassed = false
 
-    /** Exact number of delayed frames that must be emitted when the current stream ends. */
+    /** Exact number of delayed frames held by the limiter after the most recently processed audio block. */
     val lookaheadLatencySamples: Int
-        get() {
-            val p = settings.get()
-            return if (p.masterBypass || !p.limiter.enabled) 0 else limiter.lookaheadSamplesFor(p.limiter.lookaheadMs)
-        }
+        get() = limiter.pendingDrainSamples
 
     /** Latency added by the lookahead limiter for the currently published settings; zero while it is inactive. */
     val lookaheadLatencyUs: Long
