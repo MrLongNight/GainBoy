@@ -38,6 +38,19 @@ class SetAnalysisMathTest {
         assertEquals(32L, result.samplesAnalyzed)
     }
 
+    @Test
+    fun recommendedBoostNeverPushesAHotTransientAboveMinusOneDbfs() {
+        val accumulator = SetAnalysisAccumulator()
+        repeat(9_999) { accumulator.add(0.01f) }
+        accumulator.add(0.99f)
+
+        val result = accumulator.result(5, 40f)
+
+        assertTrue("quiet average should request a loudness boost", result.estimatedLufs < -30f)
+        assertTrue("peak headroom must cap the recommended trim", result.recommendedTrimDb <= result.headroomDb - 1f + 0.001f)
+        assertTrue("the recommended trim must remain bounded", result.recommendedTrimDb in -12f..12f)
+    }
+
     @Test fun twoHourSetUsesFiveBoundedRepresentativeWindows() {
         val durationUs = 7_200_000_000L
         val windows = SetAnalysisWindows.create(durationUs)
