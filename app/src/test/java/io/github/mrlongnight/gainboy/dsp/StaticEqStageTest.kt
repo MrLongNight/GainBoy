@@ -1,6 +1,7 @@
 package io.github.mrlongnight.gainboy.dsp
 
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import io.github.mrlongnight.gainboy.dsp.model.EqBand
 import io.github.mrlongnight.gainboy.dsp.model.StaticEqSettings
 import io.github.mrlongnight.gainboy.dsp.stages.StaticEqStage
 import org.junit.Assert.assertEquals
@@ -24,6 +25,33 @@ class StaticEqStageTest {
         val stableUpdates = stage.coefficientUpdateCount
         repeat(8) { stage.processBlock(left, right, left.size, settings) }
         assertEquals("unchanged EQ settings must not recalculate coefficients", stableUpdates, stage.coefficientUpdateCount)
+    }
+
+    @Test fun nonFiniteFrequencyAndQUseStableFallbacks() {
+        val stage = StaticEqStage()
+        stage.configure(48_000, 2)
+        val settings = DspSettings(
+            staticEq = StaticEqSettings(
+                subBassShelfHz = Float.NaN,
+                bands = listOf(EqBand(frequencyHz = Float.NaN, gainDb = 6f, q = Float.NaN))
+            )
+        )
+        val left = FloatArray(1024)
+        val right = FloatArray(1024)
+        repeat(128) {
+            left.fill(0.1f)
+            right.fill(0.1f)
+            stage.processBlock(left, right, left.size, settings)
+        }
+        val settledUpdates = stage.coefficientUpdateCount
+        repeat(8) {
+            left.fill(0.1f)
+            right.fill(0.1f)
+            stage.processBlock(left, right, left.size, settings)
+        }
+
+        assertEquals("invalid frequency/Q must resolve to stable defaults", settledUpdates, stage.coefficientUpdateCount)
+        assertTrue(left.all { it.isFinite() } && right.all { it.isFinite() })
     }
 
     @Test fun flatEqKeepsSignalStable() {
