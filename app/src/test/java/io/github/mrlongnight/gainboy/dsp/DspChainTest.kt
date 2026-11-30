@@ -10,6 +10,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DspChainTest {
+    @Test fun masterBypassKeepsLiveMetersRunningWithoutChangingAudio() {
+        val chain = DspChain(DspSettings(masterBypass = true))
+        chain.configure(48_000, 2)
+        chain.setMeteringActive(true)
+        val left = FloatArray(2048) { (0.5 * kotlin.math.sin(2.0 * Math.PI * 1000.0 * it / 48_000.0)).toFloat() }
+        val right = left.copyOf()
+        val expectedLeft = left.copyOf()
+        val expectedRight = right.copyOf()
+
+        chain.processBlock(left, right, left.size)
+
+        assertArrayEquals(expectedLeft, left, 0f)
+        assertArrayEquals(expectedRight, right, 0f)
+        val meters = chain.readMeteringSnapshot()
+        assertTrue("bypass must still publish output peak", meters.outputPeakL > 0.49f)
+        assertTrue("bypass must still publish output RMS", meters.outputRmsL > 0.3f)
+        assertTrue("bypass must report no limiter gain reduction", meters.limiterGainReductionDb == 0f)
+    }
+
     @Test fun masterBypassIsBitIdentical() {
         val chain = DspChain(DspSettings(masterBypass = true))
         chain.configure(48000, 2)
@@ -67,6 +86,21 @@ class DspChainTest {
         chain.processBlock(afterBypassLeft, afterBypassRight, afterBypassLeft.size)
         assertTrue("pre-bypass samples leaked out after bypass", afterBypassLeft.all { kotlin.math.abs(it) < 1e-6f })
         assertTrue("pre-bypass samples leaked out after bypass", afterBypassRight.all { kotlin.math.abs(it) < 1e-6f })
+    }
+
+    @Test fun endOfStreamDrainMatchesTheLastAppliedLookaheadSetting() {
+        val chain = DspChain(
+            DspSettings(limiter = LookaheadLimiterSettings(lookaheadMs = 5f))
+        )
+        chain.configure(48_000, 2)
+        val left = FloatArray(64)
+        val right = FloatArray(64)
+        chain.processBlock(left, right, left.size)
+
+        // A control change after the final input block must not change how many
+        // frames are required to drain the delay line that already contains audio.
+        chain.updateSettings(DspSettings(limiter = LookaheadLimiterSettings(lookaheadMs = 1f)))
+        assertEquals(240, chain.lookaheadLatencySamples)
     }
 
     @Test fun lookaheadLatencyUsesActualSampleCountAndTracksLimiterState() {

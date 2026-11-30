@@ -24,6 +24,12 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     private var preGain = 1f
     private var outputTrim = 1f
     private var bypassed = false
+    /** Snapshot used by the last audio block; EOS padding must use the same DSP configuration. */
+    private var lastProcessedSettings = initialSettings
+
+    /** Exact number of delayed frames held by the limiter after the most recently processed audio block. */
+    val lookaheadLatencySamples: Int
+        get() = limiter.pendingDrainSamples
 
     /** Latency added by the lookahead limiter for the currently published settings; zero while it is inactive. */
     val lookaheadLatencyUs: Long
@@ -59,11 +65,33 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     /** Processes frameCount samples in-place. Caller must configure before first use. */
     fun processBlock(left: FloatArray, right: FloatArray, frameCount: Int) {
         if (frameCount <= 0) return
-        val p = settings.get()
+        processBlockWithSettings(left, right, frameCount, settings.get())
+    }
+
+    /**
+     * Processes zero padding with the same settings snapshot as the final real audio block.
+     * This keeps the limiter's ring-buffer read offset consistent if the UI publishes a late change.
+     */
+    fun processEndOfStreamPadding(left: FloatArray, right: FloatArray, frameCount: Int) {
+        if (frameCount <= 0) return
+        processBlockWithSettings(left, right, frameCount, lastProcessedSettings)
+    }
+
+    private fun processBlockWithSettings(
+        left: FloatArray,
+        right: FloatArray,
+        frameCount: Int,
+        p: DspSettings
+    ) {
+        lastProcessedSettings = p
         if (p.masterBypass) {
-            // Bit-identical pass-through. Stage memory (limiter delay line, filter state) is cleared once so
-            // stale audio cannot leak out when processing resumes.
+            // Bit-identical pass-through. Clear DSP memory once, but keep the input/output meters live.
             if (!bypassed) { resetStages(); bypassed = true }
+            metering.captureInput(left, right, frameCount)
+            metering.setLimiterGainReductionDb(0f)
+            metering.setAgcGainDb(0f)
+            metering.setBalancerTelemetry(balancer.gainsDb, balancer.bandKillFreeze, balancer.breakFreeze)
+            metering.processBlock(left, right, frameCount, p)
             return
         }
         bypassed = false

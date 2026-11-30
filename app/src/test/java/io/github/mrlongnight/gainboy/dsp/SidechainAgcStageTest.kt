@@ -37,6 +37,67 @@ class SidechainAgcStageTest {
         assertEquals(updates + 2, stage.highPassCoefficientUpdateCount)
     }
 
+    @Test fun disablingAndReEnablingAgcDoesNotRestoreAStaleBoost() {
+        val stage = SidechainAgcStage()
+        stage.configure(48_000, 2)
+        val active = DspSettings(
+            sidechainAgc = SidechainAgcSettings(
+                enabled = true,
+                targetLufs = -6f,
+                targetRmsDb = -6f,
+                maxBoostDb = 6f,
+                attackMs = 50f,
+                releaseMs = 100f,
+                freezeThresholdDb = -72f
+            )
+        )
+        repeat(8) {
+            val left = FloatArray(8192) {
+                (0.01 * kotlin.math.cos(2.0 * PI * 1_000.0 * it / 48_000.0)).toFloat()
+            }
+            stage.processBlock(left, left.copyOf(), left.size, active)
+        }
+        assertTrue("test must first establish a real AGC boost", stage.currentGainDb > 4f)
+
+        val disabled = active.copy(sidechainAgc = active.sidechainAgc.copy(enabled = false))
+        val bypassed = FloatArray(512) { 0.2f }
+        stage.processBlock(bypassed, bypassed.copyOf(), bypassed.size, disabled)
+        assertEquals("disabled AGC must clear its stored gain", 0f, stage.currentGainDb, 0f)
+
+        val resumed = FloatArray(512) {
+            (0.2 * kotlin.math.cos(2.0 * PI * 1_000.0 * it / 48_000.0)).toFloat()
+        }
+        stage.processBlock(resumed, resumed.copyOf(), resumed.size, active)
+        assertTrue("re-enabled AGC applied a stale boost on the first frame: ${resumed[0]}", resumed[0] < 0.25f)
+    }
+
+    @Test fun nonFiniteParametersUseDefaultsAndKeepHpfCoefficientsStable() {
+        val stage = SidechainAgcStage()
+        stage.configure(48_000, 2)
+        val settings = DspSettings(
+            sidechainAgc = SidechainAgcSettings(
+                enabled = true,
+                targetLufs = Float.NaN,
+                targetRmsDb = Float.POSITIVE_INFINITY,
+                sidechainHpfHz = Float.NaN,
+                maxBoostDb = Float.NaN,
+                attackMs = Float.NaN,
+                releaseMs = Float.NEGATIVE_INFINITY,
+                freezeThresholdDb = Float.NaN
+            )
+        )
+        repeat(48) {
+            val left = FloatArray(1024) {
+                (0.01 * sin(2.0 * PI * 1_000.0 * it / 48_000.0)).toFloat()
+            }
+            stage.processBlock(left, left.copyOf(), left.size, settings)
+        }
+
+        assertTrue("invalid thresholds must not freeze the AGC", stage.currentGainDb > 0.5f)
+        assertTrue("fallback max boost must remain bounded", stage.currentGainDb <= 6.01f)
+        assertEquals("invalid HPF must resolve once to its default", 2, stage.highPassCoefficientUpdateCount)
+    }
+
     @Test fun fortyHertzSubDoesNotCauseStrongDuckingWithHighPassSidechain() {
         val stage = SidechainAgcStage()
         stage.configure(48000, 2)

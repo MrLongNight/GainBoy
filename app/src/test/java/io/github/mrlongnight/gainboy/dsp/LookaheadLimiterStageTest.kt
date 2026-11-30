@@ -17,6 +17,62 @@ class LookaheadLimiterStageTest {
         assertEquals(5_000L, stage.lookaheadLatencyUs)
     }
 
+    @Test fun nonFiniteCeilingFallsBackToTheSafeDefaultCeiling() {
+        val stage = LookaheadLimiterStage()
+        stage.configure(48_000, 1)
+        val left = FloatArray(512)
+        val right = FloatArray(512)
+        left[0] = 2f
+        val settings = DspSettings(
+            limiter = LookaheadLimiterSettings(ceilingDbtp = Float.NaN, lookaheadMs = 5f)
+        )
+
+        stage.processBlock(left, right, left.size, settings)
+
+        val safeCeiling = 10.0.pow(-1.0 / 20.0).toFloat() + 1e-5f
+        assertTrue(left.all { it.isFinite() && kotlin.math.abs(it) <= safeCeiling })
+    }
+
+    @Test fun nonFiniteDriveAndMakeupFallBackToUnityGain() {
+        val stage = LookaheadLimiterStage()
+        stage.configure(48_000, 1)
+        val left = FloatArray(512)
+        val right = FloatArray(512)
+        left[0] = 0.5f
+        val settings = DspSettings(
+            limiter = LookaheadLimiterSettings(
+                ceilingDbtp = 0f,
+                driveDb = Float.NaN,
+                makeupDb = Float.POSITIVE_INFINITY,
+                lookaheadMs = 5f
+            )
+        )
+
+        stage.processBlock(left, right, left.size, settings)
+
+        assertTrue(left.all { it.isFinite() })
+        assertEquals(0.5f, left[240], 1e-5f)
+    }
+
+    @Test fun nonFiniteLookaheadAndReleaseUseStableDefaults() {
+        val stage = LookaheadLimiterStage()
+        stage.configure(48_000, 1)
+        val left = FloatArray(512) { 0.25f }
+        val right = FloatArray(512)
+        val settings = DspSettings(
+            limiter = LookaheadLimiterSettings(
+                ceilingDbtp = -1f,
+                lookaheadMs = Float.NaN,
+                releaseMs = Float.NaN
+            )
+        )
+
+        stage.processBlock(left, right, left.size, settings)
+
+        assertEquals(5_000L, stage.lookaheadLatencyUs)
+        assertTrue(left.all { it.isFinite() })
+    }
+
     @Test fun impulseNeverExceedsCeiling() {
         val stage = LookaheadLimiterStage()
         stage.configure(48000, 2)

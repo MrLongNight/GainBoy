@@ -34,6 +34,26 @@ class CustomDspAudioProcessor:BaseAudioProcessor(){
   }
   inputBuffer.position(inputBuffer.limit());inputBuffer.order(oldOrder);output.flip()
  }
+ /** Flush the limiter's delayed tail so the final lookahead window is not truncated at track end. */
+ override fun onQueueEndOfStream(){
+  val framesToDrain=chain.lookaheadLatencySamples
+  if(encoding==C.ENCODING_INVALID||framesToDrain<=0)return
+  val bytesPerFrame=bytesPerSample*channels
+  val output=replaceOutputBuffer(framesToDrain*bytesPerFrame).order(ByteOrder.nativeOrder())
+  var remaining=framesToDrain
+  while(remaining>0){
+   val frames=minOf(remaining,BLOCK_FRAMES)
+   left.fill(0f,0,frames);right.fill(0f,0,frames)
+   chain.processEndOfStreamPadding(left,right,frames)
+   if(encoding==C.ENCODING_PCM_16BIT){
+    if(channels==2)PcmCodec.encodePcm16Stereo(left,right,output,frames) else PcmCodec.encodePcm16(left,output,frames)
+   }else{
+    if(channels==2)PcmCodec.encodeFloatStereo(left,right,output,frames) else PcmCodec.encodeFloat(left,output,frames)
+   }
+   remaining-=frames
+  }
+  output.flip()
+ }
  override fun onFlush(){chain.reset();chain.setMeteringActive(DspEngineBridge.isMeteringActive())}
  override fun onReset(){chain.reset();DspEngineBridge.detachChain(chain);encoding=C.ENCODING_INVALID;bytesPerSample=0}
  private fun copyMono(n:Int){var i=0;while(i<n){right[i]=left[i];i++}}

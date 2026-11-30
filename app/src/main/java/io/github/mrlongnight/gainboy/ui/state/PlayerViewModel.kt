@@ -14,8 +14,6 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import io.github.mrlongnight.gainboy.data.AudioLibraryTrack
 import io.github.mrlongnight.gainboy.data.DspPreferencesRepository
-import io.github.mrlongnight.gainboy.dsp.SetAudioAnalyzer
-import io.github.mrlongnight.gainboy.dsp.UnsupportedAudioFormatException
 import io.github.mrlongnight.gainboy.dsp.model.DspMetering
 import io.github.mrlongnight.gainboy.dsp.model.DspMeteringSnapshot
 import io.github.mrlongnight.gainboy.dsp.model.DspPreset
@@ -49,12 +47,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var nextMeteringUiBuffer = 0
     private val _meteringState = MutableStateFlow<DspMetering>(DspMetering.EMPTY)
     val meteringState: StateFlow<DspMetering> = _meteringState.asStateFlow()
+    private val analysisController = SetAnalysisController(application, viewModelScope) { status, result ->
+        _uiState.update { it.copy(analysisStatus = status, analysisResult = result) }
+    }
     private var controller: MediaController? = null
     private var cleared = false
     private var pendingItems: List<MediaItem> = emptyList()
     private var pendingStartIndex = 0
     private var meteringJob: Job? = null
-    private var analysisJob: Job? = null
     private val savedQueueRestorePolicy = SavedQueueRestorePolicy()
     private var userSelectedQueue = false
     private val mainExecutor = Executor { Handler(Looper.getMainLooper()).post(it) }
@@ -115,9 +115,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     }
-    fun playPause() {
-        controller?.let { if (it.isPlaying) it.pause() else it.play() }
-    }
+    fun playPause() = controller?.let { if (it.isPlaying) it.pause() else it.play() }
     fun seekTo(positionMs: Long) {
         val duration = _uiState.value.durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE
         val target = positionMs.coerceIn(0L, duration)
@@ -176,36 +174,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             repository.saveCustomPresets(_uiState.value.customPresets.filterNot { it.id == id })
         }
     }
-    fun setActiveTab(tab: PlayerTab) {
-        _uiState.update { it.copy(activeTab = tab) }
-    }
-    fun analyzeCurrentTrack() {
-        val uri = controller?.currentMediaItem?.localConfiguration?.uri
-        if (uri == null) {
-            _uiState.update { it.copy(analysisStatus = "Bitte zuerst einen Track laden", analysisResult = null) }
-            return
-        }
-        analysisJob?.cancel()
-        analysisJob = viewModelScope.launch {
-            _uiState.update { it.copy(analysisStatus = "Set-Analyse wird vorbereitet", analysisResult = null) }
-            try {
-                val result = SetAudioAnalyzer().analyze(getApplication(), uri) { completed, total ->
-                    _uiState.update { it.copy(analysisStatus = "Analyse-Fenster " + completed + "/" + total) }
-                }
-                _uiState.update { it.copy(analysisStatus = "Analyse abgeschlossen", analysisResult = result) }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                _uiState.update { it.copy(analysisStatus = "Analyse abgebrochen") }
-            } catch (unsupported: UnsupportedAudioFormatException) {
-                _uiState.update { it.copy(analysisStatus = unsupported.message ?: "Audioformat nicht unterstützt", analysisResult = null) }
-            } catch (error: Exception) {
-                _uiState.update { it.copy(analysisStatus = "Analyse fehlgeschlagen: " + (error.message ?: "Unbekannter Fehler"), analysisResult = null) }
-            }
-        }
-    }
-    fun cancelAnalysis() {
-        analysisJob?.cancel()
-        analysisJob = null
-    }
+    fun setActiveTab(tab: PlayerTab) = _uiState.update { it.copy(activeTab = tab) }
+    fun analyzeCurrentTrack() =
+        analysisController.analyze(controller?.currentMediaItem?.localConfiguration?.uri)
+    fun cancelAnalysis() = analysisController.cancel()
     fun applyRecommendedTrim() {
         val trim = _uiState.value.analysisResult?.recommendedTrimDb ?: return
         val current = _uiState.value.dspSettings
@@ -238,7 +210,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
     override fun onCleared() {
         cleared = true
-        analysisJob?.cancel()
+        analysisController.clear()
         audioLibraryController.stop()
         waveformController.clear()
         setUiForeground(false)
@@ -269,37 +241,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
     private fun updatePlayerUi() {
         val player = controller ?: return
-        val item = player.currentMediaItem
-        val currentUri = item?.localConfiguration?.uri
+        val currentUri = player.currentMediaItem?.localConfiguration?.uri
         val uriKey = currentUri?.toString()
+        analysisController.onTrackChanged(currentUri)
         if (uriKey != lastWaveformUri) {
             lastWaveformUri = uriKey
             waveformController.load(currentUri)
         }
-        val duration = player.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0L) ?: 0L
-        val queue = buildList {
-            var index = 0
-            while (index < player.mediaItemCount) {
-                val queued = player.getMediaItemAt(index)
-                add(QueueTrack(
-                    mediaId = queued.mediaId,
-                    title = queued.mediaMetadata.title?.toString() ?: queued.mediaId,
-                    uri = queued.localConfiguration?.uri?.toString(),
-                    durationMs = 0L
-                ))
-                index++
-            }
-        }
-        _uiState.update {
-            it.copy(
-                trackTitle = item?.mediaMetadata?.title?.toString() ?: item?.mediaId ?: "No track selected",
-                durationMs = duration,
-                positionMs = player.currentPosition.coerceAtLeast(0L),
-                isPlaying = player.isPlaying,
-                queueIndex = player.currentMediaItemIndex,
-                queue = queue
-            )
-        }
+        _uiState.update { PlayerUiStateMapper.merge(it, player) }
     }
     private companion object {
         const val METERING_INTERVAL_MS = 16L

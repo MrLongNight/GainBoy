@@ -1,0 +1,20 @@
+package io.github.mrlongnight.gainboy.ui.state
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SetAnalysisTrackPolicyTest {
+    @Test fun activeAnalysisIsCancelledWhenThePlayerMovesToAnotherTrack() {
+        assertTrue(SetAnalysisTrackPolicy.shouldCancel("content://audio/1", "content://audio/2"))
+        assertTrue(SetAnalysisTrackPolicy.shouldCancel("content://audio/1", null))
+        assertFalse(SetAnalysisTrackPolicy.shouldCancel("content://audio/1", "content://audio/1"))
+        assertFalse(SetAnalysisTrackPolicy.shouldCancel(null, "content://audio/2"))
+    }
+
+    @Test fun onlyTheStillSelectedTrackCanPublishAnAnalysisResult() {
+        assertTrue(SetAnalysisTrackPolicy.mayPublish("content://audio/1", "content://audio/1"))
+        assertFalse(SetAnalysisTrackPolicy.mayPublish("content://audio/2", "content://audio/1"))
+        assertFalse(SetAnalysisTrackPolicy.mayPublish(null, "content://audio/1"))
+    }
+}
