@@ -2,13 +2,14 @@ package io.github.mrlongnight.gainboy.service
 import io.github.mrlongnight.gainboy.dsp.DspChain
 import io.github.mrlongnight.gainboy.dsp.model.DspMetering
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import io.github.mrlongnight.gainboy.dsp.model.freezeForHandoff
 import io.github.mrlongnight.gainboy.dsp.model.DspMeteringSnapshot
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 /** Thread-safe settings/meter bridge; never retains Android components. */
 object DspEngineBridge{
- private val settings=AtomicReference(DspSettings());private val active=AtomicBoolean(false);private val chain=AtomicReference<DspChain?>(null)
- fun setSettings(value:DspSettings){settings.set(value);chain.get()?.updateSettings(value)}
+ private val settings=AtomicReference(DspSettings().freezeForHandoff());private val active=AtomicBoolean(false);private val chain=AtomicReference<DspChain?>(null)
+ fun setSettings(value:DspSettings){val frozen=value.freezeForHandoff();settings.set(frozen);chain.get()?.updateSettings(frozen)}
  fun currentSettings()=settings.get()
  fun setMeteringActive(value:Boolean){active.set(value);chain.get()?.setMeteringActive(value)}
  fun isMeteringActive()=active.get()
