@@ -54,6 +54,35 @@ class StaticEqStageTest {
         assertTrue(left.all { it.isFinite() } && right.all { it.isFinite() })
     }
 
+    @Test fun disablingEqClearsOldFilterHistoryBeforeReEnable() {
+        val stage = StaticEqStage()
+        stage.configure(48_000, 2)
+        val active = DspSettings(
+            staticEq = StaticEqSettings(
+                enabled = true,
+                subBassShelfDb = 12f,
+                subBassShelfHz = 55f
+            )
+        )
+        val impulseL = FloatArray(1024)
+        val impulseR = FloatArray(1024)
+        impulseL[0] = 1f
+        impulseR[0] = 1f
+        stage.processBlock(impulseL, impulseR, impulseL.size, active)
+
+        val disabled = active.copy(staticEq = active.staticEq.copy(enabled = false))
+        val bypassL = FloatArray(64)
+        val bypassR = FloatArray(64)
+        stage.processBlock(bypassL, bypassR, bypassL.size, disabled)
+
+        val resumedL = FloatArray(512)
+        val resumedR = FloatArray(512)
+        stage.processBlock(resumedL, resumedR, resumedL.size, active)
+
+        assertTrue("re-enabled EQ emitted stale pre-bypass filter history", resumedL.all { kotlin.math.abs(it) < 1e-6f })
+        assertTrue("right EQ emitted stale pre-bypass filter history", resumedR.all { kotlin.math.abs(it) < 1e-6f })
+    }
+
     @Test fun flatEqKeepsSignalStable() {
         val stage = StaticEqStage()
         stage.configure(48000, 2)
