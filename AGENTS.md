@@ -24,7 +24,7 @@
 | DSP math | app/src/main/java/io/github/mrlongnight/gainboy/dsp/math/BiquadFilter.kt (P1a); app/src/main/java/io/github/mrlongnight/gainboy/dsp/math/FftEngine.kt (P1b) |
 | DSP stage contract | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/DspStage.kt (P1a) |
 | Static EQ stage and controls | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/StaticEqStage.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/StaticEqPanel.kt (P1a/P4a) |
-| Lookahead limiter and controls | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/LookaheadLimiterStage.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/LookaheadLimiterPanel.kt (P1a/P4a) |
+| Lookahead limiter and controls | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/LookaheadLimiterStage.kt (4x cubic inter-sample peak estimation); app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/LookaheadLimiterPanel.kt (P1a/P4a) |
 | Dynamic Balancer stage and controls | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/DynamicBalancerStage.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/DynamicBalancerPanel.kt (P1b/P4b) |
 | Sidechain AGC stage and controls | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/SidechainAgcStage.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/SidechainAgcPanel.kt (P1b/P4b) |
 | Metering tap stage | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/MeteringTapStage.kt (P1a/P1b) |
