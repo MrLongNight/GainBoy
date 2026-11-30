@@ -69,6 +69,21 @@ class DspChainTest {
         assertTrue("pre-bypass samples leaked out after bypass", afterBypassRight.all { kotlin.math.abs(it) < 1e-6f })
     }
 
+    @Test fun endOfStreamDrainMatchesTheLastAppliedLookaheadSetting() {
+        val chain = DspChain(
+            DspSettings(limiter = LookaheadLimiterSettings(lookaheadMs = 5f))
+        )
+        chain.configure(48_000, 2)
+        val left = FloatArray(64)
+        val right = FloatArray(64)
+        chain.processBlock(left, right, left.size)
+
+        // A control change after the final input block must not change how many
+        // frames are required to drain the delay line that already contains audio.
+        chain.updateSettings(DspSettings(limiter = LookaheadLimiterSettings(lookaheadMs = 1f)))
+        assertEquals(240, chain.lookaheadLatencySamples)
+    }
+
     @Test fun lookaheadLatencyUsesActualSampleCountAndTracksLimiterState() {
         val chain = DspChain()
         chain.configure(44_100, 2)
