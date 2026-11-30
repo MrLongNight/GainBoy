@@ -29,7 +29,7 @@ class SetAnalysisAccumulator {
         val headroomDb = -peakDb
         val loudnessTrimDb = targetLufs - estimatedLufs
         // Do not chase the loudness target past a -1 dBFS peak ceiling.
-        val peakSafeTrimDb = headroomDb - TRUE_PEAK_SAFETY_DB
+        val peakSafeTrimDb = headroomDb - PEAK_SAFETY_MARGIN_DB
         val recommendedTrimDb = min(loudnessTrimDb, peakSafeTrimDb).coerceIn(-12f, 12f)
         return SetAnalysisResult(
             estimatedLufs = estimatedLufs,
@@ -45,7 +45,7 @@ class SetAnalysisAccumulator {
 
     private companion object {
         const val LUFS_RMS_OFFSET = 0.691f
-        const val TRUE_PEAK_SAFETY_DB = 1f
+        const val PEAK_SAFETY_MARGIN_DB = 1f
     }
 }
 
