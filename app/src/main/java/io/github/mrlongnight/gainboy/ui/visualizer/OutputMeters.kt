@@ -37,30 +37,31 @@ fun OutputMeters(
         while (isActive) withFrameNanos { framePulse.intValue++ }
     }
 
-    Canvas(modifier.fillMaxWidth().height(if (compact) 62.dp else 96.dp)) {
+    Canvas(modifier.fillMaxWidth().height(if (compact) 74.dp else 150.dp)) {
         @Suppress("UNUSED_VARIABLE") val frame = framePulse.intValue
         val meter = meteringProvider()
         val canvas = drawContext.canvas.nativeCanvas
-        val leftPeak = VisualizerUtils.dbToSegments(VisualizerUtils.dbFromLinear(meter.outputPeakL), 16)
-        val rightPeak = VisualizerUtils.dbToSegments(VisualizerUtils.dbFromLinear(meter.outputPeakR), 16)
-        val leftRms = VisualizerUtils.dbToSegments(VisualizerUtils.dbFromLinear(meter.outputRmsL), 16)
-        val rightRms = VisualizerUtils.dbToSegments(VisualizerUtils.dbFromLinear(meter.outputRmsR), 16)
-        val meterColorL = if (leftPeak >= 15) GainBoyColors.Play else GainBoyColors.Olive
-        val meterColorR = if (rightPeak >= 15) GainBoyColors.Play else GainBoyColors.Olive
-        val barLeft = 18f
-        val barWidth = size.width * 0.53f
-        val rowHeight = if (compact) 8f else 14f
-        val rowGap = if (compact) 4f else 6f
-        val firstY = if (compact) 2f else 4f
+        val segments = if (compact) 16 else 24
+        val leftPeak = VisualizerUtils.dbToSegments(VisualizerUtils.dbFromLinear(meter.outputPeakL), segments)
+        val rightPeak = VisualizerUtils.dbToSegments(VisualizerUtils.dbFromLinear(meter.outputPeakR), segments)
+        val leftRms = VisualizerUtils.dbToSegments(VisualizerUtils.dbFromLinear(meter.outputRmsL), segments)
+        val rightRms = VisualizerUtils.dbToSegments(VisualizerUtils.dbFromLinear(meter.outputRmsR), segments)
+        val meterColorL = if (leftPeak >= segments - 2) GainBoyColors.Play else GainBoyColors.Olive
+        val meterColorR = if (rightPeak >= segments - 2) GainBoyColors.Play else GainBoyColors.Olive
+        val barLeft = if (compact) 18f else 38f
+        val barWidth = size.width * if (compact) 0.53f else 0.62f
+        val rowHeight = if (compact) 8f else 20f
+        val rowGap = if (compact) 4f else 8f
+        val firstY = if (compact) 2f else 5f
         val row1 = firstY
         val row2 = firstY + rowHeight + rowGap
         val row3 = firstY + 2f * (rowHeight + rowGap)
         val row4 = firstY + 3f * (rowHeight + rowGap)
         VisualizerUtils.run {
-            drawSegments(barLeft, row1, barWidth, rowHeight, 16, leftPeak, meterColorL, 1f)
-            drawSegments(barLeft, row2, barWidth, rowHeight, 16, leftRms, GainBoyColors.Amber, 1f)
-            drawSegments(barLeft, row3, barWidth, rowHeight, 16, rightPeak, meterColorR, 1f)
-            drawSegments(barLeft, row4, barWidth, rowHeight, 16, rightRms, GainBoyColors.Amber, 1f)
+            drawSegments(barLeft, row1, barWidth, rowHeight, segments, leftPeak, meterColorL, 1f)
+            drawSegments(barLeft, row2, barWidth, rowHeight, segments, leftRms, GainBoyColors.Amber, 1f)
+            drawSegments(barLeft, row3, barWidth, rowHeight, segments, rightPeak, meterColorR, 1f)
+            drawSegments(barLeft, row4, barWidth, rowHeight, segments, rightRms, GainBoyColors.Amber, 1f)
         }
         canvas.drawText("L", 3f, row1 + rowHeight, textPaint)
         canvas.drawText("L RMS", 3f, row2 + rowHeight, textPaint)
@@ -73,11 +74,11 @@ fun OutputMeters(
         canvas.drawText("LUFS", textX + 52f, 15f, textPaint)
         val agcLength = writeNumber(meter.agcGainDb, valueChars)
         canvas.drawText(valueChars, 0, agcLength, textX, 32f, textPaint)
-        canvas.drawText("AGC dB", textX + 52f, 32f, textPaint)
+        canvas.drawText("GAIN dB", textX + 52f, 32f, textPaint)
 
         val gr = meter.limiterGainReductionDb.coerceIn(0f, 12f)
         val grSegments = (gr / 12f * 12f).toInt()
-        val grY = if (compact) 51f else 82f
+        val grY = if (compact) 60f else 128f
         canvas.drawText("GR", textX, grY + 9f, textPaint)
         VisualizerUtils.run {
             drawSegmentsFromRight(size.width - 3f, grY, size.width * 0.25f, 8f, 12, grSegments, GainBoyColors.Amber, 1f)
