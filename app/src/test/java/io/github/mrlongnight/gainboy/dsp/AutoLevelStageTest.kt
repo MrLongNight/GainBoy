@@ -66,7 +66,7 @@ class AutoLevelStageTest {
             var measuredPower = 0.0
             var measuredSamples = 0
             var block = 0
-            while (block < 1_200) {
+            while (block < 3_000) {
                 val firstFrame = block * blockFrames
                 var frame = 0
                 while (frame < blockFrames) {
@@ -79,7 +79,7 @@ class AutoLevelStageTest {
                 }
 
                 stage.processBlock(left, right, blockFrames, DspSettings())
-                if (block >= 1_100) {
+                if (block >= 2_900) {
                     frame = 0
                     while (frame < blockFrames) {
                         measuredPower += left[frame].toDouble() * left[frame]
@@ -101,13 +101,13 @@ class AutoLevelStageTest {
     fun signalsBelowNoiseGateAreNotBoosted() {
         val stage = AutoLevelStage()
         stage.configure(48_000, 1)
-        val left = FloatArray(4_800) { 0.00001f }
+        val left = FloatArray(4_800) { 0.005f }
         val right = FloatArray(4_800)
 
         stage.processBlock(left, right, left.size, DspSettings())
 
         assertEquals(0f, stage.currentGainDb, 0f)
-        assertEquals(0.00001f, left[100], 1e-8f)
+        assertEquals(0.005f, left[100], 1e-8f)
     }
 
     @Test
@@ -130,9 +130,8 @@ class AutoLevelStageTest {
         assertTrue(right.contentEquals(expectedRight))
     }
 
-
     @Test
-    fun abruptDjBreakHoldsTheLastGainInsteadOfBeingRaisedTowardTheTarget() {
+    fun fourSecondDjBreakDoesNotIncreaseAutomaticGain() {
         val stage = AutoLevelStage()
         stage.configure(48_000, 2)
         val left = FloatArray(480)
@@ -148,18 +147,16 @@ class AutoLevelStageTest {
         val beatOutputRms = rms(left)
         val heldGainDb = stage.currentGainDb
 
-        repeat(100) {
+        repeat(400) {
             fillSine(left, 0.025f, firstFrame)
             left.copyInto(right)
             stage.processBlock(left, right, left.size, DspSettings())
             firstFrame += left.size
         }
 
-        assertEquals(
-            "A sudden DJ break must freeze the last music gain instead of adding boost",
-            heldGainDb,
-            stage.currentGainDb,
-            0.02f
+        assertTrue(
+            "A four-second DJ break must not cause an audible automatic gain increase",
+            stage.currentGainDb <= heldGainDb + 0.25f
         )
         assertTrue(
             "The break must remain clearly quieter than the preceding beat",
@@ -196,6 +193,67 @@ class AutoLevelStageTest {
             "A gradual DJ break must not accumulate extra automatic boost over the preceding beat",
             stage.currentGainDb <= beatGainDb + 0.5f
         )
+    }
+
+    @Test
+    fun sustainedQuietProgrammeAdaptsOnlyAfterHoldAndAtAControlledRate() {
+        val stage = AutoLevelStage()
+        stage.configure(48_000, 2)
+        val left = FloatArray(480)
+        val right = FloatArray(480)
+        var firstFrame = 0
+
+        repeat(200) {
+            fillSine(left, 0.25f, firstFrame)
+            left.copyInto(right)
+            stage.processBlock(left, right, left.size, DspSettings())
+            firstFrame += left.size
+        }
+        val beatGainDb = stage.currentGainDb
+
+        repeat(210) {
+            fillSine(left, 0.08f, firstFrame)
+            left.copyInto(right)
+            stage.processBlock(left, right, left.size, DspSettings())
+            firstFrame += left.size
+        }
+        assertEquals(
+            "The gain must remain frozen through the two-second low-level hold",
+            beatGainDb,
+            stage.currentGainDb,
+            0.05f
+        )
+
+        repeat(2_800) {
+            fillSine(left, 0.08f, firstFrame)
+            left.copyInto(right)
+            stage.processBlock(left, right, left.size, DspSettings())
+            firstFrame += left.size
+        }
+        assertTrue(
+            "A genuinely quieter programme should be followed slowly after the hold",
+            stage.currentGainDb > beatGainDb + 0.5f
+        )
+        assertTrue(
+            "Long-term adaptation must remain bounded and gradual",
+            stage.currentGainDb < beatGainDb + 6f
+        )
+    }
+
+    @Test
+    fun zeroInputRemainsSilentWithoutChangingGain() {
+        val stage = AutoLevelStage()
+        stage.configure(48_000, 2)
+        val left = FloatArray(480)
+        val right = FloatArray(480)
+
+        repeat(400) {
+            stage.processBlock(left, right, left.size, DspSettings())
+        }
+
+        assertEquals(0f, stage.currentGainDb, 0f)
+        assertEquals(0f, rms(left), 0f)
+        assertEquals(0f, rms(right), 0f)
     }
 
     private fun fillSine(values: FloatArray, amplitude: Float, firstFrame: Int) {
