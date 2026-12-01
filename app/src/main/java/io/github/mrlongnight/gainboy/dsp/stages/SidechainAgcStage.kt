@@ -7,7 +7,7 @@ import kotlin.math.log10
 import kotlin.math.sqrt
 import kotlin.math.pow
 
-/** Slow loudness rider; its detector is high-passed so sub bass cannot dominate the sidechain. */
+/** Slow loudness rider; the relative reference freezes gain during DJ breaks, while the HPF ignores sub bass. */
 class SidechainAgcStage : DspStage {
     private val highPassL = BiquadFilter()
     private val highPassR = BiquadFilter()
@@ -15,10 +15,14 @@ class SidechainAgcStage : DspStage {
     private var channelCount = 2
     private var gain = 1f
     private var gainDb = 0f
+    private var referencePower = 0.0
+    private var referenceInitialized = false
+    private var breakFrozen = false
     private var appliedHpHz = Float.NaN
     private var wasEnabled = false
 
     val currentGainDb: Float get() = gainDb
+    val isBreakFrozen: Boolean get() = breakFrozen
     /** Counts biquad coefficient recalculations (one per channel); stays constant while the HPF setting is unchanged. */
     var highPassCoefficientUpdateCount: Int = 0
         private set
@@ -33,6 +37,7 @@ class SidechainAgcStage : DspStage {
     override fun reset() {
         highPassL.reset(); highPassR.reset()
         gain = 1f; gainDb = 0f
+        referencePower = 0.0; referenceInitialized = false; breakFrozen = false
         wasEnabled = false
     }
 
@@ -64,11 +69,30 @@ class SidechainAgcStage : DspStage {
             sum += l.toDouble() * l + r.toDouble() * r
             i++
         }
-        val rms = sqrt(sum / (frameCount * 2.0)).coerceAtLeast(1e-6)
+        val blockPower = sum / (frameCount * 2.0)
+        val rms = sqrt(blockPower).coerceAtLeast(1e-6)
         val levelDb = (20.0 * log10(rms)).toFloat()
         val startGain = gain
-        // Below the freeze threshold the gain is held (not dropped back to unity) and still applied.
-        if (levelDb.isFinite() && levelDb >= freezeThresholdDb) {
+        val relativeBreak = referenceInitialized &&
+            blockPower < referencePower * BREAK_FREEZE_POWER_RATIO
+        breakFrozen = relativeBreak
+
+        // Track the programme reference slowly downward. A relative drop freezes gain before
+        // the AGC can normalize a DJ break; when the beat returns, the short attack follows it.
+        if (!relativeBreak && levelDb.isFinite() && levelDb >= freezeThresholdDb) {
+            if (!referenceInitialized) {
+                referencePower = blockPower
+                referenceInitialized = true
+            } else {
+                val referenceSeconds = if (blockPower > referencePower) {
+                    REFERENCE_ATTACK_SECONDS
+                } else {
+                    REFERENCE_RELEASE_SECONDS
+                }
+                val referenceSmoothing = 1.0 - exp(-frameCount.toDouble() / (sampleRate * referenceSeconds))
+                referencePower += (blockPower - referencePower) * referenceSmoothing
+            }
+
             val targetLevelDb = (targetRmsDb + targetLufs - 3f) * 0.5f
             val targetDb = (targetLevelDb - levelDb).coerceIn(0f, maxBoostDb)
             val targetGain = 10f.pow(targetDb / 20f)
@@ -79,6 +103,7 @@ class SidechainAgcStage : DspStage {
             if (!gain.isFinite()) gain = 1f
             gainDb = (20f * log10(gain)).coerceIn(0f, 18f)
         }
+        // The absolute silence gate and relative break detector both hold the gain without muting.
         // Per-sample ramp from the previous block's gain avoids zipper steps at block boundaries.
         val step = (gain - startGain) / frameCount
         var g = startGain
@@ -102,5 +127,8 @@ class SidechainAgcStage : DspStage {
         const val DEFAULT_ATTACK_MS = 500f
         const val DEFAULT_RELEASE_MS = 2500f
         const val DEFAULT_FREEZE_THRESHOLD_DB = -55f
+        const val BREAK_FREEZE_POWER_RATIO = 0.7079457843841379
+        const val REFERENCE_ATTACK_SECONDS = 0.25
+        const val REFERENCE_RELEASE_SECONDS = 30.0
     }
 }
