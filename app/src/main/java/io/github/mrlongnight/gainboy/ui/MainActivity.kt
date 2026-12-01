@@ -19,6 +19,7 @@ class MainActivity : ComponentActivity() {
         lifecycle.addObserver(LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> viewModel.setUiForeground(true)
+                Lifecycle.Event.ON_RESUME -> viewModel.refreshAudioPermission()
                 Lifecycle.Event.ON_STOP -> viewModel.setUiForeground(false)
                 else -> Unit
             }
