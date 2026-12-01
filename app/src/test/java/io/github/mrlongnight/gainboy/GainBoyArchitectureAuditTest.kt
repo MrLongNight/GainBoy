@@ -168,6 +168,24 @@ class GainBoyArchitectureAuditTest {
     }
 
     @Test
+    fun analysisRunsInWorkManagerAndPersistsNonAnalyzableFailures() {
+        val root = projectRoot()
+        val worker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisWorker.kt").readText()
+        val controller = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisController.kt").readText()
+        val gradle = File(root, "app/build.gradle.kts").readText()
+
+        assertTrue("Analysis decoding must run inside a CoroutineWorker", worker.contains("CoroutineWorker"))
+        assertTrue("Worker must preserve cancellation instead of recording it as a file error", worker.contains("catch (cancelled: CancellationException)"))
+        assertTrue("Corrupt/unsupported media exceptions must be contained in the worker", worker.contains("catch (failure: Exception)"))
+        assertTrue("Failed source URIs must be marked persistently", worker.contains("AnalysisFailureStore.markNotAnalyzable"))
+        assertTrue("A decode failure must complete with an explicit non-analyzable result", worker.contains("KEY_ANALYZABLE to false"))
+        assertTrue("Controller must enqueue unique WorkManager jobs", controller.contains("enqueueUniqueWork"))
+        assertTrue("Controller must observe worker completion through Flow", controller.contains("getWorkInfoByIdFlow"))
+        assertTrue("App must include WorkManager", gradle.contains("libs.androidx.work.runtime.ktx"))
+        assertTrue("Controller must not decode media in the ViewModel scope", !controller.contains("SetAudioAnalyzer().analyze"))
+    }
+
+    @Test
     fun releaseSourcesContainNoDebugLoggingCalls() {
         val root = projectRoot()
         val debugCall = Regex("""(?m)^\s*(?:Log\.[dv]\s*\(|println\s*\(|Timber\.(?:d|v)\s*\()""")

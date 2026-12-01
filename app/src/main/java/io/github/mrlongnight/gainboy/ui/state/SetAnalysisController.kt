@@ -2,22 +2,32 @@ package io.github.mrlongnight.gainboy.ui.state
 
 import android.content.Context
 import android.net.Uri
-import io.github.mrlongnight.gainboy.dsp.SetAudioAnalyzer
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.workDataOf
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisResult
-import io.github.mrlongnight.gainboy.dsp.UnsupportedAudioFormatException
+import io.github.mrlongnight.gainboy.worker.AnalysisFailureStore
+import io.github.mrlongnight.gainboy.worker.SetAnalysisWorker
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
-/** Keeps a long-running set analysis bound to the track and request that started it. */
+/** Keeps WorkManager analysis bound to the track and request that started it. */
 internal class SetAnalysisController(
     context: Context,
     private val scope: CoroutineScope,
     private val onState: (String?, SetAnalysisResult?) -> Unit
 ) {
     private val appContext = context.applicationContext
+    private val workManager = WorkManager.getInstance(appContext)
     private var job: Job? = null
+    private var activeWorkId: UUID? = null
     private var nextGeneration = 0L
     private var observedUriKey: String? = null
     private val attemptedUriKeys = HashSet<String>()
@@ -32,40 +42,63 @@ internal class SetAnalysisController(
             return
         }
 
+        val requestKey = uri.toString()
+        if (AnalysisFailureStore.isNotAnalyzable(appContext, uri)) {
+            attemptedUriKeys.add(requestKey)
+            analyzedUriKey = requestKey
+            val reason = AnalysisFailureStore.reason(appContext, uri)
+            onState("Datei nicht analysierbar" + reason?.let { ": $it" }.orEmpty(), null)
+            return
+        }
+
         analyzedUriKey = null
         cancelJob()
-        val requestKey = uri.toString()
         attemptedUriKeys.add(requestKey)
         val requestGeneration = ++nextGeneration
         activeGeneration = requestGeneration
         analyzedUriKey = requestKey
 
+        val request = OneTimeWorkRequestBuilder<SetAnalysisWorker>()
+            .setInputData(workDataOf(SetAnalysisWorker.KEY_URI to requestKey))
+            .build()
+        activeWorkId = request.id
+        val uniqueName = "set-analysis:" + Uri.encode(requestKey)
+        workManager.enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
+
         job = scope.launch {
             try {
-                if (isCurrentRequest(requestGeneration, requestKey)) {
-                    onState("Set-Analyse wird vorbereitet", null)
-                }
-                val result = SetAudioAnalyzer().analyze(appContext, uri) { completed, total ->
-                    if (isCurrentRequest(requestGeneration, requestKey)) {
-                        onState("Analyse-Fenster $completed/$total", null)
+                onState("Set-Analyse wird vorbereitet", null)
+                val completed = workManager.getWorkInfoByIdFlow(request.id)
+                    .onEach { info ->
+                        if (info != null && isCurrentRequest(requestGeneration, requestKey) &&
+                            info.state == WorkInfo.State.RUNNING
+                        ) {
+                            val done = info.progress.getInt(SetAnalysisWorker.KEY_PROGRESS_COMPLETED, 0)
+                            val total = info.progress.getInt(SetAnalysisWorker.KEY_PROGRESS_TOTAL, 0)
+                            if (done > 0 && total > 0) onState("Analyse-Fenster $done/$total", null)
+                        }
                     }
-                }
-                if (isCurrentRequest(requestGeneration, requestKey)) {
-                    onState("Analyse abgeschlossen", result)
+                    .first { info -> info?.state?.isFinished == true }
+
+                if (!isCurrentRequest(requestGeneration, requestKey)) return@launch
+                when (completed?.state) {
+                    WorkInfo.State.SUCCEEDED -> publishWorkerResult(completed)
+                    WorkInfo.State.FAILED -> onState("Analyse-Worker fehlgeschlagen", null)
+                    WorkInfo.State.CANCELLED -> onState("Analyse abgebrochen", null)
+                    else -> onState("Analyse konnte nicht abgeschlossen werden", null)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (unsupported: UnsupportedAudioFormatException) {
+            } catch (failure: Exception) {
                 if (isCurrentRequest(requestGeneration, requestKey)) {
-                    onState(unsupported.message ?: "Audioformat nicht unterstützt", null)
-                }
-            } catch (error: Exception) {
-                if (isCurrentRequest(requestGeneration, requestKey)) {
-                    onState("Analyse fehlgeschlagen: " + (error.message ?: "Unbekannter Fehler"), null)
+                    onState("Analyse nicht verfügbar: " + (failure.message ?: "WorkManager-Fehler"), null)
                 }
             } finally {
-                // A stale request must never clear the Job reference of a newer analysis.
-                if (activeGeneration == requestGeneration) job = null
+                // A stale request must never clear the Work ID of a newer analysis.
+                if (activeGeneration == requestGeneration) {
+                    job = null
+                    activeWorkId = null
+                }
             }
         }
     }
@@ -99,8 +132,32 @@ internal class SetAnalysisController(
         observedUriKey = null
     }
 
+    private fun publishWorkerResult(info: WorkInfo) {
+        if (!info.outputData.getBoolean(SetAnalysisWorker.KEY_ANALYZABLE, false)) {
+            val reason = info.outputData.getString(SetAnalysisWorker.KEY_STATUS) ?: "Audioformat nicht unterstützt"
+            onState("Datei nicht analysierbar: $reason", null)
+            return
+        }
+        val data = info.outputData
+        onState(
+            "Analyse abgeschlossen",
+            SetAnalysisResult(
+                estimatedLufs = data.getFloat(SetAnalysisWorker.KEY_ESTIMATED_LUFS, -120f),
+                rmsDbfs = data.getFloat(SetAnalysisWorker.KEY_RMS_DBFS, -120f),
+                peakDbfs = data.getFloat(SetAnalysisWorker.KEY_PEAK_DBFS, -120f),
+                headroomDb = data.getFloat(SetAnalysisWorker.KEY_HEADROOM_DB, 0f),
+                recommendedTrimDb = data.getFloat(SetAnalysisWorker.KEY_RECOMMENDED_TRIM_DB, 0f),
+                samplesAnalyzed = data.getLong(SetAnalysisWorker.KEY_SAMPLES_ANALYZED, 0L),
+                windowsAnalyzed = data.getInt(SetAnalysisWorker.KEY_WINDOWS_ANALYZED, 0),
+                sampledSeconds = data.getFloat(SetAnalysisWorker.KEY_SAMPLED_SECONDS, 0f)
+            )
+        )
+    }
+
     private fun cancelJob() {
         activeGeneration = ++nextGeneration
+        activeWorkId?.let(workManager::cancelWorkById)
+        activeWorkId = null
         job?.cancel()
         job = null
     }
