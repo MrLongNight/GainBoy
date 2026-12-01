@@ -106,6 +106,32 @@ class PlayerUiArchitectureAuditTest {
                 settings.contains("SidechainAgcPanel(state, viewModel)"))
     }
 
+    @Test
+    fun savedQueueAndCompleteDspSettingsAreRestoredInsteadOfDiscarded() {
+        val root = projectRoot()
+        val preferences = source(root, "data/DspPreferencesRepository.kt")
+        val viewModel = source(root, "ui/state/PlayerViewModel.kt")
+        val mapper = source(root, "ui/state/PlayerUiStateMapper.kt")
+
+        assertTrue("The ViewModel must consume the persisted track queue",
+            viewModel.contains("repository.lastTrackUris"))
+        assertTrue("Startup restoration must honor the one-shot user-selection policy",
+            viewModel.contains("SavedQueueRestorePolicy") &&
+                viewModel.contains("shouldRestore("))
+        assertTrue("The selected queue index must be persisted and restored",
+            viewModel.contains("lastQueueIndex") &&
+                preferences.contains("lastQueueIndex"))
+        assertTrue("The Media3 snapshot must expose its real queue and selected index",
+            mapper.contains("player.mediaItemCount") &&
+                mapper.contains("player.currentMediaItemIndex") &&
+                mapper.contains("player.getMediaItemAt"))
+        assertTrue("All DSP settings must be returned from DataStore without forced defaults",
+            preferences.contains("prefs[DspPreferenceKeys.dspSettings]") &&
+                !preferences.contains("preGainDb = 0f") &&
+                !preferences.contains("outputTrimDb = 0f") &&
+                !preferences.contains("autoLevel = stored.autoLevel.copy"))
+    }
+
     private fun source(root: File, path: String): String =
         File(root, "app/src/main/java/io/github/mrlongnight/gainboy/$path").readText()
 
