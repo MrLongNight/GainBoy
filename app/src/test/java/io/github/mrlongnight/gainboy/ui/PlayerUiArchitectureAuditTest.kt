@@ -112,14 +112,18 @@ class PlayerUiArchitectureAuditTest {
         val preferences = source(root, "data/DspPreferencesRepository.kt")
         val viewModel = source(root, "ui/state/PlayerViewModel.kt")
         val mapper = source(root, "ui/state/PlayerUiStateMapper.kt")
+        val queueController = source(root, "ui/state/PlayerQueueController.kt")
 
-        assertTrue("The ViewModel must consume the persisted track queue",
-            viewModel.contains("repository.lastTrackUris"))
-        assertTrue("Startup restoration must honor the one-shot user-selection policy",
-            viewModel.contains("SavedQueueRestorePolicy") &&
-                viewModel.contains("shouldRestore("))
-        assertTrue("The selected queue index must be persisted and restored",
-            viewModel.contains("lastQueueIndex") &&
+        assertTrue("The ViewModel delegates startup restoration and queue operations",
+            viewModel.contains("queueController.restoreSavedQueue()") &&
+                viewModel.contains("queueController.loadTracks(uris)"))
+        assertTrue("Startup restoration honors a one-shot user-selection policy",
+            queueController.contains("SavedQueueRestorePolicy") &&
+                queueController.contains("shouldRestore(") &&
+                queueController.contains("repository.lastTrackUris"))
+        assertTrue("The selected queue index is persisted and restored atomically",
+            queueController.contains("repository.lastQueueIndex") &&
+                queueController.contains("saveLastTrackUris") &&
                 preferences.contains("lastQueueIndex"))
         assertTrue("The Media3 snapshot must expose its real queue and selected index",
             mapper.contains("player.mediaItemCount") &&
@@ -130,6 +134,17 @@ class PlayerUiArchitectureAuditTest {
                 !preferences.contains("preGainDb = 0f") &&
                 !preferences.contains("outputTrimDb = 0f") &&
                 !preferences.contains("autoLevel = stored.autoLevel.copy"))
+    }
+
+
+    @Test
+    fun playerViewModelRemainsBelowTheP3SourceSizeLimit() {
+        val root = projectRoot()
+        val viewModel = File(
+            root,
+            "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt"
+        )
+        assertTrue("PlayerViewModel must remain under 280 lines", viewModel.readLines().size < 280)
     }
 
     private fun source(root: File, path: String): String =

@@ -30,8 +30,6 @@ import kotlinx.coroutines.withContext
 /** Coordinates slow player state, persistence, Media3 transport, and a separate foreground meter loop. */
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = DspPreferencesRepository(application)
-    private val queueRestorePolicy = SavedQueueRestorePolicy()
-    private var userSelectedQueue = false
     private val audioLibraryController = AudioLibraryController(application, viewModelScope)
     private val waveformController = WaveformController(application, viewModelScope)
     val audioLibraryState: StateFlow<AudioLibraryState> = audioLibraryController.state
@@ -53,23 +51,28 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var calibrationToneUri: String? = null
     private val calibrationController = CalibrationController(application, viewModelScope)
     private val meteringController = PlayerMeteringController(viewModelScope) { _meteringState.value = it }
-    private var importJob: Job? = null
     private val mainExecutor = Executor { Handler(Looper.getMainLooper()).post(it) }
     private val controllerFuture = MediaController.Builder(
         application,
         SessionToken(application, ComponentName(application, PlaybackService::class.java))
     ).buildAsync()
+    private val queueController = PlayerQueueController(application, repository, viewModelScope) { items, index, autoPlay ->
+        queueMediaItems(items, index)
+        if (autoPlay) {
+            if (controller == null) pendingAutoPlay = true else controller?.play()
+        }
+    }
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = updatePlayerUi()
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (_uiState.value.isCalibrationToneActive) return
-            val index = controller?.currentMediaItemIndex ?: return
-            viewModelScope.launch { repository.saveLastQueueIndex(index) }
+            queueController.persistCurrentIndex(controller?.currentMediaItemIndex ?: -1)
         }
     }
     init {
         DspEngineBridge.setSettings(_uiState.value.dspSettings)
+        queueController.restoreSavedQueue()
         controllerFuture.addListener({
             if (!cleared) runCatching { controllerFuture.get() }.onSuccess { connected ->
                 controller = connected
@@ -95,29 +98,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             repository.customPresets.collect { presets ->
                 _uiState.update { it.copy(customPresets = presets) }
             }
-        }
-        viewModelScope.launch {
-            val savedQueue = combine(repository.lastTrackUris, repository.lastQueueIndex) { uris, index ->
-                uris to index
-            }.first()
-            val savedUris = savedQueue.first
-            if (!queueRestorePolicy.shouldRestore(savedUris, userSelectedQueue)) return@launch
-
-            val resolver = getApplication<Application>().contentResolver
-            val restoredItems = withContext(Dispatchers.IO) {
-                savedUris.mapNotNull { rawUri ->
-                    runCatching {
-                        val uri = Uri.parse(rawUri)
-                        if (uri.scheme.isNullOrBlank()) null else uri to uri.toGainBoyMediaItem(resolver)
-                    }.getOrNull()
-                }
-            }
-            if (userSelectedQueue || restoredItems.isEmpty()) return@launch
-
-            val selectedUri = savedUris.getOrNull(savedQueue.second)
-            val selectedIndex = restoredItems.indexOfFirst { it.first.toString() == selectedUri }
-                .takeIf { it >= 0 } ?: 0
-            queueMediaItems(restoredItems.map { it.second }, selectedIndex)
         }
         viewModelScope.launch {
             repository.hiddenAudioUris.collect { hiddenUris ->
@@ -156,26 +136,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun skipForward30Seconds() = seekBy(30_000L)
     fun previous() { controller?.seekToPreviousMediaItem() }
     fun next() { controller?.seekToNextMediaItem() }
-    fun loadTracks(uris: List<Uri>) {
-        if (uris.isEmpty()) return
-        userSelectedQueue = true
-        importJob?.cancel()
-        importJob = viewModelScope.launch {
-            val resolver = getApplication<Application>().contentResolver
-            val imported = withContext(Dispatchers.IO) {
-                uris.mapNotNull { uri ->
-                    runCatching {
-                        resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        uri to uri.toGainBoyMediaItem(resolver)
-                    }.getOrNull()
-                }
-            }
-            if (imported.isNotEmpty()) {
-                queueMediaItems(imported.map { it.second }, 0)
-                repository.saveLastTrackUris(imported.map { it.first.toString() }, currentIndex = 0)
-            }
-        }
-    }
+    fun loadTracks(uris: List<Uri>) = queueController.loadTracks(uris)
     fun onAudioPermissionResult(granted: Boolean) {
         _uiState.update { it.copy(hasAudioPermission = granted) }
         if (granted) audioLibraryController.refresh()
@@ -227,19 +188,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(dspSettings = restore ?: it.dspSettings, isCalibrationToneActive = false)
         }
     }
-    fun playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int) {
-        if (tracks.isEmpty()) return
-        userSelectedQueue = true
-        importJob?.cancel()
-        importJob = null
-        val items = tracks.map { it.toMediaItem() }
-        val selectedIndex = startIndex.coerceIn(0, items.lastIndex)
-        queueMediaItems(items, selectedIndex)
-        if (controller == null) pendingAutoPlay = true else controller?.play()
-        viewModelScope.launch {
-            repository.saveLastTrackUris(tracks.map { it.uri.toString() }, selectedIndex)
-        }
-    }
+    fun playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int) =
+        queueController.playLibraryQueue(tracks, startIndex)
     fun updateDspSettings(value: DspSettings) {
         _uiState.update { it.copy(dspSettings = value) }
         DspEngineBridge.setSettings(value)
@@ -263,8 +213,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun setUiForeground(foreground: Boolean) = meteringController.setForeground(foreground)
     override fun onCleared() {
         cleared = true
-        importJob?.cancel()
-        importJob = null
+        queueController.clear()
         audioLibraryController.stop()
         waveformController.clear()
         setAnalysisController.clear()
