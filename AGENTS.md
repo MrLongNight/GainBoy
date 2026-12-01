@@ -53,6 +53,6 @@
 | Serializer tests | app/src/test/java/io/github/mrlongnight/gainboy/data/DspPresetSerializerTest.kt (P3) |
 | Saved-queue policy tests | app/src/test/java/io/github/mrlongnight/gainboy/ui/state/SavedQueueRestorePolicyTest.kt (P3) |
 | DSP bridge tests | app/src/test/java/io/github/mrlongnight/gainboy/service/DspEngineBridgeTest.kt (P2 settings/metering handoff and attach/update consistency) |
-| Architecture audit | app/src/test/java/io/github/mrlongnight/gainboy/GainBoyArchitectureAuditTest.kt (P6 source-boundary, realtime-path, lifecycle, build and routing-map checks); app/src/test/java/io/github/mrlongnight/gainboy/ui/PlayerUiArchitectureAuditTest.kt (P2 navigation, library and now-playing contracts) |
+| Architecture audit | app/src/test/java/io/github/mrlongnight/gainboy/GainBoyArchitectureAuditTest.kt (P6 source-boundary, realtime-path, lifecycle and build checks); app/src/test/java/io/github/mrlongnight/gainboy/StereoRmsEventArchitectureTest.kt (atomic stereo meter event contract); app/src/test/java/io/github/mrlongnight/gainboy/ui/PlayerUiArchitectureAuditTest.kt (P2 navigation, library and now-playing contracts) |
 | Set-analysis tests | app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMathTest.kt (P6) |
 | Audio waveform planner tests | app/src/test/java/io/github/mrlongnight/gainboy/data/AudioWaveformWindowPlannerTest.kt |
