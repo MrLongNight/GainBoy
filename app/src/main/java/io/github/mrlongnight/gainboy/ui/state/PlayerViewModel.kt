@@ -282,7 +282,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private fun updatePlayerUi() {
         val player = controller ?: return
         val currentUri = player.currentMediaItem?.localConfiguration?.uri
-        setAnalysisController.onTrackChanged(currentUri)
+        setAnalysisController.onTrackChanged(currentUri, player.isPlaying)
         val uriKey = currentUri?.toString()
         if (_uiState.value.isCalibrationToneActive &&
             (uriKey != calibrationToneUri || player.playbackState == Player.STATE_ENDED)
