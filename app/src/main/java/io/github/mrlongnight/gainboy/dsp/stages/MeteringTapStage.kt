@@ -19,6 +19,7 @@ class MeteringTapStage : DspStage {
         override val balancerGainsDb = FloatArray(5)
         override val bandKillFreeze = BooleanArray(5)
         override var breakFreeze = false
+        override var autoLevelGainDb = 0f
         override var agcGainDb = 0f
         override var inputPeakL = 0f; override var inputPeakR = 0f
         override var outputPeakL = 0f; override var outputPeakR = 0f
@@ -51,6 +52,7 @@ class MeteringTapStage : DspStage {
     private var stereoRmsWindowPeakR = 0f
     private var stereoRmsWindowFrames = 0
     private var limiterGrDb = 0f
+    private var autoLevelGain = 0f
     private var agcGain = 0f
     private var balancerGains: FloatArray? = null
     private var balancerFreeze: BooleanArray? = null
@@ -62,6 +64,7 @@ class MeteringTapStage : DspStage {
         if (!wasEnabled && active) meteringEpoch.incrementAndGet()
     }
     fun setLimiterGainReductionDb(value: Float) { limiterGrDb = if (value.isFinite()) value.coerceAtLeast(0f) else 0f }
+    fun setAutoLevelGainDb(value: Float) { autoLevelGain = if (value.isFinite()) value else 0f }
     fun setAgcGainDb(value: Float) { agcGain = if (value.isFinite()) value else 0f }
     fun setBalancerTelemetry(gains: FloatArray, freeze: BooleanArray, breakFreeze: Boolean) {
         balancerGains = gains; balancerFreeze = freeze; breakIsFrozen = breakFreeze
@@ -146,7 +149,9 @@ class MeteringTapStage : DspStage {
             }
             val shortTermRms = sqrt(shortTermPower.coerceAtLeast(1e-12))
             target.shortTermLufs = (20.0 * log10(shortTermRms) - 0.691).toFloat()
-            target.limiterGainReductionDb = limiterGrDb; target.agcGainDb = agcGain
+            target.limiterGainReductionDb = limiterGrDb
+            target.autoLevelGainDb = autoLevelGain
+            target.agcGainDb = agcGain
             val gains = balancerGains; val freezes = balancerFreeze
             i = 0
             while (i < 5) {
