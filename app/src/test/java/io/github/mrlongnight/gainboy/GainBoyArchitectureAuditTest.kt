@@ -161,6 +161,7 @@ class GainBoyArchitectureAuditTest {
         assertTrue("DSP event stream must replay its latest value", events.contains("replay = 1"))
         assertTrue("DSP event stream must drop oldest buffered values", events.contains("BufferOverflow.DROP_OLDEST"))
         assertTrue("Stereo RMS events must be FloatArray payloads", events.contains("MutableSharedFlow<FloatArray>"))
+        assertTrue("SharedFlow replay storage must be warmed before audio callbacks", events.contains("mutableFlow.tryEmit(warmupFrame)"))
         assertTrue("Audio callback must reuse a fixed FloatArray pool", stage.contains("Array(STEREO_RMS_BUFFER_COUNT) { FloatArray(2) }"))
         assertTrue("Audio callback must publish at the configured interval", stage.contains("StereoRmsEvents.INTERVAL_MILLIS"))
         assertTrue("Only the visualizer should lifecycle-collect high-frequency RMS events", visualizer.contains("collectAsStateWithLifecycle"))

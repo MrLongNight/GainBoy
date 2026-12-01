@@ -44,6 +44,7 @@ class MeteringTapStage : DspStage {
     private var inputPeakL = 0f; private var inputPeakR = 0f
     private var inputSumL = 0.0; private var inputSumR = 0.0
     private var inputFrames = 0
+    private val stereoRmsEvents = StereoRmsEvents
     private val stereoRmsBuffers = Array(STEREO_RMS_BUFFER_COUNT) { FloatArray(2) }
     private var stereoRmsBufferIndex = 0
     private var stereoRmsWindowSumL = 0.0
@@ -188,7 +189,7 @@ class MeteringTapStage : DspStage {
         val frames = stereoRmsWindowFrames
         frame[0] = sqrt(stereoRmsWindowSumL / frames).toFloat()
         frame[1] = sqrt(stereoRmsWindowSumR / frames).toFloat()
-        StereoRmsEvents.publish(frame)
+        stereoRmsEvents.publish(frame)
         stereoRmsBufferIndex = (stereoRmsBufferIndex + 1) % STEREO_RMS_BUFFER_COUNT
         stereoRmsWindowSumL = 0.0
         stereoRmsWindowSumR = 0.0

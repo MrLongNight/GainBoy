@@ -17,6 +17,12 @@ object StereoRmsEvents {
         extraBufferCapacity = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
+    private val warmupFrame = FloatArray(2)
+
+    init {
+        // Force SharedFlow replay-buffer creation before a DSP stage can publish from its audio callback.
+        mutableFlow.tryEmit(warmupFrame)
+    }
 
     val flow: SharedFlow<FloatArray> = mutableFlow.asSharedFlow()
 
