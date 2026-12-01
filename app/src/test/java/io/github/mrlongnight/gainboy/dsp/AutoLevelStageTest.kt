@@ -47,7 +47,7 @@ class AutoLevelStageTest {
 
         stage.processBlock(left, unusedRight, left.size, DspSettings())
 
-        assertTrue("mono material at -20 dBFS RMS should be raised toward -18 dBFS", stage.currentGainDb > 0f)
+        assertTrue("mono material at -20 dBFS RMS should be raised toward -15 dBFS", stage.currentGainDb > 0f)
     }
 
     @Test
