@@ -218,9 +218,9 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
         var gain = from
         var index = 0
         while (index < frameCount) {
-            gain += step
             left[index] = finite(left[index] * gain)
             if (channelCount > 1) right[index] = finite(right[index] * gain)
+            gain += step
             index++
         }
     }
