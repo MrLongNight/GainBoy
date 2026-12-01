@@ -71,7 +71,7 @@ fun OutputMeters(
         val textX = barLeft + barWidth + 10f
         val lufsLength = writeNumber(meter.shortTermLufs, valueChars)
         canvas.drawText(valueChars, 0, lufsLength, textX, 15f, textPaint)
-        canvas.drawText("LUFS", textX + 52f, 15f, textPaint)
+        canvas.drawText("LEVEL dB", textX + 52f, 15f, textPaint)
         val agcLength = writeNumber(meter.agcGainDb, valueChars)
         canvas.drawText(valueChars, 0, agcLength, textX, 32f, textPaint)
         canvas.drawText("GAIN dB", textX + 52f, 32f, textPaint)
