@@ -19,6 +19,8 @@ internal class SetAnalysisController(
     private val appContext = context.applicationContext
     private var job: Job? = null
     private var nextGeneration = 0L
+    private var observedUriKey: String? = null
+    private val attemptedUriKeys = HashSet<String>()
     @Volatile private var activeGeneration = 0L
     @Volatile private var analyzedUriKey: String? = null
 
@@ -33,6 +35,7 @@ internal class SetAnalysisController(
         analyzedUriKey = null
         cancelJob()
         val requestKey = uri.toString()
+        attemptedUriKeys.add(requestKey)
         val requestGeneration = ++nextGeneration
         activeGeneration = requestGeneration
         analyzedUriKey = requestKey
@@ -68,11 +71,18 @@ internal class SetAnalysisController(
     }
 
     /** Cancel and discard a result whenever the player moves to another track. */
-    fun onTrackChanged(uri: Uri?) {
-        if (SetAnalysisTrackPolicy.shouldCancel(analyzedUriKey, uri?.toString())) {
-            analyzedUriKey = null
-            cancelJob()
-            onState(null, null)
+    fun onTrackChanged(uri: Uri?, isPlaying: Boolean) {
+        val uriKey = uri?.toString()
+        if (uriKey != observedUriKey) {
+            observedUriKey = uriKey
+            if (SetAnalysisTrackPolicy.shouldCancel(analyzedUriKey, uriKey)) {
+                analyzedUriKey = null
+                cancelJob()
+                onState(null, null)
+            }
+        }
+        if (SetAnalysisTrackPolicy.shouldAutoAnalyze(uriKey, isPlaying, attemptedUriKeys)) {
+            analyze(uri)
         }
     }
 
@@ -85,6 +95,8 @@ internal class SetAnalysisController(
     fun clear() {
         analyzedUriKey = null
         cancelJob()
+        attemptedUriKeys.clear()
+        observedUriKey = null
     }
 
     private fun cancelJob() {
@@ -105,6 +117,9 @@ internal class SetAnalysisController(
 internal object SetAnalysisTrackPolicy {
     fun shouldCancel(analysisUriKey: String?, currentUriKey: String?): Boolean =
         analysisUriKey != null && analysisUriKey != currentUriKey
+
+    fun shouldAutoAnalyze(uriKey: String?, isPlaying: Boolean, attemptedUriKeys: Set<String>): Boolean =
+        isPlaying && !uriKey.isNullOrBlank() && uriKey !in attemptedUriKeys
 
     fun mayPublish(analysisUriKey: String?, requestUriKey: String?): Boolean =
         analysisUriKey != null && analysisUriKey == requestUriKey
