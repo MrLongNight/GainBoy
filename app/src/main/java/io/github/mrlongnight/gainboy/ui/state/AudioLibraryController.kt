@@ -1,6 +1,6 @@
 package io.github.mrlongnight.gainboy.ui.state
 
-import android.content.ContentObserver
+import android.database.ContentObserver
 import android.content.Context
 import android.net.Uri
 import android.os.Build
