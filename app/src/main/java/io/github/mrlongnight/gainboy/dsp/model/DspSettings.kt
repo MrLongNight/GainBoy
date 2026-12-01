@@ -23,7 +23,7 @@ data class AutoLevelSettings(
     val enabled: Boolean = true,
     val targetRmsDb: Float = -18f,
     val maxBoostDb: Float = 12f,
-    val maxCutDb: Float = 9f,
+    val maxCutDb: Float = 18f,
     val gateDb: Float = -56f
 )
 
