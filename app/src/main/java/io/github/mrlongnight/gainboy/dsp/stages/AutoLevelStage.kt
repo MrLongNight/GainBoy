@@ -60,6 +60,7 @@ class AutoLevelStage : DspStage {
         }
         wasEnabled = true
 
+        var blockPowerSum = 0.0
         var i = 0
         while (i < frameCount) {
             val l = finite(left[i])
@@ -67,6 +68,7 @@ class AutoLevelStage : DspStage {
             val leftPower = l.toDouble() * l
             val rightPower = if (channelCount > 1) r.toDouble() * r else 0.0
             val framePower = (leftPower + rightPower) / channelCount
+            blockPowerSum += framePower
             val previousPower = if (rmsWindowFrameCount == rmsWindowPower.size) {
                 rmsWindowPower[rmsWindowWriteIndex].toDouble()
             } else {
@@ -80,6 +82,7 @@ class AutoLevelStage : DspStage {
             i++
         }
 
+        val blockPower = blockPowerSum / frameCount
         val detectorPower = (rmsWindowPowerSum / rmsWindowFrameCount).coerceAtLeast(0.0)
         val targetDb = finiteOr(p.targetRmsDb, DEFAULT_TARGET_RMS_DB).coerceIn(-30f, -9f)
         val maxBoostDb = finiteOr(p.maxBoostDb, DEFAULT_MAX_BOOST_DB).coerceIn(0f, 18f)
@@ -88,7 +91,7 @@ class AutoLevelStage : DspStage {
         val gatePower = 10.0.pow(gateDb / 10.0)
 
         // Keep near-silence and isolated low-level noise out of the gain controller entirely.
-        if (detectorPower <= gatePower) return
+        if (blockPower <= gatePower || detectorPower <= gatePower) return
 
         val belowProgrammeThreshold = envelopeInitialized &&
             detectorPower < envelopePower * BREAK_FREEZE_POWER_RATIO
