@@ -53,7 +53,8 @@ class PlayerUiArchitectureAuditTest {
                 nowPlaying.contains("viewModel::playPause") &&
                 nowPlaying.contains("viewModel::next"))
         assertTrue("Waveform and artwork load on selected-track changes",
-            waveform.contains("artworkRepository.load") && viewModel.contains("waveformController.load(currentUri)"))
+            waveform.contains("artworkRepository.load") &&
+                viewModel.contains("waveformController.load(if (isCalibrationTrack) null else currentUri)"))
         assertTrue("Library playback queues visible tracks for transport navigation",
             viewModel.contains("playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int)"))
     }
