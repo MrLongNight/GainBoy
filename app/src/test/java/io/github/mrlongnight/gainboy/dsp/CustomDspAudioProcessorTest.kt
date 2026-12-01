@@ -2,6 +2,7 @@ package io.github.mrlongnight.gainboy.dsp
 
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
+import io.github.mrlongnight.gainboy.dsp.model.AutoLevelSettings
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.dsp.model.LookaheadLimiterSettings
 import io.github.mrlongnight.gainboy.service.DspEngineBridge
@@ -67,7 +68,12 @@ class CustomDspAudioProcessorTest {
     }
 
     @Test fun partialFloatFrameIsCarriedAcrossInputBuffers() {
-        DspEngineBridge.setSettings(DspSettings(limiter = LookaheadLimiterSettings(enabled = false)))
+        DspEngineBridge.setSettings(
+            DspSettings(
+                autoLevel = AutoLevelSettings(enabled = false),
+                limiter = LookaheadLimiterSettings(enabled = false)
+            )
+        )
         val processor = CustomDspAudioProcessor()
         try {
             val format = AudioProcessor.AudioFormat(48_000, 1, C.ENCODING_PCM_FLOAT)
@@ -95,6 +101,7 @@ class CustomDspAudioProcessorTest {
 
     @Test fun endOfStreamDrainsLookaheadSamplesAndPreservesTheTrackTail() {
         val settings = DspSettings(
+            autoLevel = AutoLevelSettings(enabled = false),
             limiter = LookaheadLimiterSettings(ceilingDbtp = 0f, lookaheadMs = 5f)
         )
         DspEngineBridge.setSettings(settings)
