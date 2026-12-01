@@ -18,7 +18,8 @@ data class PlayerUiState(
     val customPresets: List<DspPreset> = emptyList(),
     val activeTab: PlayerTab = PlayerTab.PLAYER,
     val analysisStatus: String? = null,
-    val analysisResult: SetAnalysisResult? = null
+    val analysisResult: SetAnalysisResult? = null,
+    val isCalibrationToneActive: Boolean = false
 )
 
 data class QueueTrack(
@@ -28,4 +29,4 @@ data class QueueTrack(
     val durationMs: Long
 )
 
-enum class PlayerTab { PLAYER, RACK, EQ, DYNAMICS, PRESETS, ANALYSIS }
+enum class PlayerTab { PLAYER, SETTINGS, RACK, EQ, DYNAMICS, PRESETS, ANALYSIS }
