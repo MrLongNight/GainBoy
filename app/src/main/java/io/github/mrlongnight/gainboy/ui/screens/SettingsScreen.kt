@@ -49,11 +49,8 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                 viewModel.updateDspSettings(settings.copy(autoLevel = leveler.copy(maxBoostDb = it)))
             }
         }
-        DspModuleCard(
-            title = "TESTTON",
-            enabled = true,
-            onEnabledChange = { }
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("TESTTON", color = GainBoyColors.Olive)
             Text(
                 "Drei 1-kHz-Referenztöne mit −24, −18 und −12 dBFS, jeweils zwei Sekunden. " +
                     "Damit kannst du die Wiedergabelautstärke prüfen und Verzerrungen erkennen.",
