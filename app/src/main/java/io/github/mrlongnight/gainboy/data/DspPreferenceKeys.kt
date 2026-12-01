@@ -7,4 +7,5 @@ object DspPreferenceKeys {
     val dspSettings = stringPreferencesKey("dsp_settings_json")
     val customPresets = stringPreferencesKey("custom_presets_json")
     val lastTrackUris = stringPreferencesKey("last_track_uris_json")
+    val hiddenAudioUris = stringPreferencesKey("hidden_audio_uris_json")
 }
