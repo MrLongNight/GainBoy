@@ -161,6 +161,20 @@ class GainBoyArchitectureAuditTest {
         assertTrue("Debug logging calls found in release sources: " + violations, violations.isEmpty())
     }
 
+    @Test
+    fun audioPermissionUsesResultAndResumedLifecycleWithoutNotificationPermission() {
+        val root = projectRoot()
+        val manifest = File(root, "app/src/main/AndroidManifest.xml").readText()
+        val activity = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/MainActivity.kt").readText()
+        val screen = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/PlayerScreen.kt").readText()
+
+        assertTrue("Manifest must not request notification permission", !manifest.contains("POST_NOTIFICATIONS"))
+        assertTrue("Activity must not request notification permission", !activity.contains("POST_NOTIFICATIONS"))
+        assertTrue("Player screen must use the runtime audio permission contract", screen.contains("ActivityResultContracts.RequestPermission()"))
+        assertTrue("Permission result must update UI state immediately", screen.contains("viewModel.onAudioPermissionResult(granted)"))
+        assertTrue("Permission refresh must be tied to the resumed lifecycle", activity.contains("repeatOnLifecycle(Lifecycle.State.RESUMED)"))
+    }
+
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
         while (!File(current, "AGENTS.md").isFile && current.parentFile != null) {

@@ -37,8 +37,8 @@ fun PlayerScreen(
     }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) {
-        viewModel.refreshAudioPermission()
+    ) { granted ->
+        viewModel.onAudioPermissionResult(granted)
     }
 
     Column(

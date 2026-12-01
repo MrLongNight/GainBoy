@@ -155,6 +155,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     }
+    fun onAudioPermissionResult(granted: Boolean) {
+        _uiState.update { it.copy(hasAudioPermission = granted) }
+        if (granted) audioLibraryController.refresh()
+    }
+
     fun refreshAudioPermission() {
         val app = getApplication<Application>()
         val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
