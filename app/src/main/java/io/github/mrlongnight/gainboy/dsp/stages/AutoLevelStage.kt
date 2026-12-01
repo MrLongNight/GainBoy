@@ -7,17 +7,22 @@ import kotlin.math.pow
 
 /**
  * Stereo-linked full-band RMS leveler. It changes amplitude only: no EQ, compression curve,
- * saturation, or channel-dependent processing. Detector and gain smoothing avoid pumping.
- *
- * A sustained drop of 6 dB relative to a slow programme-level reference is treated as a DJ break:
- * the current gain is held and still applied, so the break stays quieter instead of being normalized.
+ * saturation, or channel-dependent processing. A sliding detector window feeds a slow programme
+ * reference so normal DJ breaks do not cause short-term gain boosts.
  */
 class AutoLevelStage : DspStage {
     private var sampleRate = 48_000
     private var channelCount = 2
+    private var rmsWindowPower = FloatArray(0)
+    private var rmsWindowWriteIndex = 0
+    private var rmsWindowFrameCount = 0
+    private var rmsWindowPowerSum = 0.0
     private var envelopePower = 0.0
     private var envelopeInitialized = false
     private var gainDb = 0f
+    private var lowProgrammeFrames = 0L
+    private var recoveryHoldFrames = 0L
+    private var wasBelowProgrammeThreshold = false
     private var wasEnabled = false
 
     val currentGainDb: Float
@@ -26,13 +31,21 @@ class AutoLevelStage : DspStage {
     override fun configure(sampleRate: Int, channelCount: Int) {
         this.sampleRate = sampleRate.coerceAtLeast(8_000)
         this.channelCount = channelCount.coerceIn(1, 2)
+        val windowFrames = (this.sampleRate * RMS_WINDOW_SECONDS).toInt().coerceAtLeast(1)
+        if (rmsWindowPower.size != windowFrames) rmsWindowPower = FloatArray(windowFrames)
         reset()
     }
 
     override fun reset() {
+        rmsWindowWriteIndex = 0
+        rmsWindowFrameCount = 0
+        rmsWindowPowerSum = 0.0
         envelopePower = 0.0
         envelopeInitialized = false
         gainDb = 0f
+        lowProgrammeFrames = 0L
+        recoveryHoldFrames = 0L
+        wasBelowProgrammeThreshold = false
         wasEnabled = false
     }
 
@@ -45,58 +58,85 @@ class AutoLevelStage : DspStage {
         }
         wasEnabled = true
 
-        var sum = 0.0
         var i = 0
         while (i < frameCount) {
             val l = finite(left[i])
             val r = if (channelCount > 1) finite(right[i]) else l
-            sum += l.toDouble() * l
-            if (channelCount > 1) sum += r.toDouble() * r
+            val leftPower = l.toDouble() * l
+            val rightPower = if (channelCount > 1) r.toDouble() * r else 0.0
+            val framePower = (leftPower + rightPower) / channelCount
+            val previousPower = if (rmsWindowFrameCount == rmsWindowPower.size) {
+                rmsWindowPower[rmsWindowWriteIndex].toDouble()
+            } else {
+                0.0
+            }
+            rmsWindowPower[rmsWindowWriteIndex] = framePower.toFloat()
+            rmsWindowPowerSum += framePower - previousPower
+            if (rmsWindowFrameCount < rmsWindowPower.size) rmsWindowFrameCount++
+            rmsWindowWriteIndex++
+            if (rmsWindowWriteIndex == rmsWindowPower.size) rmsWindowWriteIndex = 0
             i++
         }
-        val divisor = frameCount.toDouble() * channelCount
-        val blockPower = sum / divisor
+
+        val detectorPower = (rmsWindowPowerSum / rmsWindowFrameCount).coerceAtLeast(0.0)
         val targetDb = finiteOr(p.targetRmsDb, DEFAULT_TARGET_RMS_DB).coerceIn(-30f, -9f)
         val maxBoostDb = finiteOr(p.maxBoostDb, DEFAULT_MAX_BOOST_DB).coerceIn(0f, 18f)
         val maxCutDb = finiteOr(p.maxCutDb, DEFAULT_MAX_CUT_DB).coerceIn(0f, 18f)
-        val gateDb = finiteOr(p.gateDb, DEFAULT_GATE_DB).coerceIn(-90f, -30f)
+        val gateDb = finiteOr(p.gateDb, DEFAULT_GATE_DB).coerceIn(MIN_GATE_DB, -30f)
         val gatePower = 10.0.pow(gateDb / 10.0)
 
-        if (blockPower > gatePower) {
-            val startGainDb = gainDb
-            val isDjBreak = envelopeInitialized &&
-                blockPower < envelopePower * BREAK_FREEZE_POWER_RATIO
+        // Keep near-silence and isolated low-level noise out of the gain controller entirely.
+        if (detectorPower <= gatePower) return
 
-            if (!isDjBreak) {
-                if (!envelopeInitialized) {
-                    envelopePower = blockPower
-                    envelopeInitialized = true
-                } else {
-                    val detectorSeconds = if (blockPower > envelopePower) DETECTOR_ATTACK_SECONDS else DETECTOR_RELEASE_SECONDS
-                    val detector = 1.0 - exp(-frameCount.toDouble() / (sampleRate * detectorSeconds))
-                    envelopePower += (blockPower - envelopePower) * detector
-                }
-                val levelDb = (10.0 * log10(envelopePower.coerceAtLeast(1e-12))).toFloat()
-                val requestedGainDb = (targetDb - levelDb).coerceIn(-maxCutDb, maxBoostDb)
-                val gainSeconds = if (requestedGainDb < gainDb) GAIN_ATTACK_SECONDS else GAIN_RELEASE_SECONDS
-                val gainSmoothing = 1f - exp(-frameCount.toFloat() / (sampleRate * gainSeconds))
-                gainDb += (requestedGainDb - gainDb) * gainSmoothing
-            }
-
-            // Even while frozen, apply the held gain; only detector and gain movement are paused.
-            val from = 10f.pow(startGainDb / 20f)
-            val to = 10f.pow(gainDb / 20f)
-            val step = (to - from) / frameCount
-            var gain = from
-            i = 0
-            while (i < frameCount) {
-                gain += step
-                left[i] = finite(left[i] * gain)
-                if (channelCount > 1) right[i] = finite(right[i] * gain)
-                i++
+        val belowProgrammeThreshold = envelopeInitialized &&
+            detectorPower < envelopePower * BREAK_FREEZE_POWER_RATIO
+        if (belowProgrammeThreshold) {
+            lowProgrammeFrames += frameCount.toLong()
+            recoveryHoldFrames = 0L
+        } else {
+            if (wasBelowProgrammeThreshold) recoveryHoldFrames = HOLD_FRAMES
+            lowProgrammeFrames = 0L
+            if (recoveryHoldFrames > 0L) {
+                recoveryHoldFrames = (recoveryHoldFrames - frameCount).coerceAtLeast(0L)
             }
         }
-        // Below the absolute gate, hold the previous gain and leave the signal untouched.
+        wasBelowProgrammeThreshold = belowProgrammeThreshold
+
+        val holdActive = (belowProgrammeThreshold && lowProgrammeFrames < HOLD_FRAMES) ||
+            (!belowProgrammeThreshold && recoveryHoldFrames > 0L)
+        val startGainDb = gainDb
+        if (!holdActive) {
+            if (!envelopeInitialized) {
+                envelopePower = detectorPower
+                envelopeInitialized = true
+            } else {
+                val detectorSeconds = if (detectorPower > envelopePower) {
+                    DETECTOR_ATTACK_SECONDS
+                } else {
+                    DETECTOR_RELEASE_SECONDS
+                }
+                val detector = 1.0 - exp(-frameCount.toDouble() / (sampleRate * detectorSeconds))
+                envelopePower += (detectorPower - envelopePower) * detector
+            }
+            val levelDb = (10.0 * log10(envelopePower.coerceAtLeast(1e-12))).toFloat()
+            val requestedGainDb = (targetDb - levelDb).coerceIn(-maxCutDb, maxBoostDb)
+            val gainSeconds = if (requestedGainDb < gainDb) GAIN_ATTACK_SECONDS else GAIN_RELEASE_SECONDS
+            val gainSmoothing = 1f - exp(-frameCount.toFloat() / (sampleRate * gainSeconds))
+            gainDb += (requestedGainDb - gainDb) * gainSmoothing
+        }
+
+        // Apply the held gain during breaks and recovery; only the controller movement is paused.
+        val from = 10f.pow(startGainDb / 20f)
+        val to = 10f.pow(gainDb / 20f)
+        val step = (to - from) / frameCount
+        var gain = from
+        i = 0
+        while (i < frameCount) {
+            gain += step
+            left[i] = finite(left[i] * gain)
+            if (channelCount > 1) right[i] = finite(right[i] * gain)
+            i++
+        }
     }
 
     private fun finite(value: Float): Float = if (value.isFinite()) value else 0f
@@ -106,11 +146,15 @@ class AutoLevelStage : DspStage {
         const val DEFAULT_TARGET_RMS_DB = -15f
         const val DEFAULT_MAX_BOOST_DB = 12f
         const val DEFAULT_MAX_CUT_DB = 18f
-        const val DEFAULT_GATE_DB = -56f
+        const val DEFAULT_GATE_DB = -40f
+        const val MIN_GATE_DB = -40f
+        const val RMS_WINDOW_SECONDS = 0.75
+        const val HOLD_SECONDS = 2.0
+        const val HOLD_FRAMES = 96_000L
         const val BREAK_FREEZE_POWER_RATIO = 0.251188643150958
         const val DETECTOR_ATTACK_SECONDS = 0.25
         const val DETECTOR_RELEASE_SECONDS = 30.0
         const val GAIN_ATTACK_SECONDS = 0.22f
-        const val GAIN_RELEASE_SECONDS = 1.4f
+        const val GAIN_RELEASE_SECONDS = 5f
     }
 }
