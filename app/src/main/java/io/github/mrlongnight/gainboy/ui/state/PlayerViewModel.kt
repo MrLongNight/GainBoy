@@ -1,7 +1,6 @@
 package io.github.mrlongnight.gainboy.ui.state
 import android.app.Application
-import android.content.ComponentName
-import android.content.Intent
+import android.content.*
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -24,15 +23,8 @@ import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.service.DspEngineBridge
 import io.github.mrlongnight.gainboy.service.PlaybackService
 import java.util.concurrent.Executor
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 /** Coordinates slow player state, persistence, Media3 transport, and a separate foreground meter loop. */
@@ -57,6 +49,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var pendingStartIndex = 0
     private var pendingAutoPlay = false
     private var calibrationToneUri: String? = null
+    private val calibrationController = CalibrationController(application, viewModelScope)
     private val meteringController = PlayerMeteringController(viewModelScope) { _meteringState.value = it }
     private var importJob: Job? = null
     private val mainExecutor = Executor { Handler(Looper.getMainLooper()).post(it) }
@@ -155,7 +148,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(hasAudioPermission = granted) }
         if (granted) audioLibraryController.refresh()
     }
-
     fun refreshAudioPermission() {
         val app = getApplication<Application>()
         val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -167,33 +159,41 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(hasAudioPermission = granted) }
         if (granted) audioLibraryController.refresh()
     }
-
     fun refreshAudioLibrary() = audioLibraryController.refresh()
-
     fun hideAudioTrack(track: AudioLibraryTrack) {
         viewModelScope.launch { repository.hideAudioUri(track.uri.toString()) }
     }
-
     fun playCalibrationTone() {
-        viewModelScope.launch {
-            runCatching { withContext(Dispatchers.IO) { CalibrationToneFile.create(getApplication()) } }
-                .onSuccess { uri ->
-                    calibrationToneUri = uri.toString()
-                    _uiState.update { it.copy(isCalibrationToneActive = true) }
-                    playSingleItem(MediaItem.fromUri(uri))
-                }
-                .onFailure {
-                    calibrationToneUri = null
-                    _uiState.update { it.copy(isCalibrationToneActive = false) }
-                }
-        }
+        if (calibrationController.isRunning) return
+        _uiState.update { it.copy(isCalibrationToneActive = true) }
+        calibrationController.start(
+            settings = _uiState.value.dspSettings,
+            positionProvider = { controller?.currentPosition ?: 0L },
+            isPlayingProvider = { controller?.isPlaying == true },
+            meteringProvider = { _meteringState.value },
+            onStarted = { uri, settings ->
+                calibrationToneUri = uri.toString()
+                _uiState.update { it.copy(dspSettings = settings) }
+                playSingleItem(MediaItem.fromUri(uri))
+            },
+            onFailure = {
+                calibrationToneUri = null
+                _uiState.update { it.copy(isCalibrationToneActive = false) }
+                updatePlayerUi()
+            }
+        )
     }
-
     fun stopCalibrationTone() {
-        if (!_uiState.value.isCalibrationToneActive) return
+        if (!calibrationController.isRunning && !_uiState.value.isCalibrationToneActive) return
+        finishCalibrationSession()
         controller?.clearMediaItems()
+    }
+    private fun finishCalibrationSession() {
         calibrationToneUri = null
-        _uiState.update { it.copy(isCalibrationToneActive = false) }
+        val restore = calibrationController.finish()
+        _uiState.update {
+            it.copy(dspSettings = restore ?: it.dspSettings, isCalibrationToneActive = false)
+        }
     }
     fun playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int) {
         if (tracks.isEmpty()) return
@@ -232,7 +232,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         audioLibraryController.stop()
         waveformController.clear()
         setAnalysisController.clear()
-        getApplication<Application>().cacheDir.resolve("gainboy-calibration.wav").delete()
+        finishCalibrationSession()
+        getApplication<Application>().cacheDir.resolve(CalibrationToneFile.FILE_NAME).delete()
         setUiForeground(false)
         controller?.removeListener(playerListener)
         MediaController.releaseFuture(controllerFuture)
@@ -257,7 +258,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             player.play()
         }
     }
-
     private fun queueMediaItems(items: List<MediaItem>, startIndex: Int) {
         pendingItems = items
         pendingStartIndex = startIndex
@@ -274,17 +274,22 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private fun updatePlayerUi() {
         val player = controller ?: return
         val currentUri = player.currentMediaItem?.localConfiguration?.uri
-        waveformController.load(currentUri)
-        setAnalysisController.onTrackChanged(currentUri, player.isPlaying)
         val uriKey = currentUri?.toString()
-        if (_uiState.value.isCalibrationToneActive &&
+        val preparingCalibration = _uiState.value.isCalibrationToneActive && calibrationToneUri == null
+        if (calibrationToneUri != null && _uiState.value.isCalibrationToneActive &&
             (uriKey != calibrationToneUri || player.playbackState == Player.STATE_ENDED)
         ) {
             val toneEnded = uriKey == calibrationToneUri && player.playbackState == Player.STATE_ENDED
-            calibrationToneUri = null
-            _uiState.update { it.copy(isCalibrationToneActive = false) }
+            finishCalibrationSession()
             if (toneEnded) player.clearMediaItems()
         }
+        val isCalibrationTrack = _uiState.value.isCalibrationToneActive &&
+            (preparingCalibration || uriKey == calibrationToneUri)
+        waveformController.load(if (isCalibrationTrack) null else currentUri)
+        setAnalysisController.onTrackChanged(
+            if (isCalibrationTrack) null else currentUri,
+            if (isCalibrationTrack) false else player.isPlaying
+        )
         _uiState.update { PlayerUiStateMapper.merge(it, player) }
     }
 }

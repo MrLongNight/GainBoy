@@ -57,12 +57,12 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("TESTTON", color = GainBoyColors.Olive)
             Text(
-                "Drei 1-kHz-Referenztöne mit −24, −18 und −12 dBFS, jeweils zwei Sekunden. " +
-                    "Damit kannst du die Wiedergabelautstärke prüfen und Verzerrungen erkennen.",
+                "Neun Referenztöne: −24, −18 und −12 dBFS jeweils bei 100 Hz, 1 kHz und 10 kHz. " +
+                    "Jeder Ton dauert zwei Sekunden; Auto-Loudness und Limiter (−0,1 dBTP) sind aktiv.",
                 color = GainBoyColors.Muted
             )
             TactileChip(
-                if (state.isCalibrationToneActive) "TESTTON STOPPEN" else "3-PEGEL-TEST STARTEN",
+                if (state.isCalibrationToneActive) "TESTTON STOPPEN" else "TESTTON-KALIBRIERUNG STARTEN",
                 active = !state.isCalibrationToneActive,
                 play = !state.isCalibrationToneActive,
                 onClick = {
@@ -75,8 +75,8 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                 compact = true
             )
             Text(
-                "GAIN dB zeigt die automatische Korrektur des jeweils laufenden Testpegels. " +
-                    "LEVEL dB und die Peak-Balken zeigen den Ausgangspegel; der Limiter schützt vor digitalen Übersteuerungen.",
+                "Durchschnittlicher und maximaler Auto-Loudness-Gain sowie der Ausgangspeak werden pro Kombination " +
+                    "in gainboy-calibration-log.txt und im Logcat unter GainBoyCalibration protokolliert.",
                 color = GainBoyColors.Muted
             )
         }

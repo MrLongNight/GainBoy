@@ -202,6 +202,32 @@ class GainBoyArchitectureAuditTest {
     }
 
     @Test
+    fun calibrationBuildsNineReferenceTonesAndLogsMeasuredGainOutsideAudioThread() {
+        val root = projectRoot()
+        val controller = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/CalibrationController.kt").readText()
+        val viewModel = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt").readText()
+        val settings = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/SettingsScreen.kt").readText()
+
+        assertTrue("Calibration forces Auto-Loudness and the -0.1 dBTP limiter ceiling",
+            controller.contains("autoLevel = settings.autoLevel.copy(enabled = true)") &&
+                controller.contains("ceilingDbtp = -0.1f") &&
+                controller.contains("advancedDspEnabled = false"))
+        assertTrue("Gain and post-limiter output peak are sampled outside the DSP audio callback",
+            controller.contains("SAMPLE_INTERVAL_MILLIS = 50L") &&
+                controller.contains("meter.agcGainDb") &&
+                controller.contains("meter.outputPeakL") &&
+                controller.contains("Dispatchers.IO"))
+        assertTrue("Calibration report is written locally and to Logcat",
+            controller.contains("gainboy-calibration-log.txt") && controller.contains("Log.i(LOG_TAG"))
+        assertTrue("Settings expose the nine-tone developer calibration action",
+            settings.contains("TESTTON-KALIBRIERUNG STARTEN") && settings.contains("10 kHz"))
+        assertTrue("Calibration media must not be sent to automatic set analysis",
+            viewModel.contains("isCalibrationTrack") && viewModel.contains("setAnalysisController.onTrackChanged"))
+        assertTrue("Calibration restores prior DSP settings after stop/end",
+            viewModel.contains("calibrationController.finish()") && viewModel.contains("finishCalibrationSession()"))
+    }
+
+    @Test
     fun releaseSourcesContainNoDebugLoggingCalls() {
         val root = projectRoot()
         val debugCall = Regex("""(?m)^\s*(?:Log\.[dv]\s*\(|println\s*\(|Timber\.(?:d|v)\s*\()""")
