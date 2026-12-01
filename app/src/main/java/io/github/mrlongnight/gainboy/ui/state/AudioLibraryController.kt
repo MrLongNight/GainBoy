@@ -26,6 +26,7 @@ class AudioLibraryController(context: Context, private val scope: CoroutineScope
     val state: StateFlow<AudioLibraryState> = _state.asStateFlow()
     private var loadJob: Job? = null
     private var allTracks: List<AudioLibraryTrack> = emptyList()
+    private var hasLoaded = false
     private var hiddenTrackUris: Set<String> = emptySet()
 
     fun setHiddenTrackUris(uris: Set<String>) {
@@ -39,6 +40,7 @@ class AudioLibraryController(context: Context, private val scope: CoroutineScope
             _state.value = _state.value.copy(loading = true, error = null)
             try {
                 allTracks = repository.loadTracks()
+                hasLoaded = true
                 publishVisibleTracks(loading = false)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -61,7 +63,7 @@ class AudioLibraryController(context: Context, private val scope: CoroutineScope
             error = when {
                 visible.isNotEmpty() -> null
                 allTracks.isNotEmpty() -> "Alle Audiodateien sind ausgeblendet"
-                !loading -> "Keine Audiodateien gefunden"
+                hasLoaded && !loading -> "Keine Audiodateien gefunden"
                 else -> null
             }
         )
