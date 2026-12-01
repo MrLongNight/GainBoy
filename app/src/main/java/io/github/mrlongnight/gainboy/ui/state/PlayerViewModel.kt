@@ -91,6 +91,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             repository.dspSettings.collect { saved ->
                 if (saved != _uiState.value.dspSettings) {
+                    if (autoTrimTrackUri == null) userPreGainDb = saved.preGainDb
                     _uiState.update { it.copy(dspSettings = saved) }
                     DspEngineBridge.setSettings(saved)
                 }
