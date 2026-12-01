@@ -108,9 +108,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
     fun playPause() = controller?.let { if (it.isPlaying) it.pause() else it.play() }
-    fun analyzeCurrentSet() {
-        setAnalysisController.analyze(controller?.currentMediaItem?.localConfiguration?.uri)
-    }
     fun applyAnalysisTrim() {
         val trimDb = _uiState.value.analysisResult?.recommendedTrimDb ?: return
         val nextGain = (_uiState.value.dspSettings.preGainDb + trimDb).coerceIn(-12f, 12f)

@@ -59,14 +59,7 @@ fun PlayerScreen(
                     artwork = artwork,
                     viewModel = viewModel
                 )
-                if (state.analysisResult == null) {
-                    TactileChip(
-                        "SET ANALYSIEREN",
-                        active = true,
-                        onClick = viewModel::analyzeCurrentSet
-                    )
-                } else {
-                    val result = state.analysisResult
+                state.analysisResult?.let { result ->
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             String.format(
