@@ -38,7 +38,7 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                 "Gleicht leise und laute Titel über die Gesamtlautstärke an. Kein EQ, keine Klangfärbung.",
                 color = GainBoyColors.Muted
             )
-            Text("Fester Zielwert: −18 dBFS RMS", color = GainBoyColors.Text)
+            Text("Fester Zielwert: −14 dBFS RMS", color = GainBoyColors.Text)
             PrecisionSlider(
                 label = "Maximale Anhebung",
                 value = leveler.maxBoostDb,
