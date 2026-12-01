@@ -1,10 +1,13 @@
 package io.github.mrlongnight.gainboy.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
@@ -22,108 +25,51 @@ import java.util.Locale
 fun AudioLibraryPanel(
     state: AudioLibraryState,
     onRefresh: () -> Unit,
-    onOpenFolder: (String) -> Unit,
-    onShowAll: () -> Unit,
-    onShowFolders: () -> Unit,
-    onPlayQueue: (List<AudioLibraryTrack>, Int) -> Unit
+    onPlayTrack: (AudioLibraryTrack) -> Unit,
+    onHideTrack: (AudioLibraryTrack) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val folder = state.folderPath.trimEnd('/')
-    val directTracks = state.tracks.filter { it.folderPath.trimEnd('/') == folder }
-    val tracks = if (state.showAllTracks) state.tracks else directTracks
-    val folderQueueTracks = when {
-        state.showAllTracks || folder.isBlank() -> state.tracks
-        else -> state.tracks.filter {
-            val path = it.folderPath.trimEnd('/')
-            path == folder || path.startsWith("$folder/")
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("MUSIKDATEIEN", color = GainBoyColors.Olive)
+            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            Text("${state.tracks.size}", color = GainBoyColors.Muted)
+            TactileChip("AKTUALISIEREN", onClick = onRefresh)
         }
-    }
-    val childFolders = if (state.showAllTracks) emptyList() else state.tracks.mapNotNull { track ->
-        val path = track.folderPath.trimEnd('/')
-        val rest = when {
-            folder.isBlank() -> path
-            path.startsWith("$folder/") -> path.removePrefix("$folder/")
-            else -> ""
-        }
-        if (rest.isBlank()) null else {
-            val child = rest.substringBefore('/')
-            if (folder.isBlank()) "$child/" else "$folder/$child/"
-        }
-    }.distinct().sorted()
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = GainBoyColors.Card)
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        if (state.loading) Text("Musik wird gesucht …", color = GainBoyColors.Muted)
+        state.error?.let { Text(it, color = GainBoyColors.Amber) }
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("AUDIOBIBLIOTHEK", color = GainBoyColors.Olive)
-                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                TactileChip("AKTUALISIEREN", onClick = onRefresh)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TactileChip("ORDNER", active = !state.showAllTracks, onClick = onShowFolders)
-                TactileChip("ALLE TITEL", active = state.showAllTracks, onClick = onShowAll)
-            }
-            if (!state.showAllTracks && folder.isNotBlank()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("ORDNER  /  $folder", color = GainBoyColors.Muted, modifier = Modifier.weight(1f))
-                    val parent = folder.substringBeforeLast('/', "").let { if (it.isBlank()) "" else "$it/" }
-                    TactileChip("ZURÜCK", onClick = { onOpenFolder(parent) })
-                }
-            } else if (state.showAllTracks) {
-                Text("ALLE GEFUNDENEN AUDIODATEIEN", color = GainBoyColors.Muted)
-            } else {
-                Text("GERÄTEORDNER", color = GainBoyColors.Muted)
-            }
-
-            if (state.loading) Text("Bibliothek wird eingelesen …", color = GainBoyColors.Muted)
-            state.error?.let { Text(it, color = GainBoyColors.Amber) }
-
-            childFolders.forEach { path ->
-                val label = path.trimEnd('/').substringAfterLast('/')
-                val count = state.tracks.count { it.folderPath.startsWith(path) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("▸  $label", color = GainBoyColors.Text)
-                        Text("$count Titel inklusive Unterordner", color = GainBoyColors.Muted)
+            items(state.tracks, key = { it.uri.toString() }) { track ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = GainBoyColors.Card)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f).clickable { onPlayTrack(track) }.padding(vertical = 4.dp)
+                        ) {
+                            Text(track.title, color = GainBoyColors.Text, maxLines = 1)
+                            Text(
+                                listOf(track.artist, formatTrackTime(track.durationMs))
+                                    .filter { it.isNotBlank() }.joinToString(" · "),
+                                color = GainBoyColors.Muted,
+                                maxLines = 1
+                            )
+                        }
+                        TactileChip("AUSBLENDEN", onClick = { onHideTrack(track) })
                     }
-                    TactileChip("ÖFFNEN", onClick = { onOpenFolder(path) })
-                }
-            }
-
-            if (tracks.isNotEmpty() || folderQueueTracks.isNotEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${tracks.size} TITEL HIER", color = GainBoyColors.Olive)
-                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                    TactileChip(
-                        "FOLDER PLAY · ${folderQueueTracks.size}",
-                        active = true,
-                        play = true,
-                        onClick = { onPlayQueue(folderQueueTracks, 0) }
-                    )
-                }
-            }
-            tracks.forEachIndexed { index, track ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(track.title, color = GainBoyColors.Text, maxLines = 1)
-                        Text(
-                            listOf(track.artist, formatTrackTime(track.durationMs)).filter { it.isNotBlank() }.joinToString(" · "),
-                            color = GainBoyColors.Muted,
-                            maxLines = 1
-                        )
-                    }
-                    TactileChip("PLAY", onClick = { onPlayQueue(tracks, index) })
                 }
             }
             if (!state.loading && state.tracks.isEmpty() && state.error == null) {
-                Text("Noch keine Dateien eingelesen. Zugriff auf Audio erlauben und aktualisieren.", color = GainBoyColors.Muted)
-            }
-            if (!state.showAllTracks && tracks.isEmpty() && childFolders.isEmpty() && state.tracks.isNotEmpty()) {
-                Text("In diesem Ordner liegen keine Audiodateien.", color = GainBoyColors.Muted)
+                item {
+                    Text("Keine Audiodateien gefunden.", color = GainBoyColors.Muted)
+                }
             }
         }
     }
