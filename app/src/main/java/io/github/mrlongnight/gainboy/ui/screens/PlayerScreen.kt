@@ -77,7 +77,6 @@ fun PlayerScreen(
         }
         AudioLibraryPanel(
             state = viewModel.audioLibraryState.collectAsState().value,
-            onRefresh = viewModel::refreshAudioLibrary,
             onPlayTrack = viewModel::playLibraryTrack,
             onHideTrack = viewModel::hideAudioTrack,
             permissionGranted = state.hasAudioPermission,
