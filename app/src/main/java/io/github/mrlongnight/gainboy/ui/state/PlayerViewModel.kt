@@ -2,6 +2,9 @@ package io.github.mrlongnight.gainboy.ui.state
 import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -144,6 +147,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     }
+    fun refreshAudioPermission() {
+        val app = getApplication<Application>()
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        val granted = app.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        _uiState.update { it.copy(hasAudioPermission = granted) }
+        if (granted) audioLibraryController.refresh()
+    }
+
     fun refreshAudioLibrary() = audioLibraryController.refresh()
 
     fun hideAudioTrack(track: AudioLibraryTrack) {
