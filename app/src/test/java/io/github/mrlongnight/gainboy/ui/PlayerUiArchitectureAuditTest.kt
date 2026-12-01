@@ -6,30 +6,80 @@ import org.junit.Test
 
 class PlayerUiArchitectureAuditTest {
     @Test
-    fun navigationAndPlayerContainOnlyPlayerSettingsAndDirectLibrary() {
+    fun deckAndRackAreTheOnlyDestinationsAndRackHostsTheMiniPlayer() {
         val root = projectRoot()
         val appRoot = source(root, "ui/screens/AppRoot.kt")
+        val state = source(root, "ui/state/PlayerUiState.kt")
+        val rack = source(root, "ui/screens/RackScreen.kt")
+        val miniPlayer = source(root, "ui/screens/MiniPlayerBar.kt")
+
+        assertTrue("The two main destinations are DECK and RACK",
+            appRoot.contains("PlayerTab.DECK") && appRoot.contains("PlayerTab.RACK") &&
+                state.contains("enum class PlayerTab { DECK, RACK }"))
+        assertTrue("Navigation labels expose Deck and Rack, not Settings",
+            appRoot.contains("Text(\"DECK\")") && appRoot.contains("Text(\"RACK\")") &&
+                !appRoot.contains("Text(\"SETTINGS\")"))
+        assertTrue("The Rack destination is reachable from the root",
+            appRoot.contains("RackScreen(state, viewModel)"))
+        assertTrue("Rack hosts a compact mini-player with transport controls",
+            appRoot.contains("MiniPlayerBar(state, viewModel)") &&
+                miniPlayer.contains("viewModel::previous") &&
+                miniPlayer.contains("viewModel::playPause") &&
+                miniPlayer.contains("viewModel::next"))
+        assertTrue("Rack keeps presets, visualizer modes and all four DSP sections",
+            rack.contains("PresetBar(state,viewModel)") &&
+                rack.contains("VisualizerMode.SPEC") &&
+                rack.contains("VisualizerMode.FIVE_BAND") &&
+                rack.contains("VisualizerMode.OUT") &&
+                rack.contains("RackSection.EQ") && rack.contains("RackSection.BAL") &&
+                rack.contains("RackSection.AGC") && rack.contains("RackSection.LIM"))
+    }
+
+    @Test
+    fun deckProvidesMultiFileSelectionAndFiveButtonTransport() {
+        val root = projectRoot()
         val player = source(root, "ui/screens/PlayerScreen.kt")
+        val nowPlaying = source(root, "ui/screens/PlayerNowPlaying.kt")
         val library = source(root, "ui/screens/AudioLibraryPanel.kt")
 
-        assertTrue("Player and Settings remain the only main destinations",
-            appRoot.contains("PlayerTab.PLAYER") && appRoot.contains("PlayerTab.SETTINGS"))
-        assertTrue("The destinations are labeled Player and Settings",
-            appRoot.contains("Text(\"PLAYER\")") && appRoot.contains("Text(\"SETTINGS\")"))
-        assertTrue("Deck and Rack are not navigable",
-            !appRoot.contains("DECK") && !appRoot.contains("RACK"))
-        assertTrue("The player combines now-playing and a direct MediaStore list",
+        assertTrue("The Deck combines now-playing and the direct MediaStore list",
             player.contains("PlayerNowPlaying(") && player.contains("AudioLibraryPanel("))
-        assertTrue("The player must not show a Queue or file-picker CTA",
-            !player.contains("QUEUE") && !player.contains("DATEIEN / SET WÄHLEN"))
+        assertTrue("The Deck supports importing multiple audio documents",
+            player.contains("OpenMultipleDocuments") &&
+                player.contains("filePicker.launch(arrayOf(\"audio/*\"))") &&
+                player.contains("viewModel.loadTracks(uris)"))
+        assertTrue("Transport exposes Prev, -30s, Play/Pause, +30s and Next",
+            nowPlaying.contains("viewModel::previous") &&
+                nowPlaying.contains("viewModel::skipBack30Seconds") &&
+                nowPlaying.contains("viewModel::playPause") &&
+                nowPlaying.contains("viewModel::skipForward30Seconds") &&
+                nowPlaying.contains("viewModel::next"))
         assertTrue("The full track list is rendered in one scrolling surface",
             library.contains("LazyColumn") && library.contains("items(state.tracks"))
-        assertTrue("Every track has a permanent hide eye action",
-            library.contains("VisibilityOff") && library.contains("Dauerhaft ausblenden"))
-        assertTrue("Track rows display duration",
-            library.contains("formatTrackTime(track.durationMs)"))
+        assertTrue("Every track has a permanent hide eye action and duration",
+            library.contains("VisibilityOff") && library.contains("Dauerhaft ausblenden") &&
+                library.contains("formatTrackTime(track.durationMs)"))
         assertTrue("Current track is visually distinguished",
             library.contains("currentTrackUri") && library.contains("isCurrentTrack"))
+    }
+
+    @Test
+    fun rackKeepsAutoLevelCalibrationAndAdvancedOptInReachable() {
+        val root = projectRoot()
+        val rack = source(root, "ui/screens/RackScreen.kt")
+        val master = source(root, "ui/screens/MasterControlsPanel.kt")
+
+        assertTrue("The Rack includes the master loudness and calibration controls",
+            rack.contains("MasterControlsPanel(state, viewModel)"))
+        assertTrue("Auto-Loudness and max boost remain directly adjustable",
+            master.contains("AUTO-LOUDNESS") && master.contains("maxBoostDb"))
+        assertTrue("The nine-tone calibration remains startable and stoppable",
+            master.contains("TESTTON-KALIBRIERUNG STARTEN") &&
+                master.contains("viewModel.playCalibrationTone()") &&
+                master.contains("viewModel.stopCalibrationTone()"))
+        assertTrue("Advanced DSP remains behind a persisted global opt-in",
+            master.contains("ERWEITERT (EXPERIMENTELL)") &&
+                master.contains("advancedDspEnabled = enabled"))
     }
 
     @Test
