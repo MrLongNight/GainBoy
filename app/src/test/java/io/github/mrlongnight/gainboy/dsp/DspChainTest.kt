@@ -54,6 +54,23 @@ class DspChainTest {
         )
     }
 
+    @Test
+    fun updateSettingsNeverReconfiguresLiveStagesFromThePublishingThread() {
+        val source = File(projectRoot(), "app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt").readText()
+        val updateStart = source.indexOf("fun updateSettings(value: DspSettings)")
+        val updateEnd = source.indexOf("\n    fun currentSettings()", updateStart)
+        assertTrue("DspChain.updateSettings must exist", updateStart >= 0)
+        assertTrue("DspChain.updateSettings body must be identifiable", updateEnd > updateStart)
+        val updateBody = source.substring(updateStart, updateEnd)
+
+        assertTrue("Settings publication may lazily prepare advanced stages",
+            updateBody.contains("ensureAdvancedStages()"))
+        assertTrue("Settings publication must not reconfigure stages while processBlock may be using them",
+            !updateBody.contains("configureAdvancedStages()"))
+        assertTrue("Settings must be published only after newly created stages are ready",
+            updateBody.indexOf("ensureAdvancedStages()") < updateBody.indexOf("settings.set(frozen)"))
+    }
+
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
         while (!File(current, "AGENTS.md").isFile && current.parentFile != null) {
