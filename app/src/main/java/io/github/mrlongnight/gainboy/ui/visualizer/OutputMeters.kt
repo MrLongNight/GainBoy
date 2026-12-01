@@ -144,5 +144,5 @@ private fun ScaleTick(value: String, modifier: Modifier, fontSize: androidx.comp
 private fun formatPeakDbfs(peak: Float): String {
     if (!peak.isFinite() || peak <= 0f) return "MAX −∞ dBFS"
     val dbfs = StereoMeterScale.decibelsForAmplitude(peak)
-    return "MAX \${String.format(Locale.US, "%.1f", dbfs)} dBFS"
+    return "MAX " + String.format(Locale.US, "%.1f", dbfs) + " dBFS"
 }
