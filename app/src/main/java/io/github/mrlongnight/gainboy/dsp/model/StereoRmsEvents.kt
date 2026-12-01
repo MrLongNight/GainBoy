@@ -72,12 +72,12 @@ object StereoRmsEvents {
     }
 
     private fun packPair(first: Float, second: Float): Long =
-        (Float.floatToRawIntBits(first).toLong() shl 32) or
-            (Float.floatToRawIntBits(second).toLong() and 0xFFFF_FFFFL)
+        (java.lang.Float.floatToRawIntBits(first).toLong() shl 32) or
+            (java.lang.Float.floatToRawIntBits(second).toLong() and 0xFFFF_FFFFL)
 
     private fun unpackFirst(packed: Long): Float =
-        Float.intBitsToFloat((packed shr 32).toInt())
+        java.lang.Float.intBitsToFloat((packed shr 32).toInt())
 
     private fun unpackSecond(packed: Long): Float =
-        Float.intBitsToFloat(packed.toInt())
+        java.lang.Float.intBitsToFloat(packed.toInt())
 }
