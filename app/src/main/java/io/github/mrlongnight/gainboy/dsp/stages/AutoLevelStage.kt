@@ -9,7 +9,7 @@ import kotlin.math.pow
  * Stereo-linked full-band RMS leveler. It changes amplitude only: no EQ, compression curve,
  * saturation, or channel-dependent processing. Detector and gain smoothing avoid pumping.
  *
- * A sudden drop of at least 8 dB relative to the recent programme level is treated as a DJ break:
+ * A sustained drop of 6 dB relative to a slow programme-level reference is treated as a DJ break:
  * the current gain is held and still applied, so the break stays quieter instead of being normalized.
  */
 class AutoLevelStage : DspStage {
@@ -107,9 +107,9 @@ class AutoLevelStage : DspStage {
         const val DEFAULT_MAX_BOOST_DB = 12f
         const val DEFAULT_MAX_CUT_DB = 18f
         const val DEFAULT_GATE_DB = -56f
-        const val BREAK_FREEZE_POWER_RATIO = 0.15848931924611134
+        const val BREAK_FREEZE_POWER_RATIO = 0.251188643150958
         const val DETECTOR_ATTACK_SECONDS = 0.25
-        const val DETECTOR_RELEASE_SECONDS = 1.2
+        const val DETECTOR_RELEASE_SECONDS = 30.0
         const val GAIN_ATTACK_SECONDS = 0.22f
         const val GAIN_RELEASE_SECONDS = 1.4f
     }
