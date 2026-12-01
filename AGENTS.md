@@ -31,7 +31,7 @@
 | Full-band automatic loudness leveling | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/AutoLevelStage.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/AutoLevelStageTest.kt (transparent stereo-linked RMS gain only) |
 | Metering tap stage | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/MeteringTapStage.kt (P1a/P1b) |
 | DSP chain/orchestration | app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt (default Auto-Loudness → Lookahead Limiter; Static EQ, Dynamic Balancer and Sidechain AGC lazily configured only after advancedDspEnabled opt-in) |
-| Media3 DSP adapter | app/src/main/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessor.kt (P2; only DSP platform-import exception) |
+| Media3 DSP adapter | app/src/main/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessor.kt (preallocated single-lease direct output-buffer pool; P2; only DSP platform-import exception) |
 | Playback service and engine bridge | app/src/main/java/io/github/mrlongnight/gainboy/service/PlaybackService.kt; app/src/main/java/io/github/mrlongnight/gainboy/service/DspEngineBridge.kt (P2) |
 | Preferences and serialization | app/src/main/java/io/github/mrlongnight/gainboy/data/DspPreferenceKeys.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/DspPresetSerializer.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/DspPreferencesRepository.kt (P3; hidden audio URI persistence) |
 | Calibration tone generation | app/src/main/java/io/github/mrlongnight/gainboy/data/CalibrationTonePlan.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/CalibrationToneFile.kt (nine fixed PCM references, three levels × three frequencies); app/src/test/java/io/github/mrlongnight/gainboy/data/CalibrationTonePlanTest.kt |

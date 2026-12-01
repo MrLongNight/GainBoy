@@ -14,6 +14,7 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
     private val right = FloatArray(BLOCK_FRAMES)
     private val pendingBytes = ByteArray(MAX_BYTES_PER_FRAME)
     private val pendingFrame = ByteBuffer.allocate(MAX_BYTES_PER_FRAME).order(ByteOrder.nativeOrder())
+    private val outputBufferPool = ReusableOutputBufferPool()
     private var pendingCount = 0
     private var channels = 2
     private var encoding = C.ENCODING_INVALID
@@ -61,8 +62,8 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
                 return
             }
 
-            // BaseAudioProcessor reuses this direct buffer. The frame cap keeps its capacity fixed.
-            val output = replaceOutputBuffer(outputFrames * bytesPerFrame).order(ByteOrder.nativeOrder())
+            // The one-slot lease reuses BaseAudioProcessor's retained direct buffer without callback allocation.
+            val output = acquireOutputBuffer(outputFrames * bytesPerFrame)
             if (pendingFrameReady) {
                 pendingFrame.clear()
                 pendingFrame.put(pendingBytes, 0, bytesPerFrame)
@@ -117,7 +118,7 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
         val framesToDrain = chain.lookaheadLatencySamples
         if (encoding == C.ENCODING_INVALID || framesToDrain <= 0) return
         val bytesPerFrame = bytesPerSample * channels
-        val output = replaceOutputBuffer(framesToDrain * bytesPerFrame).order(ByteOrder.nativeOrder())
+        val output = acquireOutputBuffer(framesToDrain * bytesPerFrame)
         var remaining = framesToDrain
         while (remaining > 0) {
             val frames = minOf(remaining, BLOCK_FRAMES)
@@ -152,14 +153,23 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
         val maxDrainFrames = channelsSampleRateForDrain()
         val capacityFrames = maxOf(BLOCK_FRAMES, maxDrainFrames)
         val buffer = replaceOutputBuffer(capacityFrames * bytesPerFrame)
+        outputBufferPool.retain(buffer)
         buffer.position(buffer.limit())
         super.getOutput() // Return the empty buffer while retaining BaseAudioProcessor's allocation.
+    }
+
+    /** Re-select the retained BaseAudioProcessor buffer and validate the preallocated lease. */
+    private fun acquireOutputBuffer(requiredBytes: Int): ByteBuffer {
+        val buffer = replaceOutputBuffer(requiredBytes)
+        outputBufferPool.requireLease(buffer, requiredBytes)
+        return buffer.order(ByteOrder.nativeOrder())
     }
 
     private fun channelsSampleRateForDrain(): Int = (sampleRate / 100).coerceAtLeast(1)
 
     override fun onReset() {
         pendingCount = 0
+        outputBufferPool.clear()
         chain.reset()
         DspEngineBridge.detachChain(chain)
         encoding = C.ENCODING_INVALID
@@ -196,6 +206,34 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
     }
 
     private fun finite(value: Float) = if (value.isFinite()) value else 0f
+
+    /**
+     * BaseAudioProcessor exposes only one outstanding output buffer. This pool deliberately has
+     * one slot: its direct ByteBuffer is retained by BaseAudioProcessor between getOutput() calls.
+     * All capacity growth happens in onFlush(), never in queueInput() or EOS draining.
+     */
+    private class ReusableOutputBufferPool {
+        private var retainedBuffer: ByteBuffer? = null
+        private var retainedCapacityBytes = 0
+
+        fun retain(buffer: ByteBuffer) {
+            check(buffer.isDirect) { "Media3 output storage must be direct" }
+            retainedBuffer = buffer
+            retainedCapacityBytes = buffer.capacity()
+        }
+
+        fun requireLease(candidate: ByteBuffer, requiredBytes: Int) {
+            check(candidate === retainedBuffer) { "Media3 replaced the preallocated output buffer" }
+            check(requiredBytes in 0..retainedCapacityBytes) {
+                "Output request $requiredBytes exceeds the preallocated pool capacity $retainedCapacityBytes"
+            }
+        }
+
+        fun clear() {
+            retainedBuffer = null
+            retainedCapacityBytes = 0
+        }
+    }
 
     private companion object {
         const val BLOCK_FRAMES = 1024

@@ -228,6 +228,29 @@ class GainBoyArchitectureAuditTest {
     }
 
     @Test
+    fun media3OutputBufferIsLeasedFromAFlushPreallocatedSingleSlotPool() {
+        val processor = File(
+            projectRoot(),
+            "app/src/main/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessor.kt"
+        ).readText()
+
+        assertTrue("The adapter must own a single-slot retained-buffer pool",
+            processor.contains("ReusableOutputBufferPool()") &&
+                processor.contains("private class ReusableOutputBufferPool"))
+        assertTrue("Flush must retain the direct buffer before real-time processing",
+            processor.contains("outputBufferPool.retain(buffer)") &&
+                processor.contains("private fun preallocateOutputBuffer()"))
+        assertTrue("Both queueInput and EOS drain must acquire through the same pool",
+            processor.contains("acquireOutputBuffer(outputFrames * bytesPerFrame)") &&
+                processor.contains("acquireOutputBuffer(framesToDrain * bytesPerFrame)"))
+        assertTrue("Pool lease must verify identity and capacity without growing in callbacks",
+            processor.contains("candidate === retainedBuffer") &&
+                processor.contains("requiredBytes in 0..retainedCapacityBytes"))
+        assertTrue("Reset must release the retained reference before the next configure cycle",
+            processor.contains("outputBufferPool.clear()"))
+    }
+
+    @Test
     fun releaseSourcesContainNoDebugLoggingCalls() {
         val root = projectRoot()
         val debugCall = Regex("""(?m)^\s*(?:Log\.[dv]\s*\(|println\s*\(|Timber\.(?:d|v)\s*\()""")
