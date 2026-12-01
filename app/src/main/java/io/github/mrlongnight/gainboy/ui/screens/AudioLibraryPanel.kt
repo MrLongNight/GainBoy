@@ -24,7 +24,6 @@ import java.util.Locale
 @Composable
 fun AudioLibraryPanel(
     state: AudioLibraryState,
-    onRefresh: () -> Unit,
     onPlayTrack: (AudioLibraryTrack) -> Unit,
     onHideTrack: (AudioLibraryTrack) -> Unit,
     permissionGranted: Boolean = true,
@@ -35,7 +34,6 @@ fun AudioLibraryPanel(
             Text("MUSIKDATEIEN", color = GainBoyColors.Olive)
             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
             Text("${state.tracks.size}", color = GainBoyColors.Muted)
-            TactileChip("AKTUALISIEREN", onClick = onRefresh)
         }
         if (state.loading) Text("Musik wird gesucht …", color = GainBoyColors.Muted)
         state.error?.let { Text(it, color = GainBoyColors.Amber) }
