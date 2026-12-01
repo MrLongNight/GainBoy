@@ -66,7 +66,7 @@ class AutoLevelStageTest {
             var measuredPower = 0.0
             var measuredSamples = 0
             var block = 0
-            while (block < 200) {
+            while (block < 1_200) {
                 val firstFrame = block * blockFrames
                 var frame = 0
                 while (frame < blockFrames) {
@@ -79,7 +79,7 @@ class AutoLevelStageTest {
                 }
 
                 stage.processBlock(left, right, blockFrames, DspSettings())
-                if (block >= 100) {
+                if (block >= 1_100) {
                     frame = 0
                     while (frame < blockFrames) {
                         measuredPower += left[frame].toDouble() * left[frame]
