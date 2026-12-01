@@ -1,7 +1,6 @@
 package io.github.mrlongnight.gainboy.ui.screens
 
 import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,16 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import io.github.mrlongnight.gainboy.ui.controls.TactileChip
 import io.github.mrlongnight.gainboy.ui.state.PlayerUiState
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
@@ -36,25 +28,15 @@ fun PlayerScreen(
     viewModel: PlayerViewModel,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         Manifest.permission.READ_MEDIA_AUDIO
     } else {
         Manifest.permission.READ_EXTERNAL_STORAGE
     }
-    var hasAudioPermission by remember(permission) {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-        )
-    }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasAudioPermission = granted
-    }
-
-    LaunchedEffect(hasAudioPermission) {
-        if (hasAudioPermission) viewModel.refreshAudioLibrary()
+    ) {
+        viewModel.refreshAudioPermission()
     }
 
     Column(
@@ -86,7 +68,7 @@ fun PlayerScreen(
             modifier = Modifier.fillMaxWidth(),
             compact = false
         )
-        if (!hasAudioPermission) {
+        if (!state.hasAudioPermission) {
             TactileChip(
                 "ZUGRIFF AUF MUSIK ERLAUBEN",
                 active = true,
@@ -98,7 +80,7 @@ fun PlayerScreen(
             onRefresh = viewModel::refreshAudioLibrary,
             onPlayTrack = viewModel::playLibraryTrack,
             onHideTrack = viewModel::hideAudioTrack,
-            permissionGranted = hasAudioPermission,
+            permissionGranted = state.hasAudioPermission,
             modifier = Modifier.weight(1f)
         )
     }
