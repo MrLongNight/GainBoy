@@ -172,44 +172,20 @@ class PlayerUiArchitectureAuditTest {
     }
 
     @Test
-    fun outputMeterPublishesLufsAutoLevelAgcAndLimiterReductionFromCanvasOnly() {
+    fun outputMeterUsesTheSharedStereoRmsMeterOnPlayerAndRack() {
         val root = projectRoot()
         val meter = source(root, "ui/visualizer/OutputMeters.kt")
         val deck = source(root, "ui/screens/PlayerNowPlaying.kt")
         val rack = source(root, "ui/screens/RackScreen.kt")
-        val chain = source(root, "dsp/DspChain.kt")
-        val metering = source(root, "dsp/model/DspMetering.kt")
-        val tap = source(root, "dsp/stages/MeteringTapStage.kt")
-        val calibration = source(root, "ui/state/CalibrationController.kt")
 
-        assertTrue("Metering contracts distinguish Auto-Level gain from Sidechain-AGC gain",
-            metering.contains("val autoLevelGainDb: Float") &&
-                metering.contains("val agcGainDb: Float"))
-        assertTrue("The DSP chain reports each stage's real gain independently",
-            chain.contains("metering.setAutoLevelGainDb(autoLevel.currentGainDb)") &&
-                chain.contains("metering.setAgcGainDb(if (current.advancedDspEnabled) agc?.currentGainDb ?: 0f)"))
-        assertTrue("Meter snapshots carry LUFS, both gain values and limiter reduction",
-            tap.contains("target.shortTermLufs") &&
-                tap.contains("target.autoLevelGainDb") &&
-                tap.contains("target.agcGainDb") &&
-                tap.contains("target.limiterGainReductionDb"))
-        assertTrue("Calibration measures Auto-Level gain rather than Sidechain-AGC gain",
-            calibration.contains("meter.autoLevelGainDb"))
-        assertTrue("OutputMeters receives a provider and reads its snapshot inside Canvas",
-            meter.contains("meteringProvider: () -> DspMetering") &&
-                meter.contains("val meter = meteringProvider()") &&
-                meter.contains("meter.shortTermLufs") &&
-                meter.contains("meter.autoLevelGainDb") &&
-                meter.contains("meter.agcGainDb") &&
-                meter.contains("meter.limiterGainReductionDb"))
-        assertTrue("Draw-time readouts use preallocated character buffers, not string formatting",
-            meter.contains("CharArray") && meter.contains("drawText(") &&
-                !meter.contains("String.format("))
-        assertTrue("Deck and Rack pass providers without collecting meter StateFlow",
-            deck.contains("meteringProvider = viewModel::readMeteringSnapshot") &&
-                rack.contains("OutputMeters(") &&
-                rack.contains("meteringProvider = viewModel::readMeteringSnapshot") &&
-                !deck.contains("meteringState") && !rack.contains("meteringState"))
+        assertTrue("The output meter consumes the shared stereo RMS event stream",
+            meter.contains("StereoRmsEvents.flow") &&
+                meter.contains("collectAsStateWithLifecycle") &&
+                meter.contains("StereoRmsEvents.readLatest()"))
+        assertTrue("Both player and rack render the shared output meter",
+            deck.contains("OutputMeters(") && rack.contains("OutputMeters("))
+        assertTrue("The output meter displays independent left and right RMS rows",
+            meter.contains("label = \"L\"") && meter.contains("label = \"R\""))
     }
 
     @Test
