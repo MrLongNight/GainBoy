@@ -11,6 +11,7 @@ import androidx.room.Query
 data class WaveformCacheEntity(
     @PrimaryKey val uri: String,
     val sourceFingerprint: String,
+    val requestedBars: Int,
     val barCount: Int,
     val peakData: ByteArray,
     val updatedAtMillis: Long

@@ -15,19 +15,21 @@ internal class AudioAnalysisCacheRepository(context: Context) {
     ): List<Float>? {
         if (fingerprint == null) return null
         val cached = dao.getWaveform(uri.toString()) ?: return null
-        if (cached.sourceFingerprint != fingerprint.cacheKey() || cached.barCount != requestedBars) return null
+        if (cached.sourceFingerprint != fingerprint.cacheKey() || cached.requestedBars != requestedBars) return null
         return WaveformPeakCodec.decode(cached.peakData, cached.barCount)
     }
 
     suspend fun saveWaveform(
         uri: Uri,
         fingerprint: AudioSourceFingerprint,
+        requestedBars: Int,
         peaks: List<Float>
     ) {
         dao.putWaveform(
             WaveformCacheEntity(
                 uri = uri.toString(),
                 sourceFingerprint = fingerprint.cacheKey(),
+                requestedBars = requestedBars,
                 barCount = peaks.size,
                 peakData = WaveformPeakCodec.encode(peaks),
                 updatedAtMillis = System.currentTimeMillis()

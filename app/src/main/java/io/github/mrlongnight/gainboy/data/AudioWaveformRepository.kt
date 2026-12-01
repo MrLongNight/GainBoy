@@ -9,6 +9,7 @@ import android.net.Uri
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -25,6 +26,17 @@ class AudioWaveformRepository {
         requestedBars: Int = 144,
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): List<Float> = withContext(Dispatchers.IO) {
+        val cache = AudioAnalysisCacheRepository(context)
+        val fingerprint = MediaStoreAudioFingerprintReader.read(context, uri)
+        val cached = try {
+            cache.waveform(uri, fingerprint, requestedBars)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        if (cached != null) return@withContext cached
+
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {
@@ -73,7 +85,17 @@ class AudioWaveformRepository {
             }
 
             val safeMaximum = maximum.coerceAtLeast(0.0001f)
-            peaks.map { (it / safeMaximum).coerceIn(0.025f, 1f) }
+            val normalized = peaks.map { (it / safeMaximum).coerceIn(0.025f, 1f) }
+            if (fingerprint != null) {
+                try {
+                    cache.saveWaveform(uri, fingerprint, requestedBars, normalized)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // A cache write must not make a playable track's waveform unavailable.
+                }
+            }
+            normalized
         } finally {
             runCatching { codec?.stop() }
             runCatching { codec?.release() }

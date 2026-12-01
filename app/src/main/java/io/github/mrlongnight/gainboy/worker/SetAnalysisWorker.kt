@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import io.github.mrlongnight.gainboy.data.AudioAnalysisCacheRepository
+import io.github.mrlongnight.gainboy.data.MediaStoreAudioFingerprintReader
 import io.github.mrlongnight.gainboy.dsp.SetAudioAnalyzer
 import kotlinx.coroutines.CancellationException
 
@@ -33,6 +35,8 @@ class SetAnalysisWorker(
                 )
             )
 
+        val cache = AudioAnalysisCacheRepository(applicationContext)
+        val sourceFingerprint = MediaStoreAudioFingerprintReader.read(applicationContext, uri)
         return try {
             val result = SetAudioAnalyzer().analyze(applicationContext, uri) { completed, total ->
                 setProgressAsync(
@@ -43,6 +47,17 @@ class SetAnalysisWorker(
                 )
             }
             AnalysisFailureStore.clear(applicationContext, uri)
+            if (sourceFingerprint != null &&
+                MediaStoreAudioFingerprintReader.read(applicationContext, uri) == sourceFingerprint
+            ) {
+                try {
+                    cache.saveLoudness(uri, sourceFingerprint, result)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Analysis remains successful if the optional Room cache is unavailable.
+                }
+            }
             Result.success(
                 workDataOf(
                     KEY_ANALYZABLE to true,
@@ -63,6 +78,17 @@ class SetAnalysisWorker(
             val reason = failure.message?.take(MAX_FAILURE_MESSAGE_LENGTH)
                 ?: failure.javaClass.simpleName
             AnalysisFailureStore.markNotAnalyzable(applicationContext, uri, reason)
+            if (sourceFingerprint != null &&
+                MediaStoreAudioFingerprintReader.read(applicationContext, uri) == sourceFingerprint
+            ) {
+                try {
+                    cache.saveFailure(uri, sourceFingerprint, reason)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Keep the existing SharedPreferences failure marker as a fallback.
+                }
+            }
             Result.success(
                 workDataOf(
                     KEY_ANALYZABLE to false,
