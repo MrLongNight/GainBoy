@@ -16,6 +16,7 @@ import io.github.mrlongnight.gainboy.ui.controls.TactileChip
 import io.github.mrlongnight.gainboy.ui.state.PlayerUiState
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
+import io.github.mrlongnight.gainboy.ui.visualizer.OutputMeters
 
 @Composable
 fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
@@ -64,6 +65,16 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                     if (state.isCalibrationToneActive) viewModel.stopCalibrationTone()
                     else viewModel.playCalibrationTone()
                 }
+            )
+            OutputMeters(
+                meteringProvider = viewModel::readMeteringSnapshot,
+                modifier = Modifier.fillMaxWidth(),
+                compact = true
+            )
+            Text(
+                "GAIN dB zeigt die automatische Korrektur des jeweils laufenden Testpegels. " +
+                    "LEVEL dB und die Peak-Balken zeigen den Ausgangspegel; der Limiter schützt vor digitalen Übersteuerungen.",
+                color = GainBoyColors.Muted
             )
         }
         Text(
