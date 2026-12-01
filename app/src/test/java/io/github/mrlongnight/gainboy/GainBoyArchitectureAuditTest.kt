@@ -100,7 +100,8 @@ class GainBoyArchitectureAuditTest {
         val viewModel = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt").readText()
         assertTrue("ON_START must enable foreground metering", activity.contains("ON_START") && activity.contains("setUiForeground(true)"))
         assertTrue("ON_STOP must disable foreground metering", activity.contains("ON_STOP") && activity.contains("setUiForeground(false)"))
-        assertTrue("Metering loop must remain independently throttled", viewModel.contains("delay(METERING_INTERVAL_MS)") && viewModel.contains("METERING_INTERVAL_MS = 16L"))
+        val meterController = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerMeteringController.kt").readText()
+        assertTrue("Metering loop must remain independently throttled", meterController.contains("delay(METERING_INTERVAL_MS)") && meterController.contains("METERING_INTERVAL_MS = 16L"))
     }
 
     @Test
