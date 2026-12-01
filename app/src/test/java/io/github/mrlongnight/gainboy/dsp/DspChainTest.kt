@@ -42,7 +42,7 @@ class DspChainTest {
     fun configureResetsStagesBeforeInstallingTheNewAudioFormat() {
         val source = File("app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt").readText()
         val configureStart = source.indexOf("fun configure(sampleRate: Int, channelCount: Int) {")
-        val resetStart = source.indexOf("\\n    fun reset()", configureStart)
+        val resetStart = source.indexOf("\n    fun reset()", configureStart)
         assertTrue("DspChain.configure must be present", configureStart >= 0)
         assertTrue("DspChain.reset must follow configure", resetStart > configureStart)
         val configureBody = source.substring(configureStart, resetStart)
