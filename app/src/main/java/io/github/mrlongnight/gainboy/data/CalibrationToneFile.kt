@@ -6,17 +6,19 @@ import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.PI
+import kotlin.math.pow
 import kotlin.math.sin
 
-/** Creates a reference WAV with three 1 kHz levels for checking playback headroom by ear. */
+/** Creates nine 2-second reference tones: three levels crossed with three frequencies. */
 object CalibrationToneFile {
     fun create(context: Context): Uri {
-        val sampleRate = 48_000
-        val toneFrames = sampleRate * 2
-        val silenceFrames = sampleRate / 2
-        val frameCount = toneFrames * 3 + silenceFrames * 2
+        val sampleRate = CalibrationTonePlan.SAMPLE_RATE
+        val toneFrames = (sampleRate * CalibrationTonePlan.TONE_DURATION_MILLIS / 1000L).toInt()
+        val silenceFrames = (sampleRate * CalibrationTonePlan.SILENCE_DURATION_MILLIS / 1000L).toInt()
+        val frameCount = toneFrames * CalibrationTonePlan.tones.size +
+            silenceFrames * (CalibrationTonePlan.tones.size - 1)
         val dataBytes = frameCount * CHANNELS * BYTES_PER_SAMPLE
-        val file = File(context.cacheDir, "gainboy-calibration.wav")
+        val file = File(context.cacheDir, FILE_NAME)
 
         BufferedOutputStream(FileOutputStream(file, false)).use { output ->
             output.write("RIFF".toByteArray(Charsets.US_ASCII))
@@ -33,18 +35,17 @@ object CalibrationToneFile {
             output.write("data".toByteArray(Charsets.US_ASCII))
             writeIntLe(output, dataBytes)
 
-            val levelsDb = floatArrayOf(-24f, -18f, -12f)
-            for (segment in levelsDb.indices) {
-                val amplitude = Math.pow(10.0, levelsDb[segment] / 20.0)
+            CalibrationTonePlan.tones.forEachIndexed { index, tone ->
+                val amplitude = 10.0.pow(tone.levelDbfs / 20.0)
                 var frame = 0
                 while (frame < toneFrames) {
-                    val phase = 2.0 * PI * TONE_HZ * frame / sampleRate
+                    val phase = 2.0 * PI * tone.frequencyHz * frame / sampleRate
                     val sample = (sin(phase) * amplitude * Short.MAX_VALUE).toInt()
                     writeShortLe(output, sample)
                     writeShortLe(output, sample)
                     frame++
                 }
-                if (segment < levelsDb.lastIndex) {
+                if (index < CalibrationTonePlan.tones.lastIndex) {
                     var silence = 0
                     while (silence < silenceFrames) {
                         writeShortLe(output, 0)
@@ -69,7 +70,7 @@ object CalibrationToneFile {
         output.write((value shr 24) and 0xFF)
     }
 
+    const val FILE_NAME = "gainboy-calibration.wav"
     private const val CHANNELS = 2
     private const val BYTES_PER_SAMPLE = 2
-    private const val TONE_HZ = 1_000
 }
