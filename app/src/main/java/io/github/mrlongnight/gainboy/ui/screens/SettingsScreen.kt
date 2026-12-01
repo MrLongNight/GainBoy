@@ -68,7 +68,6 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                 }
             )
             OutputMeters(
-                meteringProvider = viewModel::readMeteringSnapshot,
                 modifier = Modifier.fillMaxWidth(),
                 compact = true
             )
