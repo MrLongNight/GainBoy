@@ -22,25 +22,30 @@ fun AppRoot(viewModel: PlayerViewModel) {
     Scaffold(
         containerColor = GainBoyColors.Background,
         bottomBar = {
-            NavigationBar(containerColor = GainBoyColors.Card) {
-                NavigationBarItem(
-                    selected = state.activeTab == PlayerTab.PLAYER,
-                    onClick = { viewModel.setActiveTab(PlayerTab.PLAYER) },
-                    icon = { Text("♫") },
-                    label = { Text("PLAYER") }
-                )
-                NavigationBarItem(
-                    selected = state.activeTab == PlayerTab.SETTINGS,
-                    onClick = { viewModel.setActiveTab(PlayerTab.SETTINGS) },
-                    icon = { Text("⚙") },
-                    label = { Text("SETTINGS") }
-                )
+            Column {
+                if (state.activeTab == PlayerTab.RACK) {
+                    MiniPlayerBar(state, viewModel)
+                }
+                NavigationBar(containerColor = GainBoyColors.Card) {
+                    NavigationBarItem(
+                        selected = state.activeTab == PlayerTab.DECK,
+                        onClick = { viewModel.setActiveTab(PlayerTab.DECK) },
+                        icon = { Text("♫") },
+                        label = { Text("DECK") }
+                    )
+                    NavigationBarItem(
+                        selected = state.activeTab == PlayerTab.RACK,
+                        onClick = { viewModel.setActiveTab(PlayerTab.RACK) },
+                        icon = { Text("▤") },
+                        label = { Text("RACK") }
+                    )
+                }
             }
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).statusBarsPadding()) {
-            if (state.activeTab == PlayerTab.SETTINGS) {
-                SettingsScreen(state, viewModel)
+            if (state.activeTab == PlayerTab.RACK) {
+                RackScreen(state, viewModel)
             } else {
                 PlayerScreen(state, viewModel)
             }

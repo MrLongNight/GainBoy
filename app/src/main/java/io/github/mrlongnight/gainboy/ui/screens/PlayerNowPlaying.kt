@@ -112,16 +112,18 @@ fun PlayerNowPlaying(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
+                horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TactileChip("PREV", onClick = viewModel::previous)
+                TactileChip("−30s", onClick = viewModel::skipBack30Seconds)
                 TactileChip(
                     if (state.isPlaying) "PAUSE" else "PLAY",
                     active = true,
                     play = state.isPlaying,
                     onClick = viewModel::playPause
                 )
+                TactileChip("+30s", onClick = viewModel::skipForward30Seconds)
                 TactileChip("NEXT", onClick = viewModel::next)
             }
         }

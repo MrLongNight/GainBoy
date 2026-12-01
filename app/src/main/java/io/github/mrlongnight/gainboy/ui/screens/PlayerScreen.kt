@@ -1,6 +1,7 @@
 package io.github.mrlongnight.gainboy.ui.screens
 
 import android.Manifest
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,6 +37,11 @@ fun PlayerScreen(
     ) { granted ->
         viewModel.onAudioPermissionResult(granted)
     }
+    val filePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) viewModel.loadTracks(uris)
+    }
     val library by viewModel.audioLibraryState.collectAsStateWithLifecycle()
     val waveform by viewModel.waveformState.collectAsStateWithLifecycle()
     val artwork by viewModel.artworkState.collectAsStateWithLifecycle()
@@ -53,6 +59,11 @@ fun PlayerScreen(
         headerContent = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("GAINBOY", color = GainBoyColors.Olive)
+                TactileChip(
+                    "DATEIEN / SET WÄHLEN",
+                    active = true,
+                    onClick = { filePicker.launch(arrayOf("audio/*")) }
+                )
                 PlayerNowPlaying(
                     state = state,
                     waveform = waveform,
