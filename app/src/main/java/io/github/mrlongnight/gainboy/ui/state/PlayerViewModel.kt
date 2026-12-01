@@ -50,6 +50,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var nextMeteringUiBuffer = 0
     private val _meteringState = MutableStateFlow<DspMetering>(DspMetering.EMPTY)
     val meteringState: StateFlow<DspMetering> = _meteringState.asStateFlow()
+    private val setAnalysisController = SetAnalysisController(application, viewModelScope) { status, result ->
+        _uiState.update { it.copy(analysisStatus = status, analysisResult = result) }
+    }
     private var controller: MediaController? = null
     private var cleared = false
     private var pendingItems: List<MediaItem> = emptyList()
@@ -108,6 +111,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
     fun playPause() = controller?.let { if (it.isPlaying) it.pause() else it.play() }
+    fun analyzeCurrentSet() {
+        setAnalysisController.analyze(controller?.currentMediaItem?.localConfiguration?.uri)
+    }
+    fun applyAnalysisTrim() {
+        val trimDb = _uiState.value.analysisResult?.recommendedTrimDb ?: return
+        val nextGain = (_uiState.value.dspSettings.preGainDb + trimDb).coerceIn(-12f, 12f)
+        updateDspSettings(_uiState.value.dspSettings.copy(preGainDb = nextGain))
+        _uiState.update { it.copy(analysisStatus = "Empfohlener Trim angewendet", analysisResult = null) }
+    }
     fun seekTo(positionMs: Long) {
         val duration = _uiState.value.durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE
         val target = positionMs.coerceIn(0L, duration)
@@ -251,6 +263,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         importJob = null
         audioLibraryController.stop()
         waveformController.clear()
+        setAnalysisController.clear()
         getApplication<Application>().cacheDir.resolve("gainboy-calibration.wav").delete()
         setUiForeground(false)
         controller?.removeListener(playerListener)
@@ -293,6 +306,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private fun updatePlayerUi() {
         val player = controller ?: return
         val currentUri = player.currentMediaItem?.localConfiguration?.uri
+        setAnalysisController.onTrackChanged(currentUri)
         val uriKey = currentUri?.toString()
         if (_uiState.value.isCalibrationToneActive &&
             (uriKey != calibrationToneUri || player.playbackState == Player.STATE_ENDED)
