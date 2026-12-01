@@ -21,7 +21,7 @@ data class EqBand(val frequencyHz: Float = 1000f, val gainDb: Float = 0f, val q:
 @Serializable
 data class AutoLevelSettings(
     val enabled: Boolean = true,
-    val targetRmsDb: Float = -14f,
+    val targetRmsDb: Float = -15f,
     val maxBoostDb: Float = 12f,
     val maxCutDb: Float = 18f,
     val gateDb: Float = -56f
