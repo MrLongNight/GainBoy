@@ -25,7 +25,7 @@ data class AutoLevelSettings(
     val targetRmsDb: Float = -15f,
     val maxBoostDb: Float = 12f,
     val maxCutDb: Float = 18f,
-    val gateDb: Float = -56f
+    val gateDb: Float = -40f
 )
 
 @Serializable
