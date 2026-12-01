@@ -51,7 +51,6 @@ fun PlayerScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasAudioPermission = granted
-        if (granted) viewModel.refreshAudioLibrary()
     }
 
     LaunchedEffect(hasAudioPermission) {
