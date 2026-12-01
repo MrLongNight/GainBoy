@@ -158,7 +158,7 @@ class AutoLevelStage : DspStage {
         const val BREAK_FREEZE_POWER_RATIO = 0.251188643150958
         const val DETECTOR_ATTACK_SECONDS = 0.25
         const val DETECTOR_RELEASE_SECONDS = 30.0
-        const val GAIN_ATTACK_SECONDS = 0.22f
+        const val GAIN_ATTACK_SECONDS = 3f
         const val GAIN_RELEASE_SECONDS = 5f
     }
 }
