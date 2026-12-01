@@ -167,6 +167,37 @@ class AutoLevelStageTest {
         )
     }
 
+    @Test
+    fun gradualDjBreakDoesNotAccumulateExtraBoostWhileProgrammeLevelFalls() {
+        val stage = AutoLevelStage()
+        stage.configure(48_000, 2)
+        val left = FloatArray(480)
+        val right = FloatArray(480)
+        var firstFrame = 0
+
+        repeat(200) {
+            fillSine(left, 0.25f, firstFrame)
+            left.copyInto(right)
+            stage.processBlock(left, right, left.size, DspSettings())
+            firstFrame += left.size
+        }
+        val beatGainDb = stage.currentGainDb
+
+        repeat(300) { block ->
+            val progress = block / 299.0
+            val amplitude = (0.25 * Math.pow(10.0, -progress)).toFloat()
+            fillSine(left, amplitude, firstFrame)
+            left.copyInto(right)
+            stage.processBlock(left, right, left.size, DspSettings())
+            firstFrame += left.size
+        }
+
+        assertTrue(
+            "A gradual DJ break must not accumulate extra automatic boost over the preceding beat",
+            stage.currentGainDb <= beatGainDb + 0.5f
+        )
+    }
+
     private fun fillSine(values: FloatArray, amplitude: Float, firstFrame: Int) {
         var index = 0
         while (index < values.size) {
