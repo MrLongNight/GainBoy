@@ -45,24 +45,18 @@ class DspPreferencesRepository(context: Context) {
         if (error is IOException) emit(emptyPreferences()) else throw error
     }
 
+    /** Stored user values are returned verbatim; DSP stages sanitize unsafe values at their boundary. */
     val dspSettings = preferences.map { prefs ->
-        val stored = prefs[DspPreferenceKeys.dspSettings]?.let(DspPresetSerializer::decodeSettings) ?: DspSettings()
-        stored.copy(
-            masterBypass = false,
-            preGainDb = 0f,
-            outputTrimDb = 0f,
-            staticEq = stored.staticEq.copy(enabled = stored.advancedDspEnabled && stored.staticEq.enabled),
-            dynamicBalancer = stored.dynamicBalancer.copy(enabled = stored.advancedDspEnabled && stored.dynamicBalancer.enabled),
-            sidechainAgc = stored.sidechainAgc.copy(enabled = stored.advancedDspEnabled && stored.sidechainAgc.enabled),
-            autoLevel = stored.autoLevel.copy(targetRmsDb = -15f, maxCutDb = 18f),
-            limiter = stored.limiter.copy(enabled = true, ceilingDbtp = -1f, driveDb = 0f, makeupDb = 0f)
-        )
+        prefs[DspPreferenceKeys.dspSettings]?.let(DspPresetSerializer::decodeSettings) ?: DspSettings()
     }
     val customPresets = preferences.map { prefs ->
         prefs[DspPreferenceKeys.customPresets]?.let(DspPresetSerializer::decodePresets) ?: emptyList()
     }
     val lastTrackUris = preferences.map { prefs ->
         prefs[DspPreferenceKeys.lastTrackUris]?.let(DspPresetSerializer::decodeTrackUris) ?: emptyList()
+    }
+    val lastQueueIndex = preferences.map { prefs ->
+        (prefs[DspPreferenceKeys.lastQueueIndex] ?: 0).coerceAtLeast(0)
     }
     val hiddenAudioUris = preferences.map { prefs ->
         prefs[DspPreferenceKeys.hiddenAudioUris]?.let(DspPresetSerializer::decodeTrackUris) ?: emptyList()
@@ -84,8 +78,16 @@ class DspPreferencesRepository(context: Context) {
         safeEdit { it[DspPreferenceKeys.customPresets] = DspPresetSerializer.encodePresets(value) }
     }
 
-    suspend fun saveLastTrackUris(value: List<String>) {
-        safeEdit { it[DspPreferenceKeys.lastTrackUris] = DspPresetSerializer.encodeTrackUris(value) }
+    /** Persist the queue and selected track atomically so startup can restore the same position. */
+    suspend fun saveLastTrackUris(value: List<String>, currentIndex: Int = 0) {
+        safeEdit {
+            it[DspPreferenceKeys.lastTrackUris] = DspPresetSerializer.encodeTrackUris(value)
+            it[DspPreferenceKeys.lastQueueIndex] = currentIndex.coerceIn(0, (value.size - 1).coerceAtLeast(0))
+        }
+    }
+
+    suspend fun saveLastQueueIndex(value: Int) {
+        safeEdit { it[DspPreferenceKeys.lastQueueIndex] = value.coerceAtLeast(0) }
     }
 
     suspend fun saveHiddenAudioUris(value: List<String>) {

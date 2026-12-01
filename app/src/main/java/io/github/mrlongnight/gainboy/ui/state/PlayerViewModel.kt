@@ -30,6 +30,8 @@ import kotlinx.coroutines.withContext
 /** Coordinates slow player state, persistence, Media3 transport, and a separate foreground meter loop. */
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = DspPreferencesRepository(application)
+    private val queueRestorePolicy = SavedQueueRestorePolicy()
+    private var userSelectedQueue = false
     private val audioLibraryController = AudioLibraryController(application, viewModelScope)
     private val waveformController = WaveformController(application, viewModelScope)
     val audioLibraryState: StateFlow<AudioLibraryState> = audioLibraryController.state
@@ -59,6 +61,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     ).buildAsync()
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = updatePlayerUi()
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (_uiState.value.isCalibrationToneActive) return
+            val index = controller?.currentMediaItemIndex ?: return
+            viewModelScope.launch { repository.saveLastQueueIndex(index) }
+        }
     }
     init {
         DspEngineBridge.setSettings(_uiState.value.dspSettings)
@@ -87,6 +95,29 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             repository.customPresets.collect { presets ->
                 _uiState.update { it.copy(customPresets = presets) }
             }
+        }
+        viewModelScope.launch {
+            val savedQueue = combine(repository.lastTrackUris, repository.lastQueueIndex) { uris, index ->
+                uris to index
+            }.first()
+            val savedUris = savedQueue.first
+            if (!queueRestorePolicy.shouldRestore(savedUris, userSelectedQueue)) return@launch
+
+            val resolver = getApplication<Application>().contentResolver
+            val restoredItems = withContext(Dispatchers.IO) {
+                savedUris.mapNotNull { rawUri ->
+                    runCatching {
+                        val uri = Uri.parse(rawUri)
+                        if (uri.scheme.isNullOrBlank()) null else uri to uri.toGainBoyMediaItem(resolver)
+                    }.getOrNull()
+                }
+            }
+            if (userSelectedQueue || restoredItems.isEmpty()) return@launch
+
+            val selectedUri = savedUris.getOrNull(savedQueue.second)
+            val selectedIndex = restoredItems.indexOfFirst { it.first.toString() == selectedUri }
+                .takeIf { it >= 0 } ?: 0
+            queueMediaItems(restoredItems.map { it.second }, selectedIndex)
         }
         viewModelScope.launch {
             repository.hiddenAudioUris.collect { hiddenUris ->
@@ -127,6 +158,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun next() { controller?.seekToNextMediaItem() }
     fun loadTracks(uris: List<Uri>) {
         if (uris.isEmpty()) return
+        userSelectedQueue = true
         importJob?.cancel()
         importJob = viewModelScope.launch {
             val resolver = getApplication<Application>().contentResolver
@@ -140,7 +172,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
             if (imported.isNotEmpty()) {
                 queueMediaItems(imported.map { it.second }, 0)
-                repository.saveLastTrackUris(imported.map { it.first.toString() })
+                repository.saveLastTrackUris(imported.map { it.first.toString() }, currentIndex = 0)
             }
         }
     }
@@ -197,12 +229,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int) {
         if (tracks.isEmpty()) return
+        userSelectedQueue = true
         importJob?.cancel()
         importJob = null
         val items = tracks.map { it.toMediaItem() }
-        queueMediaItems(items, startIndex.coerceIn(0, items.lastIndex))
+        val selectedIndex = startIndex.coerceIn(0, items.lastIndex)
+        queueMediaItems(items, selectedIndex)
         if (controller == null) pendingAutoPlay = true else controller?.play()
-        viewModelScope.launch { repository.saveLastTrackUris(tracks.map { it.uri.toString() }) }
+        viewModelScope.launch {
+            repository.saveLastTrackUris(tracks.map { it.uri.toString() }, selectedIndex)
+        }
     }
     fun updateDspSettings(value: DspSettings) {
         _uiState.update { it.copy(dspSettings = value) }
