@@ -25,18 +25,21 @@ class AudioLibraryController(context: Context, private val scope: CoroutineScope
     private val _state = MutableStateFlow(AudioLibraryState())
     val state: StateFlow<AudioLibraryState> = _state.asStateFlow()
     private var loadJob: Job? = null
+    private var allTracks: List<AudioLibraryTrack> = emptyList()
+    private var hiddenTrackUris: Set<String> = emptySet()
+
+    fun setHiddenTrackUris(uris: Set<String>) {
+        hiddenTrackUris = uris
+        publishVisibleTracks()
+    }
 
     fun refresh() {
         loadJob?.cancel()
         loadJob = scope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
             try {
-                val tracks = repository.loadTracks()
-                _state.value = _state.value.copy(
-                    tracks = tracks,
-                    loading = false,
-                    error = if (tracks.isEmpty()) "Keine Audiodateien gefunden" else null
-                )
+                allTracks = repository.loadTracks()
+                publishVisibleTracks(loading = false)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: SecurityException) {
@@ -48,6 +51,20 @@ class AudioLibraryController(context: Context, private val scope: CoroutineScope
                 )
             }
         }
+    }
+
+    private fun publishVisibleTracks(loading: Boolean = _state.value.loading) {
+        val visible = allTracks.filterNot { it.uri.toString() in hiddenTrackUris }
+        _state.value = _state.value.copy(
+            tracks = visible,
+            loading = loading,
+            error = when {
+                visible.isNotEmpty() -> null
+                allTracks.isNotEmpty() -> "Alle Audiodateien sind ausgeblendet"
+                !loading -> "Keine Audiodateien gefunden"
+                else -> null
+            }
+        )
     }
 
     fun openFolder(path: String) {
