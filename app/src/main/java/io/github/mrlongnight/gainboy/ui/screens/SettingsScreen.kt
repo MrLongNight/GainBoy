@@ -1,0 +1,77 @@
+package io.github.mrlongnight.gainboy.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.mrlongnight.gainboy.ui.controls.DspModuleCard
+import io.github.mrlongnight.gainboy.ui.controls.PrecisionSlider
+import io.github.mrlongnight.gainboy.ui.controls.TactileChip
+import io.github.mrlongnight.gainboy.ui.state.PlayerUiState
+import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
+import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
+
+@Composable
+fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
+    val settings = state.dspSettings
+    val leveler = settings.autoLevel
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Text("EINSTELLUNGEN", color = GainBoyColors.Olive)
+        DspModuleCard(
+            title = "AUTO-LOUDNESS",
+            enabled = leveler.enabled,
+            onEnabledChange = {
+                viewModel.updateDspSettings(settings.copy(autoLevel = leveler.copy(enabled = it)))
+            }
+        ) {
+            Text(
+                "Gleicht leise und laute Titel über die Gesamtlautstärke an. Kein EQ, keine Klangfärbung.",
+                color = GainBoyColors.Muted
+            )
+            Text("Fester Zielwert: −18 dBFS RMS", color = GainBoyColors.Text)
+            PrecisionSlider(
+                label = "Maximale Anhebung",
+                value = leveler.maxBoostDb,
+                valueRange = 0f..18f,
+                unit = "dB",
+                defaultValue = 12f
+            ) {
+                viewModel.updateDspSettings(settings.copy(autoLevel = leveler.copy(maxBoostDb = it)))
+            }
+        }
+        DspModuleCard(
+            title = "TESTTON",
+            enabled = true,
+            onEnabledChange = { }
+        ) {
+            Text(
+                "Drei 1-kHz-Referenztöne mit −24, −18 und −12 dBFS, jeweils zwei Sekunden. " +
+                    "Damit kannst du die Wiedergabelautstärke prüfen und Verzerrungen erkennen.",
+                color = GainBoyColors.Muted
+            )
+            TactileChip(
+                if (state.isCalibrationToneActive) "TESTTON STOPPEN" else "3-PEGEL-TEST STARTEN",
+                active = !state.isCalibrationToneActive,
+                play = !state.isCalibrationToneActive,
+                onClick = {
+                    if (state.isCalibrationToneActive) viewModel.stopCalibrationTone()
+                    else viewModel.playCalibrationTone()
+                }
+            )
+        }
+        Text(
+            "Der Ausgangslimiter schützt vor digitalen Spitzen. Die automatische Pegelanpassung arbeitet während der Wiedergabe.",
+            color = GainBoyColors.Muted
+        )
+    }
+}
