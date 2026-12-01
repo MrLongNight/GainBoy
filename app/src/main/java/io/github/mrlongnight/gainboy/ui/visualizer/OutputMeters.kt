@@ -58,10 +58,10 @@ fun OutputMeters(
         val row3 = firstY + 2f * (rowHeight + rowGap)
         val row4 = firstY + 3f * (rowHeight + rowGap)
         VisualizerUtils.run {
-            drawSegments(barLeft, row1, barWidth, rowHeight, segments, leftPeak, meterColorL, 1f)
-            drawSegments(barLeft, row2, barWidth, rowHeight, segments, leftRms, GainBoyColors.Amber, 1f)
-            drawSegments(barLeft, row3, barWidth, rowHeight, segments, rightPeak, meterColorR, 1f)
-            drawSegments(barLeft, row4, barWidth, rowHeight, segments, rightRms, GainBoyColors.Amber, 1f)
+            drawHorizontalSegments(barLeft, row1, barWidth, rowHeight, segments, leftPeak, meterColorL, 2f)
+            drawHorizontalSegments(barLeft, row2, barWidth, rowHeight, segments, leftRms, GainBoyColors.Amber, 2f)
+            drawHorizontalSegments(barLeft, row3, barWidth, rowHeight, segments, rightPeak, meterColorR, 2f)
+            drawHorizontalSegments(barLeft, row4, barWidth, rowHeight, segments, rightRms, GainBoyColors.Amber, 2f)
         }
         canvas.drawText("L", 3f, row1 + rowHeight, textPaint)
         canvas.drawText("L RMS", 3f, row2 + rowHeight, textPaint)
