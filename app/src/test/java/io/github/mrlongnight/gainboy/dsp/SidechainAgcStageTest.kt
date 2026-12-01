@@ -98,6 +98,57 @@ class SidechainAgcStageTest {
         assertEquals("invalid HPF must resolve once to its default", 2, stage.highPassCoefficientUpdateCount)
     }
 
+    @Test fun gradualDjBreakHoldsSidechainGainInsteadOfBoostingTheBreak() {
+        val stage = SidechainAgcStage()
+        stage.configure(48_000, 2)
+        val settings = DspSettings(
+            sidechainAgc = SidechainAgcSettings(
+                enabled = true,
+                targetLufs = -6f,
+                targetRmsDb = -6f,
+                sidechainHpfHz = 150f,
+                maxBoostDb = 12f,
+                attackMs = 50f,
+                releaseMs = 100f,
+                freezeThresholdDb = -72f
+            )
+        )
+        val left = FloatArray(480)
+        val right = FloatArray(480)
+        var firstFrame = 0
+
+        repeat(200) {
+            fillSine(left, 0.30f, firstFrame)
+            left.copyInto(right)
+            stage.processBlock(left, right, left.size, settings)
+            firstFrame += left.size
+        }
+        val beatGainDb = stage.currentGainDb
+
+        repeat(300) { block ->
+            val progress = block / 299.0
+            val amplitude = (0.30 * Math.pow(10.0, -progress)).toFloat()
+            fillSine(left, amplitude, firstFrame)
+            left.copyInto(right)
+            stage.processBlock(left, right, left.size, settings)
+            firstFrame += left.size
+        }
+
+        assertTrue(
+            "A gradual DJ break must freeze the sidechain gain instead of lifting the break",
+            stage.currentGainDb <= beatGainDb + 2f
+        )
+    }
+
+    private fun fillSine(values: FloatArray, amplitude: Float, firstFrame: Int) {
+        var index = 0
+        while (index < values.size) {
+            values[index] = (amplitude * sin(2.0 * PI * 1_000.0 * (firstFrame + index) / 48_000.0))
+                .toFloat()
+            index++
+        }
+    }
+
     @Test fun fortyHertzSubDoesNotCauseStrongDuckingWithHighPassSidechain() {
         val stage = SidechainAgcStage()
         stage.configure(48000, 2)
