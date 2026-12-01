@@ -49,7 +49,7 @@ fun OutputMeters(
         val meterColorL = if (leftPeak >= segments - 2) GainBoyColors.Play else GainBoyColors.Olive
         val meterColorR = if (rightPeak >= segments - 2) GainBoyColors.Play else GainBoyColors.Olive
         val barLeft = if (compact) 18f else 38f
-        val barWidth = size.width * if (compact) 0.53f else 0.62f
+        val barWidth = size.width * if (compact) 0.53f else 0.50f
         val rowHeight = if (compact) 8f else 20f
         val rowGap = if (compact) 4f else 8f
         val firstY = if (compact) 2f else 5f
