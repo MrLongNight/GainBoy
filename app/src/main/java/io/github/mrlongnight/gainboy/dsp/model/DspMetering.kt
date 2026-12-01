@@ -18,7 +18,6 @@ interface DspMetering {
     val outputRmsR: Float
     val shortTermLufs: Float
     val limiterGainReductionDb: Float
-    val autoLevelGainDb: Float
     val agcGainDb: Float
     val balancerGainsDb: FloatArray
     val breakFreeze: Boolean
@@ -44,7 +43,6 @@ class DspMeteringSnapshot : DspMetering {
     override var outputRmsR = 0f
     override var shortTermLufs = -120f
     override var limiterGainReductionDb = 0f
-    override var autoLevelGainDb = 0f
     override var agcGainDb = 0f
     override var breakFreeze = false
 
@@ -75,7 +73,6 @@ class DspMeteringSnapshot : DspMetering {
         outputRmsR = source.outputRmsR
         shortTermLufs = source.shortTermLufs
         limiterGainReductionDb = source.limiterGainReductionDb
-        autoLevelGainDb = source.autoLevelGainDb
         agcGainDb = source.agcGainDb
         breakFreeze = source.breakFreeze
     }
@@ -95,7 +92,6 @@ private object EmptyDspMetering : DspMetering {
     override val outputRmsR = 0f
     override val shortTermLufs = -120f
     override val limiterGainReductionDb = 0f
-    override val autoLevelGainDb = 0f
     override val agcGainDb = 0f
     override val breakFreeze = false
 }
