@@ -3,6 +3,7 @@ package io.github.mrlongnight.gainboy.dsp
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.dsp.model.freezeForHandoff
 import io.github.mrlongnight.gainboy.dsp.model.DspMeteringSnapshot
+import io.github.mrlongnight.gainboy.dsp.stages.AutoLevelStage
 import io.github.mrlongnight.gainboy.dsp.stages.DynamicBalancerStage
 import io.github.mrlongnight.gainboy.dsp.stages.LookaheadLimiterStage
 import io.github.mrlongnight.gainboy.dsp.stages.MeteringTapStage
@@ -17,6 +18,7 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     private val settings = AtomicReference(initialSettings.freezeForHandoff())
     private val staticEq = StaticEqStage()
     private val balancer = DynamicBalancerStage()
+    private val autoLevel = AutoLevelStage()
     private val agc = SidechainAgcStage()
     private val limiter = LookaheadLimiterStage()
     private val metering = MeteringTapStage()
@@ -51,6 +53,7 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
         this.channelCount = channelCount.coerceIn(1, 2)
         staticEq.configure(rate, this.channelCount)
         balancer.configure(rate, this.channelCount)
+        autoLevel.configure(rate, this.channelCount)
         agc.configure(rate, this.channelCount)
         limiter.configure(rate, this.channelCount)
         metering.configure(rate, this.channelCount)
@@ -103,19 +106,20 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
         applyGainRamp(left, right, frameCount, startPre, preGain)
         staticEq.processBlock(left, right, frameCount, p)
         balancer.processBlock(left, right, frameCount, p)
+        autoLevel.processBlock(left, right, frameCount, p)
         agc.processBlock(left, right, frameCount, p)
         val startTrim = outputTrim
         outputTrim += (dbToLinear(p.outputTrimDb) - outputTrim) * smoothing
         applyGainRamp(left, right, frameCount, startTrim, outputTrim)
         limiter.processBlock(left, right, frameCount, p)
         metering.setLimiterGainReductionDb(limiter.gainReductionDb)
-        metering.setAgcGainDb(agc.currentGainDb)
+        metering.setAgcGainDb(autoLevel.currentGainDb)
         metering.setBalancerTelemetry(balancer.gainsDb, balancer.bandKillFreeze, balancer.breakFreeze)
         metering.processBlock(left, right, frameCount, p)
     }
 
     private fun resetStages() {
-        staticEq.reset(); balancer.reset(); agc.reset(); limiter.reset()
+        staticEq.reset(); balancer.reset(); autoLevel.reset(); agc.reset(); limiter.reset()
         preGain = 1f; outputTrim = 1f
     }
 
