@@ -39,6 +39,18 @@ class AutoLevelStageTest {
     }
 
     @Test
+    fun monoInputUsesTheSameRmsReferenceAsStereo() {
+        val stage = AutoLevelStage()
+        stage.configure(48_000, 1)
+        val left = FloatArray(48_000) { 0.1f }
+        val unusedRight = FloatArray(48_000)
+
+        stage.processBlock(left, unusedRight, left.size, DspSettings())
+
+        assertTrue("mono material at -20 dBFS RMS should be raised toward -18 dBFS", stage.currentGainDb > 0f)
+    }
+
+    @Test
     fun signalsBelowNoiseGateAreNotBoosted() {
         val stage = AutoLevelStage()
         stage.configure(48_000, 1)
