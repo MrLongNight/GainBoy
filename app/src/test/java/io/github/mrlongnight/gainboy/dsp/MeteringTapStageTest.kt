@@ -129,6 +129,34 @@ class MeteringTapStageTest {
         assertTrue("Audio-thread event buffers must be reused, not allocated per emission", identities.size <= 4)
     }
 
+
+    @Test
+    fun emittedRmsPayloadDoesNotChangeWhenAudioThreadReusesItsFramePool() {
+        val stage = MeteringTapStage()
+        stage.configure(sampleRate = 48_000, channelCount = 2)
+        val left = FloatArray(2_400) { 0.25f }
+        val right = FloatArray(2_400) { 0.5f }
+
+        stage.processBlock(left, right, left.size, DspSettings())
+        val firstPublishedFrame = StereoRmsEvents.flow.replayCache.single()
+        val firstLeft = firstPublishedFrame[0]
+        val firstRight = firstPublishedFrame[1]
+
+        repeat(8) {
+            left.fill(0.75f)
+            right.fill(0.375f)
+            stage.processBlock(left, right, left.size, DspSettings())
+        }
+
+        assertEquals(
+            "An emitted frame must not be mutated by reuse of the audio-thread pool",
+            firstLeft,
+            firstPublishedFrame[0],
+            0f
+        )
+        assertEquals(firstRight, firstPublishedFrame[1], 0f)
+    }
+
     @Test
     fun resumingMeteringDoesNotReusePeaksOrSpectrumFromBeforeBackgrounding() {
         val stage = MeteringTapStage()

@@ -130,6 +130,53 @@ class AutoLevelStageTest {
         assertTrue(right.contentEquals(expectedRight))
     }
 
+
+    @Test
+    fun abruptDjBreakHoldsTheLastGainInsteadOfBeingRaisedTowardTheTarget() {
+        val stage = AutoLevelStage()
+        stage.configure(48_000, 2)
+        val left = FloatArray(480)
+        val right = FloatArray(480)
+        var firstFrame = 0
+
+        repeat(200) {
+            fillSine(left, 0.25f, firstFrame)
+            left.copyInto(right)
+            stage.processBlock(left, right, left.size, DspSettings())
+            firstFrame += left.size
+        }
+        val beatOutputRms = rms(left)
+        val heldGainDb = stage.currentGainDb
+
+        repeat(100) {
+            fillSine(left, 0.025f, firstFrame)
+            left.copyInto(right)
+            stage.processBlock(left, right, left.size, DspSettings())
+            firstFrame += left.size
+        }
+
+        assertEquals(
+            "A sudden DJ break must freeze the last music gain instead of adding boost",
+            heldGainDb,
+            stage.currentGainDb,
+            0.02f
+        )
+        assertTrue(
+            "The break must remain clearly quieter than the preceding beat",
+            rms(left) < beatOutputRms * 0.2f
+        )
+    }
+
+    private fun fillSine(values: FloatArray, amplitude: Float, firstFrame: Int) {
+        var index = 0
+        while (index < values.size) {
+            values[index] = (amplitude * kotlin.math.sin(
+                2.0 * Math.PI * 1_000.0 * (firstFrame + index) / 48_000.0
+            )).toFloat()
+            index++
+        }
+    }
+
     private fun rms(values: FloatArray): Float {
         var sum = 0.0
         values.forEach { sum += it.toDouble() * it }
