@@ -8,28 +8,13 @@ internal object PlayerUiStateMapper {
     fun merge(current: PlayerUiState, player: Player): PlayerUiState {
         val item = player.currentMediaItem
         val duration = player.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0L) ?: 0L
-        val queue = buildList {
-            var index = 0
-            while (index < player.mediaItemCount) {
-                val queued = player.getMediaItemAt(index)
-                add(
-                    QueueTrack(
-                        mediaId = queued.mediaId,
-                        title = queued.mediaMetadata.title?.toString() ?: queued.mediaId,
-                        uri = queued.localConfiguration?.uri?.toString(),
-                        durationMs = 0L
-                    )
-                )
-                index++
-            }
-        }
         return current.copy(
             trackTitle = item?.mediaMetadata?.title?.toString() ?: item?.mediaId ?: "No track selected",
             durationMs = duration,
             positionMs = player.currentPosition.coerceAtLeast(0L),
             isPlaying = player.isPlaying,
-            queueIndex = player.currentMediaItemIndex,
-            queue = queue
+            queueIndex = -1,
+            queue = emptyList()
         )
     }
 }
