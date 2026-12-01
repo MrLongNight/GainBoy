@@ -228,6 +228,32 @@ class GainBoyArchitectureAuditTest {
     }
 
     @Test
+    fun roomCachesWaveformAndLoudnessOnlyForMatchingMediaStoreFingerprints() {
+        val root = projectRoot()
+        val waveform = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioWaveformRepository.kt").readText()
+        val worker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisWorker.kt").readText()
+        val controller = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisController.kt").readText()
+        val cache = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisCacheRepository.kt").readText()
+        val entity = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisEntities.kt").readText()
+
+        assertTrue("Waveform generation must read and write Room cache entries",
+            waveform.contains("cache.waveform(uri, fingerprint, requestedBars)") &&
+                waveform.contains("cache.saveWaveform(uri, fingerprint, requestedBars, normalized)"))
+        assertTrue("Waveform cache must distinguish requested and actual peak counts",
+            entity.contains("val requestedBars: Int") && entity.contains("val barCount: Int") &&
+                cache.contains("cached.requestedBars != requestedBars"))
+        assertTrue("Worker must cache both successful and non-analyzable loudness results",
+            worker.contains("cache.saveLoudness(uri, sourceFingerprint, result)") &&
+                worker.contains("cache.saveFailure(uri, sourceFingerprint, reason)"))
+        assertTrue("Analysis controller must consult Room before scheduling WorkManager",
+            controller.indexOf("audioCache.loudnessEntry(uri)") < controller.indexOf("enqueueUniqueWork") &&
+                controller.contains("audioCache.resultFrom(cachedEntry)"))
+        assertTrue("Both analysis paths must read the source fingerprint",
+            waveform.contains("MediaStoreAudioFingerprintReader.read(context, uri)") &&
+                worker.contains("MediaStoreAudioFingerprintReader.read(applicationContext, uri)"))
+    }
+
+    @Test
     fun media3OutputBufferIsLeasedFromAFlushPreallocatedSingleSlotPool() {
         val processor = File(
             projectRoot(),

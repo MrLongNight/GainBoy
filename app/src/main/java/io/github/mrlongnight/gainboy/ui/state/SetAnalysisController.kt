@@ -7,6 +7,8 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import io.github.mrlongnight.gainboy.data.AudioAnalysisCacheRepository
+import io.github.mrlongnight.gainboy.data.MediaStoreAudioFingerprintReader
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisResult
 import io.github.mrlongnight.gainboy.worker.AnalysisFailureStore
 import io.github.mrlongnight.gainboy.worker.SetAnalysisWorker
@@ -26,15 +28,10 @@ internal class SetAnalysisController(
 ) {
     private val appContext = context.applicationContext
     private val workManager = WorkManager.getInstance(appContext)
+    private val audioCache = AudioAnalysisCacheRepository(appContext)
     private var job: Job? = null
     private var activeWorkId: UUID? = null
-    private var nextGeneration = 0L
-    private var observedUriKey: String? = null
-    private val attemptedUriKeys = HashSet<String>()
-    @Volatile private var activeGeneration = 0L
-    @Volatile private var analyzedUriKey: String? = null
-
-    fun analyze(uri: Uri?) {
+    private var nextGenera    fun analyze(uri: Uri?) {
         if (uri == null) {
             analyzedUriKey = null
             cancelJob()
@@ -43,31 +40,60 @@ internal class SetAnalysisController(
         }
 
         val requestKey = uri.toString()
-        if (AnalysisFailureStore.isNotAnalyzable(appContext, uri)) {
-            attemptedUriKeys.add(requestKey)
-            analyzedUriKey = requestKey
-            val reason = AnalysisFailureStore.reason(appContext, uri)
-            onState("Datei nicht analysierbar" + reason?.let { ": $it" }.orEmpty(), null)
-            return
-        }
-
-        analyzedUriKey = null
         cancelJob()
         attemptedUriKeys.add(requestKey)
         val requestGeneration = ++nextGeneration
         activeGeneration = requestGeneration
         analyzedUriKey = requestKey
 
-        val request = OneTimeWorkRequestBuilder<SetAnalysisWorker>()
-            .setInputData(workDataOf(SetAnalysisWorker.KEY_URI to requestKey))
-            .build()
-        activeWorkId = request.id
-        val uniqueName = "set-analysis:" + Uri.encode(requestKey)
-        workManager.enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
-
         job = scope.launch {
             try {
                 onState("Set-Analyse wird vorbereitet", null)
+                val fingerprint = MediaStoreAudioFingerprintReader.read(appContext, uri)
+                val cachedEntry = try {
+                    audioCache.loudnessEntry(uri)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+
+                if (fingerprint != null && cachedEntry != null) {
+                    if (cachedEntry.sourceFingerprint == fingerprint.cacheKey()) {
+                        if (!isCurrentRequest(requestGeneration, requestKey)) return@launch
+                        if (!cachedEntry.analyzable) {
+                            onState(
+                                "Datei nicht analysierbar: " +
+                                    (cachedEntry.errorMessage ?: "Audioformat nicht unterstützt"),
+                                null
+                            )
+                            return@launch
+                        }
+                        val cachedResult = audioCache.resultFrom(cachedEntry)
+                        if (cachedResult != null) {
+                            onState("Analyse aus Cache", cachedResult)
+                            return@launch
+                        }
+                    } else {
+                        // Source changed after a previous negative marker; allow a fresh attempt.
+                        AnalysisFailureStore.clear(appContext, uri)
+                    }
+                }
+
+                if (AnalysisFailureStore.isNotAnalyzable(appContext, uri)) {
+                    val reason = AnalysisFailureStore.reason(appContext, uri)
+                    onState("Datei nicht analysierbar" + reason?.let { ": $it" }.orEmpty(), null)
+                    return@launch
+                }
+
+                if (!isCurrentRequest(requestGeneration, requestKey)) return@launch
+                val request = OneTimeWorkRequestBuilder<SetAnalysisWorker>()
+                    .setInputData(workDataOf(SetAnalysisWorker.KEY_URI to requestKey))
+                    .build()
+                activeWorkId = request.id
+                val uniqueName = "set-analysis:" + Uri.encode(requestKey)
+                workManager.enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
+
                 val completed = workManager.getWorkInfoByIdFlow(request.id)
                     .onEach { info ->
                         if (info != null && isCurrentRequest(requestGeneration, requestKey) &&
@@ -95,6 +121,14 @@ internal class SetAnalysisController(
                 }
             } finally {
                 // A stale request must never clear the Work ID of a newer analysis.
+                if (activeGeneration == requestGeneration) {
+                    job = null
+                    activeWorkId = null
+                }
+            }
+        }
+    }
+ar the Work ID of a newer analysis.
                 if (activeGeneration == requestGeneration) {
                     job = null
                     activeWorkId = null
