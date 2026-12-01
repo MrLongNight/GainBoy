@@ -14,6 +14,8 @@ class PlayerUiArchitectureAuditTest {
 
         assertTrue("Player and Settings remain the only main destinations",
             appRoot.contains("PlayerTab.PLAYER") && appRoot.contains("PlayerTab.SETTINGS"))
+        assertTrue("The destinations are labeled Player and Settings",
+            appRoot.contains("Text(\"PLAYER\")") && appRoot.contains("Text(\"SETTINGS\")"))
         assertTrue("Deck and Rack are not navigable",
             !appRoot.contains("DECK") && !appRoot.contains("RACK"))
         assertTrue("The player combines now-playing and a direct MediaStore list",

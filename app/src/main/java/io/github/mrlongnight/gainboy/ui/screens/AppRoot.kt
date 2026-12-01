@@ -9,7 +9,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import io.github.mrlongnight.gainboy.ui.state.PlayerTab
@@ -18,7 +18,7 @@ import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
 
 @Composable
 fun AppRoot(viewModel: PlayerViewModel) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     Scaffold(
         containerColor = GainBoyColors.Background,
         bottomBar = {
@@ -27,13 +27,13 @@ fun AppRoot(viewModel: PlayerViewModel) {
                     selected = state.activeTab == PlayerTab.PLAYER,
                     onClick = { viewModel.setActiveTab(PlayerTab.PLAYER) },
                     icon = { Text("♫") },
-                    label = { Text("MUSIK") }
+                    label = { Text("PLAYER") }
                 )
                 NavigationBarItem(
                     selected = state.activeTab == PlayerTab.SETTINGS,
                     onClick = { viewModel.setActiveTab(PlayerTab.SETTINGS) },
                     icon = { Text("⚙") },
-                    label = { Text("EINSTELLUNGEN") }
+                    label = { Text("SETTINGS") }
                 )
             }
         }
