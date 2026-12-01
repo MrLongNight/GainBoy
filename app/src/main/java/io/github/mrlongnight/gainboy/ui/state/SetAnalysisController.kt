@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
-/** Keeps WorkManager analysis bound to the track and request that started it. */
+/** Keeps set analysis bound to the active track and consults the persistent cache before decoding. */
 internal class SetAnalysisController(
     context: Context,
     private val scope: CoroutineScope,
@@ -28,10 +28,16 @@ internal class SetAnalysisController(
 ) {
     private val appContext = context.applicationContext
     private val workManager = WorkManager.getInstance(appContext)
-    private val audioCache = AudioAnalysisCacheRepository(appContext)
+    private val audioCache by lazy { AudioAnalysisCacheRepository(appContext) }
     private var job: Job? = null
     private var activeWorkId: UUID? = null
-    private var nextGenera    fun analyze(uri: Uri?) {
+    private var nextGeneration = 0L
+    private var observedUriKey: String? = null
+    private val attemptedUriKeys = HashSet<String>()
+    @Volatile private var activeGeneration = 0L
+    @Volatile private var analyzedUriKey: String? = null
+
+    fun analyze(uri: Uri?) {
         if (uri == null) {
             analyzedUriKey = null
             cancelJob()
@@ -121,14 +127,6 @@ internal class SetAnalysisController(
                 }
             } finally {
                 // A stale request must never clear the Work ID of a newer analysis.
-                if (activeGeneration == requestGeneration) {
-                    job = null
-                    activeWorkId = null
-                }
-            }
-        }
-    }
-ar the Work ID of a newer analysis.
                 if (activeGeneration == requestGeneration) {
                     job = null
                     activeWorkId = null

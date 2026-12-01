@@ -248,6 +248,13 @@ class GainBoyArchitectureAuditTest {
         assertTrue("Analysis controller must consult Room before scheduling WorkManager",
             controller.indexOf("audioCache.loudnessEntry(uri)") < controller.indexOf("enqueueUniqueWork") &&
                 controller.contains("audioCache.resultFrom(cachedEntry)"))
+        assertTrue("A broken Room database must not abort waveform or worker analysis",
+            waveform.contains("AudioAnalysisCacheRepository(context)") &&
+                waveform.contains("catch (_: Exception)") &&
+                worker.contains("AudioAnalysisCacheRepository(applicationContext)") &&
+                worker.contains("cache != null"))
+        assertTrue("Analysis controller must construct Room lazily inside its guarded request",
+            controller.contains("private val audioCache by lazy"))
         assertTrue("Both analysis paths must read the source fingerprint",
             waveform.contains("MediaStoreAudioFingerprintReader.read(context, uri)") &&
                 worker.contains("MediaStoreAudioFingerprintReader.read(applicationContext, uri)"))

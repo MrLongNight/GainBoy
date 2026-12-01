@@ -35,7 +35,13 @@ class SetAnalysisWorker(
                 )
             )
 
-        val cache = AudioAnalysisCacheRepository(applicationContext)
+        val cache = try {
+            AudioAnalysisCacheRepository(applicationContext)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
         val sourceFingerprint = MediaStoreAudioFingerprintReader.read(applicationContext, uri)
         return try {
             val result = SetAudioAnalyzer().analyze(applicationContext, uri) { completed, total ->
@@ -47,7 +53,7 @@ class SetAnalysisWorker(
                 )
             }
             AnalysisFailureStore.clear(applicationContext, uri)
-            if (sourceFingerprint != null &&
+            if (cache != null && sourceFingerprint != null &&
                 MediaStoreAudioFingerprintReader.read(applicationContext, uri) == sourceFingerprint
             ) {
                 try {
@@ -78,7 +84,7 @@ class SetAnalysisWorker(
             val reason = failure.message?.take(MAX_FAILURE_MESSAGE_LENGTH)
                 ?: failure.javaClass.simpleName
             AnalysisFailureStore.markNotAnalyzable(applicationContext, uri, reason)
-            if (sourceFingerprint != null &&
+            if (cache != null && sourceFingerprint != null &&
                 MediaStoreAudioFingerprintReader.read(applicationContext, uri) == sourceFingerprint
             ) {
                 try {

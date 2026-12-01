@@ -26,10 +26,16 @@ class AudioWaveformRepository {
         requestedBars: Int = 144,
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): List<Float> = withContext(Dispatchers.IO) {
-        val cache = AudioAnalysisCacheRepository(context)
+        val cache = try {
+            AudioAnalysisCacheRepository(context)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
         val fingerprint = MediaStoreAudioFingerprintReader.read(context, uri)
         val cached = try {
-            cache.waveform(uri, fingerprint, requestedBars)
+            cache?.waveform(uri, fingerprint, requestedBars)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -86,7 +92,7 @@ class AudioWaveformRepository {
 
             val safeMaximum = maximum.coerceAtLeast(0.0001f)
             val normalized = peaks.map { (it / safeMaximum).coerceIn(0.025f, 1f) }
-            if (fingerprint != null) {
+            if (fingerprint != null && cache != null) {
                 try {
                     cache.saveWaveform(uri, fingerprint, requestedBars, normalized)
                 } catch (cancelled: CancellationException) {
