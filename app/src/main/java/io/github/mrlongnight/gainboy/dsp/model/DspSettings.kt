@@ -8,7 +8,8 @@ data class DspSettings(
     val masterBypass: Boolean = false,
     val preGainDb: Float = 0f,
     val outputTrimDb: Float = 0f,
-    val staticEq: StaticEqSettings = StaticEqSettings(),
+    val autoLevel: AutoLevelSettings = AutoLevelSettings(),
+    val staticEq: StaticEqSettings = StaticEqSettings(enabled = false),
     val dynamicBalancer: DynamicBalancerSettings = DynamicBalancerSettings(),
     val sidechainAgc: SidechainAgcSettings = SidechainAgcSettings(),
     val limiter: LookaheadLimiterSettings = LookaheadLimiterSettings()
@@ -16,6 +17,15 @@ data class DspSettings(
 
 @Serializable
 data class EqBand(val frequencyHz: Float = 1000f, val gainDb: Float = 0f, val q: Float = 0.707f, val enabled: Boolean = true)
+
+@Serializable
+data class AutoLevelSettings(
+    val enabled: Boolean = true,
+    val targetRmsDb: Float = -18f,
+    val maxBoostDb: Float = 12f,
+    val maxCutDb: Float = 9f,
+    val gateDb: Float = -56f
+)
 
 @Serializable
 data class StaticEqSettings(
