@@ -94,7 +94,7 @@ class AutoLevelStage : DspStage {
     private companion object {
         const val DEFAULT_TARGET_RMS_DB = -18f
         const val DEFAULT_MAX_BOOST_DB = 12f
-        const val DEFAULT_MAX_CUT_DB = 9f
+        const val DEFAULT_MAX_CUT_DB = 18f
         const val DEFAULT_GATE_DB = -56f
         const val DETECTOR_ATTACK_SECONDS = 0.25
         const val DETECTOR_RELEASE_SECONDS = 1.2
