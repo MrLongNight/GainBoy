@@ -1,0 +1,89 @@
+package io.github.mrlongnight.gainboy.dsp
+
+import io.github.mrlongnight.gainboy.dsp.model.AutoLevelSettings
+import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import io.github.mrlongnight.gainboy.dsp.stages.AutoLevelStage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.sqrt
+
+class AutoLevelStageTest {
+    @Test
+    fun quietMaterialReceivesBoundedFullBandBoost() {
+        val stage = AutoLevelStage()
+        stage.configure(48_000, 2)
+        val left = FloatArray(48_000) { 0.025f }
+        val right = FloatArray(48_000) { 0.025f }
+
+        stage.processBlock(left, right, left.size, DspSettings())
+
+        assertTrue("quiet source should be raised", rms(left) > 0.025f)
+        assertTrue("boost must obey its configured ceiling", stage.currentGainDb <= 12f)
+        assertTrue(stage.currentGainDb > 0f)
+        assertArrayRatio(left, right, 1f)
+    }
+
+    @Test
+    fun loudMaterialIsReducedWithoutChangingStereoBalance() {
+        val stage = AutoLevelStage()
+        stage.configure(48_000, 2)
+        val left = FloatArray(96_000) { 0.6f }
+        val right = FloatArray(96_000) { 0.3f }
+
+        stage.processBlock(left, right, left.size, DspSettings())
+
+        assertTrue("loud source should be attenuated toward the target", rms(left) < 0.6f)
+        assertTrue(stage.currentGainDb < 0f)
+        assertArrayRatio(left, right, 0.5f)
+    }
+
+    @Test
+    fun signalsBelowNoiseGateAreNotBoosted() {
+        val stage = AutoLevelStage()
+        stage.configure(48_000, 1)
+        val left = FloatArray(4_800) { 0.00001f }
+        val right = FloatArray(4_800)
+
+        stage.processBlock(left, right, left.size, DspSettings())
+
+        assertEquals(0f, stage.currentGainDb, 0f)
+        assertEquals(0.00001f, left[100], 1e-8f)
+    }
+
+    @Test
+    fun disabledLevelerLeavesSamplesUnchanged() {
+        val stage = AutoLevelStage()
+        stage.configure(48_000, 2)
+        val left = floatArrayOf(0.2f, -0.4f, 0.6f)
+        val right = floatArrayOf(-0.1f, 0.2f, -0.3f)
+        val expectedLeft = left.copyOf()
+        val expectedRight = right.copyOf()
+
+        stage.processBlock(
+            left,
+            right,
+            left.size,
+            DspSettings(autoLevel = AutoLevelSettings(enabled = false))
+        )
+
+        assertTrue(left.contentEquals(expectedLeft))
+        assertTrue(right.contentEquals(expectedRight))
+    }
+
+    private fun rms(values: FloatArray): Float {
+        var sum = 0.0
+        values.forEach { sum += it.toDouble() * it }
+        return sqrt(sum / values.size).toFloat()
+    }
+
+    private fun assertArrayRatio(left: FloatArray, right: FloatArray, ratio: Float) {
+        var i = 0
+        while (i < left.size) {
+            if (kotlin.math.abs(left[i]) > 1e-6f) {
+                assertEquals(ratio, right[i] / left[i], 1e-4f)
+            }
+            i++
+        }
+    }
+}
