@@ -103,8 +103,13 @@ class MeteringTapStageTest {
         val left = FloatArray(2_400) { 0.25f }
         val right = FloatArray(2_400) { 0.5f }
 
+        val previousPublishedFrame = StereoRmsEvents.flow.replayCache.lastOrNull()
         stage.processBlock(left, right, 1_200, DspSettings())
-        assertTrue("No event should be published before the 50 ms window is filled", StereoRmsEvents.flow.replayCache.isEmpty())
+        assertSame(
+            "No new event should be published before the 50 ms window is filled",
+            previousPublishedFrame,
+            StereoRmsEvents.flow.replayCache.lastOrNull()
+        )
 
         stage.processBlock(left, right, 1_200, DspSettings())
         val firstFrame = StereoRmsEvents.flow.replayCache.single()
