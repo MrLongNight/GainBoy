@@ -19,7 +19,8 @@ data class PlayerUiState(
     val activeTab: PlayerTab = PlayerTab.PLAYER,
     val analysisStatus: String? = null,
     val analysisResult: SetAnalysisResult? = null,
-    val isCalibrationToneActive: Boolean = false
+    val isCalibrationToneActive: Boolean = false,
+    val hasAudioPermission: Boolean = false
 )
 
 data class QueueTrack(
