@@ -27,6 +27,7 @@ fun AudioLibraryPanel(
     onRefresh: () -> Unit,
     onPlayTrack: (AudioLibraryTrack) -> Unit,
     onHideTrack: (AudioLibraryTrack) -> Unit,
+    permissionGranted: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -68,7 +69,7 @@ fun AudioLibraryPanel(
             }
             if (!state.loading && state.tracks.isEmpty() && state.error == null) {
                 item {
-                    Text("Keine Audiodateien gefunden.", color = GainBoyColors.Muted)
+                    Text(if (permissionGranted) "Keine Audiodateien gefunden." else "Audiozugriff erlauben, um Musik anzuzeigen.", color = GainBoyColors.Muted)
                 }
             }
         }
