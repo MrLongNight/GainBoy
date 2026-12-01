@@ -92,7 +92,7 @@ class AutoLevelStage : DspStage {
     private fun finiteOr(value: Float, fallback: Float): Float = if (value.isFinite()) value else fallback
 
     private companion object {
-        const val DEFAULT_TARGET_RMS_DB = -14f
+        const val DEFAULT_TARGET_RMS_DB = -15f
         const val DEFAULT_MAX_BOOST_DB = 12f
         const val DEFAULT_MAX_CUT_DB = 18f
         const val DEFAULT_GATE_DB = -56f
