@@ -257,7 +257,8 @@ class GainBoyArchitectureAuditTest {
         val database = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisDatabase.kt").readText()
 
         assertTrue("Waveform generation must read and write Room cache entries",
-            waveform.contains("cache.waveform(uri, fingerprint, requestedBars)") &&
+            (waveform.contains("cache?.waveform(uri, fingerprint, requestedBars)") ||
+                waveform.contains("cache.waveform(uri, fingerprint, requestedBars)")) &&
                 waveform.contains("cache.saveWaveform(uri, fingerprint, requestedBars, normalized)"))
         assertTrue("Waveform cache must distinguish requested and actual peak counts",
             entity.contains("@ColumnInfo(defaultValue = \"144\") val requestedBars: Int") &&
