@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -15,8 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.mrlongnight.gainboy.dsp.model.StereoRmsEvents
 import io.github.mrlongnight.gainboy.dsp.model.DspMetering
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 
 @Composable
@@ -26,6 +30,10 @@ fun OutputMeters(
     compact: Boolean = false
 ) {
     val framePulse = remember { mutableIntStateOf(0) }
+    val stereoRmsFlow = remember {
+        StereoRmsEvents.flow.map { sample -> StereoRmsValues(sample[0], sample[1]) }
+    }
+    val stereoRms by stereoRmsFlow.collectAsStateWithLifecycle(StereoRmsValues.EMPTY)
     val density = LocalDensity.current.density
     val textPaint = remember(density) {
         TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -46,8 +54,8 @@ fun OutputMeters(
         val segments = if (compact) 16 else 24
         val leftPeak = VisualizerUtils.dbToSegments(VisualizerUtils.dbFromLinear(meter.outputPeakL), segments)
         val rightPeak = VisualizerUtils.dbToSegments(VisualizerUtils.dbFromLinear(meter.outputPeakR), segments)
-        val leftRms = VisualizerUtils.dbToSegments(VisualizerUtils.dbFromLinear(meter.outputRmsL), segments)
-        val rightRms = VisualizerUtils.dbToSegments(VisualizerUtils.dbFromLinear(meter.outputRmsR), segments)
+        val leftRms = VisualizerUtils.dbToSegments(VisualizerUtils.dbFromLinear(stereoRms.left), segments)
+        val rightRms = VisualizerUtils.dbToSegments(VisualizerUtils.dbFromLinear(stereoRms.right), segments)
         val meterColorL = if (leftPeak >= segments - 2) GainBoyColors.Play else GainBoyColors.Olive
         val meterColorR = if (rightPeak >= segments - 2) GainBoyColors.Play else GainBoyColors.Olive
         val barLeft = (if (compact) 18f else 38f) * density
@@ -100,4 +108,9 @@ private fun writeNumber(value: Float, target: CharArray): Int {
     target[index++] = '.'
     target[index++] = ('0'.code + ((absolute * 10f).toInt() % 10)).toChar()
     return index
+}
+private data class StereoRmsValues(val left: Float, val right: Float) {
+    companion object {
+        val EMPTY = StereoRmsValues(0f, 0f)
+    }
 }

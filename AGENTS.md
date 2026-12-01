@@ -4,7 +4,7 @@
 - More than 400 lines is a hard failure; document a structural reason before retaining an oversized file. Split files before reaching the hard limit.
 - Everything under dsp/ is platform-independent Kotlin: no Android, Media3, Compose, or UI imports. The named exceptions are dsp/CustomDspAudioProcessor.kt (Media3 BaseAudioProcessor and minimum audio types) and dsp/SetAudioAnalyzer.kt (Android MediaExtractor/MediaCodec for sampled set decoding). Keep all other dsp/ code platform-independent.
 - Every processBlock() implementation is zero-allocation: no object/array creation, boxing, collection operations that allocate, locks, logging, or I/O. Allocate filter state, delay lines, and scratch buffers in configure().
-- Keep slow uiState separate from high-frequency meteringState. Screens and navigation must not collect/read metering values; visualizers receive provider lambda and read it only in Canvas/draw.
+- Keep slow uiState separate from high-frequency meteringState. Screens and navigation must not collect/read raw metering values; visualizer composables may collect `StereoRmsEvents` with `collectAsStateWithLifecycle()`, immediately copy the audio-thread payload into immutable UI scalar state, and read that state only inside Canvas/draw. Other detailed telemetry remains behind provider lambdas and is read only in Canvas/draw.
 - Never expose the audio thread's mutable double-buffer snapshot directly to a UI frame. Copy through the metering seqlock into preallocated UI-owned buffers before publishing to meteringState.
 - Preserve 1:1 naming correspondence between DSP stages, their UI controls/visualizers where applicable, and matching pure-JVM tests.
 - Update this routing map in the same commit whenever a file is added, moved, or removed.
@@ -19,7 +19,7 @@
 |---|---|
 | Android application entry | app/src/main/java/io/github/mrlongnight/gainboy/ui/MainActivity.kt |
 | DSP settings, auto-level contracts and immutable cross-thread snapshots | app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspSettings.kt (data contracts and freezeForHandoff) |
-| DSP metering snapshot | app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspMetering.kt |
+| DSP metering snapshot and stereo RMS event stream | app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspMetering.kt; app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/StereoRmsEvents.kt (bounded replay=1, DROP_OLDEST); app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/MeteringTapStage.kt (preallocated stereo buffers, 50 ms publication) |
 | Factory and custom presets model | app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspPresets.kt |
 | PCM conversion helpers | app/src/main/java/io/github/mrlongnight/gainboy/dsp/PcmCodec.kt (P2) |
 | DSP math | app/src/main/java/io/github/mrlongnight/gainboy/dsp/math/BiquadFilter.kt (P1a); app/src/main/java/io/github/mrlongnight/gainboy/dsp/math/FftEngine.kt (P1b) |

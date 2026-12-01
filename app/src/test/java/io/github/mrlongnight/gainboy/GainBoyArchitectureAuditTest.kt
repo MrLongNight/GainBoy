@@ -152,6 +152,22 @@ class GainBoyArchitectureAuditTest {
     }
 
     @Test
+    fun stereoRmsEventsAreBoundedPreallocatedAndCollectedOnlyByLifecycleAwareVisualizer() {
+        val root = projectRoot()
+        val events = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/StereoRmsEvents.kt").readText()
+        val stage = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/MeteringTapStage.kt").readText()
+        val visualizer = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/OutputMeters.kt").readText()
+
+        assertTrue("DSP event stream must replay its latest value", events.contains("replay = 1"))
+        assertTrue("DSP event stream must drop oldest buffered values", events.contains("BufferOverflow.DROP_OLDEST"))
+        assertTrue("Stereo RMS events must be FloatArray payloads", events.contains("MutableSharedFlow<FloatArray>"))
+        assertTrue("Audio callback must reuse a fixed FloatArray pool", stage.contains("Array(STEREO_RMS_BUFFER_COUNT) { FloatArray(2) }"))
+        assertTrue("Audio callback must publish at the configured interval", stage.contains("StereoRmsEvents.INTERVAL_MILLIS"))
+        assertTrue("Only the visualizer should lifecycle-collect high-frequency RMS events", visualizer.contains("collectAsStateWithLifecycle"))
+        assertTrue("Visualizer must copy the payload into immutable UI scalar state", visualizer.contains("StereoRmsValues(sample[0], sample[1])"))
+    }
+
+    @Test
     fun releaseSourcesContainNoDebugLoggingCalls() {
         val root = projectRoot()
         val debugCall = Regex("""(?m)^\s*(?:Log\.[dv]\s*\(|println\s*\(|Timber\.(?:d|v)\s*\()""")

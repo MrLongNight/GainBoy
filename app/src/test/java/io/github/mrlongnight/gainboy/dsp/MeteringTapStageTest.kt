@@ -1,6 +1,7 @@
 package io.github.mrlongnight.gainboy.dsp
 
 import io.github.mrlongnight.gainboy.dsp.model.DspMetering
+import io.github.mrlongnight.gainboy.dsp.model.StereoRmsEvents
 import io.github.mrlongnight.gainboy.dsp.model.DspMeteringSnapshot
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.dsp.stages.MeteringTapStage
@@ -95,6 +96,34 @@ class MeteringTapStageTest {
         assertEquals(5, first.balancerGainsDb.size)
         assertEquals(5, first.bandKillFreeze.size)
     }
+    @Test
+    fun publishesStereoRmsAfterApproximatelyFiftyMillisecondsAndReusesPreallocatedFrames() {
+        val stage = MeteringTapStage()
+        stage.configure(sampleRate = 48_000, channelCount = 2)
+        val left = FloatArray(2_400) { 0.25f }
+        val right = FloatArray(2_400) { 0.5f }
+
+        stage.processBlock(left, right, 1_200, DspSettings())
+        assertTrue("No event should be published before the 50 ms window is filled", StereoRmsEvents.flow.replayCache.isEmpty())
+
+        stage.processBlock(left, right, 1_200, DspSettings())
+        val firstFrame = StereoRmsEvents.flow.replayCache.single()
+        assertEquals(0.25f, firstFrame[0], 0.001f)
+        assertEquals(0.5f, firstFrame[1], 0.001f)
+
+        val identities = java.util.Collections.newSetFromMap(
+            java.util.IdentityHashMap<FloatArray, Boolean>()
+        )
+        identities.add(firstFrame)
+        repeat(8) {
+            stage.processBlock(left, right, left.size, DspSettings())
+            identities.add(StereoRmsEvents.flow.replayCache.single())
+        }
+
+        assertEquals("Replay keeps only the newest stereo frame", 1, StereoRmsEvents.flow.replayCache.size)
+        assertTrue("Audio-thread event buffers must be reused, not allocated per emission", identities.size <= 4)
+    }
+
     @Test
     fun resumingMeteringDoesNotReusePeaksOrSpectrumFromBeforeBackgrounding() {
         val stage = MeteringTapStage()

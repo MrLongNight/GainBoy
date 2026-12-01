@@ -4,6 +4,7 @@ import io.github.mrlongnight.gainboy.dsp.math.FftEngine
 import io.github.mrlongnight.gainboy.dsp.model.DspMetering
 import io.github.mrlongnight.gainboy.dsp.model.DspMeteringSnapshot
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import io.github.mrlongnight.gainboy.dsp.model.StereoRmsEvents
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
@@ -43,6 +44,11 @@ class MeteringTapStage : DspStage {
     private var inputPeakL = 0f; private var inputPeakR = 0f
     private var inputSumL = 0.0; private var inputSumR = 0.0
     private var inputFrames = 0
+    private val stereoRmsBuffers = Array(STEREO_RMS_BUFFER_COUNT) { FloatArray(2) }
+    private var stereoRmsBufferIndex = 0
+    private var stereoRmsWindowSumL = 0.0
+    private var stereoRmsWindowSumR = 0.0
+    private var stereoRmsWindowFrames = 0
     private var limiterGrDb = 0f
     private var agcGain = 0f
     private var balancerGains: FloatArray? = null
@@ -96,6 +102,8 @@ class MeteringTapStage : DspStage {
     }
     override fun reset() {
         inputPeakL = 0f; inputPeakR = 0f; inputSumL = 0.0; inputSumR = 0.0; inputFrames = 0
+        stereoRmsWindowSumL = 0.0; stereoRmsWindowSumR = 0.0; stereoRmsWindowFrames = 0
+        stereoRmsBufferIndex = 0
         shortTermPower = 0.0; shortTermInitialized = false
         appliedMeteringEpoch = meteringEpoch.get()
         fft.reset()
@@ -126,6 +134,7 @@ class MeteringTapStage : DspStage {
             target.inputRmsR = if (inputFrames > 0) sqrt(inputSumR / inputFrames).toFloat() else 0f
             target.outputRmsL = sqrt(sumL / frameCount).toFloat()
             target.outputRmsR = sqrt(sumR / frameCount).toFloat()
+            publishStereoRms(sumL, sumR, frameCount)
             val blockPower = (sumL + sumR) / (2.0 * frameCount)
             val smoothing = 1.0 - exp(-frameCount.toDouble() / (sampleRate * SHORT_TERM_SECONDS))
             if (!shortTermInitialized) {
@@ -161,14 +170,35 @@ class MeteringTapStage : DspStage {
         if (epoch == appliedMeteringEpoch) return
         inputPeakL = 0f; inputPeakR = 0f
         inputSumL = 0.0; inputSumR = 0.0; inputFrames = 0
+        stereoRmsWindowSumL = 0.0; stereoRmsWindowSumR = 0.0; stereoRmsWindowFrames = 0
         shortTermPower = 0.0; shortTermInitialized = false
         fft.reset()
         appliedMeteringEpoch = epoch
+    }
+
+    /** Publishes one borrowed, preallocated L/R RMS frame per approximately 50 ms of audio. */
+    private fun publishStereoRms(sumL: Double, sumR: Double, frameCount: Int) {
+        stereoRmsWindowSumL += sumL
+        stereoRmsWindowSumR += sumR
+        stereoRmsWindowFrames += frameCount
+        val framesPerEvent = (sampleRate.toLong() * StereoRmsEvents.INTERVAL_MILLIS / 1000L).toInt().coerceAtLeast(1)
+        if (stereoRmsWindowFrames < framesPerEvent) return
+
+        val frame = stereoRmsBuffers[stereoRmsBufferIndex]
+        val frames = stereoRmsWindowFrames
+        frame[0] = sqrt(stereoRmsWindowSumL / frames).toFloat()
+        frame[1] = sqrt(stereoRmsWindowSumR / frames).toFloat()
+        StereoRmsEvents.publish(frame)
+        stereoRmsBufferIndex = (stereoRmsBufferIndex + 1) % STEREO_RMS_BUFFER_COUNT
+        stereoRmsWindowSumL = 0.0
+        stereoRmsWindowSumR = 0.0
+        stereoRmsWindowFrames = 0
     }
 
     private fun finite(v: Float) = if (v.isFinite()) v else 0f
 
     private companion object {
         const val SHORT_TERM_SECONDS = 3.0
+        const val STEREO_RMS_BUFFER_COUNT = 4
     }
 }
