@@ -192,7 +192,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun stopCalibrationTone() {
         if (!_uiState.value.isCalibrationToneActive) return
-        controller?.stop()
+        controller?.clearMediaItems()
         calibrationToneUri = null
         _uiState.update { it.copy(isCalibrationToneActive = false) }
     }
@@ -302,8 +302,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (_uiState.value.isCalibrationToneActive &&
             (uriKey != calibrationToneUri || player.playbackState == Player.STATE_ENDED)
         ) {
+            val toneEnded = uriKey == calibrationToneUri && player.playbackState == Player.STATE_ENDED
             calibrationToneUri = null
             _uiState.update { it.copy(isCalibrationToneActive = false) }
+            if (toneEnded) player.clearMediaItems()
         }
         _uiState.update { PlayerUiStateMapper.merge(it, player) }
     }
