@@ -79,6 +79,8 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     /** Format configuration is outside processBlock(); all filter/scratch setup stays off the real-time path. */
     fun configure(sampleRate: Int, channelCount: Int) {
         synchronized(stageLifecycleLock) {
+            // Clear prior programme and delay state before configuring a new audio format.
+            resetStages()
             this.sampleRate = sampleRate.coerceAtLeast(8_000)
             this.channelCount = channelCount.coerceIn(1, 2)
             autoLevel.configure(this.sampleRate, this.channelCount)
