@@ -99,6 +99,48 @@ class CustomDspAudioProcessorTest {
         }
     }
 
+    @Test fun largeInputUsesFixedReusableOutputBufferWithoutDroppingFrames() {
+        DspEngineBridge.setSettings(
+            DspSettings(
+                autoLevel = AutoLevelSettings(enabled = false),
+                limiter = LookaheadLimiterSettings(enabled = false)
+            )
+        )
+        val processor = CustomDspAudioProcessor()
+        try {
+            val format = AudioProcessor.AudioFormat(48_000, 1, C.ENCODING_PCM_FLOAT)
+            assertEquals(format, processor.configure(format))
+            processor.flush()
+
+            val sourceFrames = 2_500
+            val input = ByteBuffer.allocateDirect(sourceFrames * Float.SIZE_BYTES)
+                .order(ByteOrder.nativeOrder())
+            repeat(sourceFrames) { input.putFloat(0.25f) }
+            input.flip()
+
+            var outputFrames = 0
+            var reusableOutput: ByteBuffer? = null
+            while (input.hasRemaining()) {
+                val before = input.position()
+                processor.queueInput(input)
+                val output = processor.getOutput().order(ByteOrder.nativeOrder())
+                assertTrue("each queueInput call must produce one bounded block", output.remaining() > 0)
+                assertTrue("output buffer must stay at the preallocated block capacity",
+                    output.capacity() <= 1_024 * Float.SIZE_BYTES)
+                if (reusableOutput == null) reusableOutput = output else {
+                    assertTrue("BaseAudioProcessor output storage must be reused", reusableOutput === output)
+                }
+                outputFrames += output.remaining() / Float.SIZE_BYTES
+                while (output.hasRemaining()) assertEquals(0.25f, output.float, 0f)
+                assertTrue("queueInput must advance the source buffer", input.position() > before)
+            }
+            assertEquals(sourceFrames, outputFrames)
+        } finally {
+            processor.reset()
+            DspEngineBridge.setSettings(DspSettings())
+        }
+    }
+
     @Test fun endOfStreamDrainsLookaheadSamplesAndPreservesTheTrackTail() {
         val settings = DspSettings(
             autoLevel = AutoLevelSettings(enabled = false),
