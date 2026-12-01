@@ -40,7 +40,7 @@ class DspChainTest {
 
     @Test
     fun configureResetsStagesBeforeInstallingTheNewAudioFormat() {
-        val source = File("app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt").readText()
+        val source = File(projectRoot(), "app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt").readText()
         val configureStart = source.indexOf("fun configure(sampleRate: Int, channelCount: Int) {")
         val resetStart = source.indexOf("\n    fun reset()", configureStart)
         assertTrue("DspChain.configure must be present", configureStart >= 0)
@@ -52,6 +52,15 @@ class DspChainTest {
             "Existing stage/filter/delay state must be cleared before the new format is applied",
             stageReset >= 0 && formatChange >= 0 && stageReset < formatChange
         )
+    }
+
+    private fun projectRoot(): File {
+        var current = File(System.getProperty("user.dir")).canonicalFile
+        while (!File(current, "AGENTS.md").isFile && current.parentFile != null) {
+            current = current.parentFile!!
+        }
+        check(File(current, "AGENTS.md").isFile) { "Could not locate repository root" }
+        return current
     }
 
     @Test fun masterBypassKeepsLiveMetersRunningWithoutChangingAudio() {
