@@ -50,6 +50,31 @@ object VisualizerUtils {
         }
     }
 
+    fun DrawScope.drawHorizontalSegments(
+        x: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        segmentCount: Int,
+        filledSegments: Int,
+        color: Color,
+        gap: Float = 2f
+    ) {
+        if (segmentCount <= 0) return
+        val segmentWidth = width / segmentCount
+        val filled = filledSegments.coerceIn(0, segmentCount)
+        var index = 0
+        while (index < filled) {
+            val left = x + index * segmentWidth + gap * 0.5f
+            drawRect(
+                color = color,
+                topLeft = Offset(left, top),
+                size = Size((segmentWidth - gap).coerceAtLeast(0f), height)
+            )
+            index++
+        }
+    }
+
     fun DrawScope.drawSegmentsFromRight(
         right: Float,
         top: Float,
