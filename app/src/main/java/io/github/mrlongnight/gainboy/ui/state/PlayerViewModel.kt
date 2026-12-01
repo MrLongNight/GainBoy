@@ -155,8 +155,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             Manifest.permission.READ_EXTERNAL_STORAGE
         }
         val granted = app.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        val permissionChanged = _uiState.value.hasAudioPermission != granted
         _uiState.update { it.copy(hasAudioPermission = granted) }
-        if (granted) audioLibraryController.refresh()
+        if (granted && permissionChanged) audioLibraryController.refresh()
     }
 
     fun refreshAudioLibrary() = audioLibraryController.refresh()
