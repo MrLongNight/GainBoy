@@ -60,13 +60,36 @@ class AutoLevelStageTest {
             val stage = AutoLevelStage()
             stage.configure(48_000, 2)
             val peak = Math.pow(10.0, peakLevelsDb[index] / 20.0).toFloat()
-            val left = FloatArray(96_000) { frame ->
-                (peak * kotlin.math.sin(2.0 * Math.PI * 1_000.0 * frame / 48_000.0)).toFloat()
-            }
-            val right = left.copyOf()
+            val blockFrames = 480
+            val left = FloatArray(blockFrames)
+            val right = FloatArray(blockFrames)
+            var measuredPower = 0.0
+            var measuredSamples = 0
+            var block = 0
+            while (block < 200) {
+                val firstFrame = block * blockFrames
+                var frame = 0
+                while (frame < blockFrames) {
+                    val sample = (peak * kotlin.math.sin(
+                        2.0 * Math.PI * 1_000.0 * (firstFrame + frame) / 48_000.0
+                    )).toFloat()
+                    left[frame] = sample
+                    right[frame] = sample
+                    frame++
+                }
 
-            stage.processBlock(left, right, left.size, DspSettings())
-            measuredRms[index] = rms(left)
+                stage.processBlock(left, right, blockFrames, DspSettings())
+                if (block >= 100) {
+                    frame = 0
+                    while (frame < blockFrames) {
+                        measuredPower += left[frame].toDouble() * left[frame]
+                        frame++
+                    }
+                    measuredSamples += blockFrames
+                }
+                block++
+            }
+            measuredRms[index] = sqrt(measuredPower / measuredSamples).toFloat()
             index++
         }
 
