@@ -33,7 +33,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -162,11 +161,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun refreshAudioLibrary() = audioLibraryController.refresh()
 
     fun hideAudioTrack(track: AudioLibraryTrack) {
-        viewModelScope.launch {
-            val updated = repository.hiddenAudioUris.first().toSet() + track.uri.toString()
-            audioLibraryController.setHiddenTrackUris(updated)
-            repository.saveHiddenAudioUris(updated.toList())
-        }
+        viewModelScope.launch { repository.hideAudioUri(track.uri.toString()) }
     }
 
     fun playLibraryTrack(track: AudioLibraryTrack) {
