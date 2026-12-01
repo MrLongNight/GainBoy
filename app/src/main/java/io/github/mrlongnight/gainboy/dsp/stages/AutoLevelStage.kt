@@ -17,6 +17,7 @@ class AutoLevelStage : DspStage {
     private var rmsWindowWriteIndex = 0
     private var rmsWindowFrameCount = 0
     private var rmsWindowPowerSum = 0.0
+    private var holdFrames = 96_000L
     private var envelopePower = 0.0
     private var envelopeInitialized = false
     private var gainDb = 0f
@@ -33,6 +34,7 @@ class AutoLevelStage : DspStage {
         this.channelCount = channelCount.coerceIn(1, 2)
         val windowFrames = (this.sampleRate * RMS_WINDOW_SECONDS).toInt().coerceAtLeast(1)
         if (rmsWindowPower.size != windowFrames) rmsWindowPower = FloatArray(windowFrames)
+        holdFrames = (this.sampleRate * HOLD_SECONDS).toLong().coerceAtLeast(1L)
         reset()
     }
 
@@ -94,7 +96,7 @@ class AutoLevelStage : DspStage {
             lowProgrammeFrames += frameCount.toLong()
             recoveryHoldFrames = 0L
         } else {
-            if (wasBelowProgrammeThreshold) recoveryHoldFrames = HOLD_FRAMES
+            if (wasBelowProgrammeThreshold) recoveryHoldFrames = holdFrames
             lowProgrammeFrames = 0L
             if (recoveryHoldFrames > 0L) {
                 recoveryHoldFrames = (recoveryHoldFrames - frameCount).coerceAtLeast(0L)
@@ -102,7 +104,7 @@ class AutoLevelStage : DspStage {
         }
         wasBelowProgrammeThreshold = belowProgrammeThreshold
 
-        val holdActive = (belowProgrammeThreshold && lowProgrammeFrames < HOLD_FRAMES) ||
+        val holdActive = (belowProgrammeThreshold && lowProgrammeFrames < holdFrames) ||
             (!belowProgrammeThreshold && recoveryHoldFrames > 0L)
         val startGainDb = gainDb
         if (!holdActive) {
@@ -150,7 +152,6 @@ class AutoLevelStage : DspStage {
         const val MIN_GATE_DB = -40f
         const val RMS_WINDOW_SECONDS = 0.75
         const val HOLD_SECONDS = 2.0
-        const val HOLD_FRAMES = 96_000L
         const val BREAK_FREEZE_POWER_RATIO = 0.251188643150958
         const val DETECTOR_ATTACK_SECONDS = 0.25
         const val DETECTOR_RELEASE_SECONDS = 30.0
