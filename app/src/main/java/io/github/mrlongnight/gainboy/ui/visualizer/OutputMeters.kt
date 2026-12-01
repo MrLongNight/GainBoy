@@ -39,7 +39,7 @@ fun OutputMeters(
         while (isActive) withFrameNanos { framePulse.intValue++ }
     }
 
-    Canvas(modifier.fillMaxWidth().height(if (compact) 74.dp else 150.dp)) {
+    Canvas(modifier.fillMaxWidth().height(if (compact) 82.dp else 176.dp)) {
         @Suppress("UNUSED_VARIABLE") val frame = framePulse.intValue
         val meter = meteringProvider()
         val canvas = drawContext.canvas.nativeCanvas
@@ -51,8 +51,8 @@ fun OutputMeters(
         val meterColorL = if (leftPeak >= segments - 2) GainBoyColors.Play else GainBoyColors.Olive
         val meterColorR = if (rightPeak >= segments - 2) GainBoyColors.Play else GainBoyColors.Olive
         val barLeft = (if (compact) 18f else 38f) * density
-        val barWidth = size.width * if (compact) 0.53f else 0.50f
-        val rowHeight = (if (compact) 8f else 20f) * density
+        val barWidth = size.width * if (compact) 0.53f else 0.56f
+        val rowHeight = (if (compact) 8f else 24f) * density
         val rowGap = (if (compact) 4f else 8f) * density
         val firstY = (if (compact) 2f else 5f) * density
         val row1 = firstY
@@ -80,7 +80,7 @@ fun OutputMeters(
 
         val gr = meter.limiterGainReductionDb.coerceIn(0f, 12f)
         val grSegments = (gr / 12f * 12f).toInt()
-        val grY = (if (compact) 60f else 128f) * density
+        val grY = (if (compact) 66f else 150f) * density
         canvas.drawText("GR", textX, grY + 9f * density, textPaint)
         VisualizerUtils.run {
             drawSegmentsFromRight(size.width - 3f * density, grY, size.width * 0.25f, 8f * density, 12, grSegments, GainBoyColors.Amber, 1f * density)
