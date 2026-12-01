@@ -145,7 +145,7 @@ class GainBoyArchitectureAuditTest {
         val viewModel = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt").readText()
         val screen = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/PlayerScreen.kt").readText()
         assertTrue("PlayerViewModel must own the cancellable analyzer controller", viewModel.contains("SetAnalysisController(application, viewModelScope)"))
-        assertTrue("Track changes must cancel stale analysis", viewModel.contains("setAnalysisController.onTrackChanged(currentUri)"))
+        assertTrue("Track changes must cancel stale analysis", viewModel.contains("setAnalysisController.onTrackChanged(currentUri, player.isPlaying)"))
         assertTrue("Player screen must expose set analysis", screen.contains("viewModel::analyzeCurrentSet"))
         assertTrue("Player screen must expose the one-tap trim action", screen.contains("viewModel::applyAnalysisTrim"))
         assertTrue("Applying trim must clear the result to prevent repeated application", viewModel.contains("analysisResult = null"))
