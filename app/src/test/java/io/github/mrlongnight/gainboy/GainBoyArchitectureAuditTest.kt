@@ -81,7 +81,6 @@ class GainBoyArchitectureAuditTest {
         val visualizers = listOf(
             "app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/SpectrumVisualizer.kt",
             "app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/DynamicBalancerMeter.kt",
-            "app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/OutputMeters.kt"
         )
         visualizers.forEach { relative ->
             val source = File(root, relative).readText()

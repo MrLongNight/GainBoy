@@ -56,6 +56,26 @@ class PlayerUiArchitectureAuditTest {
             viewModel.contains("playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int)"))
     }
 
+    @Test
+    fun playerStereoMeterUsesTwentyFourColorCodedSegmentsWithoutLoudnessText() {
+        val root = projectRoot()
+        val meter = source(root, "ui/visualizer/OutputMeters.kt")
+        val scale = source(root, "ui/visualizer/StereoMeterScale.kt")
+
+        assertTrue("Stereo RMS values must be collected with lifecycle awareness",
+            meter.contains("collectAsStateWithLifecycle") && meter.contains("StereoRmsEvents.flow"))
+        assertTrue("Both L and R channels render independent rows",
+            meter.contains("label = \"L\"") && meter.contains("label = \"R\""))
+        assertTrue("The display must use at least 20 segments per channel",
+            scale.contains("SEGMENT_COUNT = 24"))
+        assertTrue("The meter must distinguish green, yellow and red zones",
+            scale.contains("GREEN_SEGMENT_END = 18") && scale.contains("YELLOW_SEGMENT_END = 22") &&
+                meter.contains("MeterZone.SAFE") && meter.contains("MeterZone.WARNING") &&
+                meter.contains("MeterZone.CLIPPING"))
+        assertTrue("Legacy LUFS and AGC gain readouts must be removed",
+            !meter.contains("LUFS") && !meter.contains("GAIN dB"))
+    }
+
     private fun source(root: File, path: String): String =
         File(root, "app/src/main/java/io/github/mrlongnight/gainboy/$path").readText()
 
