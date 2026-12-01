@@ -1,11 +1,13 @@
 package io.github.mrlongnight.gainboy.dsp
 
+import io.github.mrlongnight.gainboy.dsp.model.AutoLevelSettings
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.dsp.model.EqBand
 import io.github.mrlongnight.gainboy.dsp.model.DynamicBalancerSettings
 import io.github.mrlongnight.gainboy.dsp.model.LookaheadLimiterSettings
 import io.github.mrlongnight.gainboy.dsp.model.SidechainAgcSettings
 import io.github.mrlongnight.gainboy.dsp.model.StaticEqSettings
+import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -14,6 +16,44 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DspChainTest {
+
+    @Test
+    fun gainRampsStartAtThePreviousBlockGain() {
+        val chain = DspChain(
+            DspSettings(
+                preGainDb = -6f,
+                outputTrimDb = -3f,
+                autoLevel = AutoLevelSettings(enabled = false),
+                limiter = LookaheadLimiterSettings(enabled = false)
+            )
+        )
+        chain.configure(48_000, 2)
+        val left = FloatArray(8) { 0.5f }
+        val right = left.copyOf()
+
+        chain.processBlock(left, right, left.size)
+
+        assertEquals("The first sample must use the previous block gain", 0.5f, left[0], 1e-6f)
+        assertEquals("The first stereo sample must use the previous block gain", 0.5f, right[0], 1e-6f)
+        assertTrue("The ramp should move toward the new gain over the block", left.last() < left.first())
+    }
+
+    @Test
+    fun configureResetsStagesBeforeInstallingTheNewAudioFormat() {
+        val source = File("app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt").readText()
+        val configureStart = source.indexOf("fun configure(sampleRate: Int, channelCount: Int) {")
+        val resetStart = source.indexOf("\\n    fun reset()", configureStart)
+        assertTrue("DspChain.configure must be present", configureStart >= 0)
+        assertTrue("DspChain.reset must follow configure", resetStart > configureStart)
+        val configureBody = source.substring(configureStart, resetStart)
+        val stageReset = configureBody.indexOf("resetStages()")
+        val formatChange = configureBody.indexOf("this.sampleRate =")
+        assertTrue(
+            "Existing stage/filter/delay state must be cleared before the new format is applied",
+            stageReset >= 0 && formatChange >= 0 && stageReset < formatChange
+        )
+    }
+
     @Test fun masterBypassKeepsLiveMetersRunningWithoutChangingAudio() {
         val chain = DspChain(DspSettings(masterBypass = true))
         chain.configure(48_000, 2)
