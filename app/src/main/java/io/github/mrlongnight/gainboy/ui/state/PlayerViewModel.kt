@@ -202,7 +202,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (tracks.isEmpty()) return
         importJob?.cancel()
         importJob = null
-        userSelectedQueue = true
         val items = tracks.map { it.toMediaItem() }
         queueMediaItems(items, startIndex.coerceIn(0, items.lastIndex))
         if (controller == null) pendingAutoPlay = true else controller?.play()
