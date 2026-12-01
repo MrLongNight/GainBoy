@@ -10,6 +10,7 @@
 - Update this routing map in the same commit whenever a file is added, moved, or removed.
 ## Audio-path rules
 - Configure and preallocate filter state, delay lines, and scratch buffers outside audio callbacks.
+- In `CustomDspAudioProcessor`, preallocate Media3's reusable output buffer during flush, cap each `queueInput()` output to `BLOCK_FRAMES`, and leave unconsumed input bytes for the next call; the 10 ms limiter tail must fit the same buffer.
 - No Compose, Android, Media3 UI, disk, network, or logging calls from DSP math/stages.
 - Prefer immutable settings snapshots and atomic handoff to the audio thread.
 - Master bypass must preserve the exact input samples when bypass semantics require bit-identical output.
