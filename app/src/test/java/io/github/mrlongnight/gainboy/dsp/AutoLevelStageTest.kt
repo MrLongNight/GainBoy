@@ -241,17 +241,28 @@ class AutoLevelStageTest {
     }
 
     @Test
-    fun zeroInputRemainsSilentWithoutChangingGain() {
+    fun zeroInputAfterMusicPreservesTheLastProgrammeGainAndRemainsSilent() {
         val stage = AutoLevelStage()
         stage.configure(48_000, 2)
         val left = FloatArray(480)
         val right = FloatArray(480)
+        var firstFrame = 0
+
+        repeat(200) {
+            fillSine(left, 0.25f, firstFrame)
+            left.copyInto(right)
+            stage.processBlock(left, right, left.size, DspSettings())
+            firstFrame += left.size
+        }
+        val heldGainDb = stage.currentGainDb
 
         repeat(400) {
+            left.fill(0f)
+            right.fill(0f)
             stage.processBlock(left, right, left.size, DspSettings())
         }
 
-        assertEquals(0f, stage.currentGainDb, 0f)
+        assertEquals("Silence must not move the programme gain", heldGainDb, stage.currentGainDb, 0f)
         assertEquals(0f, rms(left), 0f)
         assertEquals(0f, rms(right), 0f)
     }
