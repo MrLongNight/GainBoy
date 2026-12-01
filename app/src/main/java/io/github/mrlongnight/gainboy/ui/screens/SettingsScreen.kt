@@ -14,6 +14,9 @@ import androidx.compose.ui.unit.dp
 import io.github.mrlongnight.gainboy.ui.controls.DspModuleCard
 import io.github.mrlongnight.gainboy.ui.controls.PrecisionSlider
 import io.github.mrlongnight.gainboy.ui.controls.TactileChip
+import io.github.mrlongnight.gainboy.ui.controls.StaticEqPanel
+import io.github.mrlongnight.gainboy.ui.controls.DynamicBalancerPanel
+import io.github.mrlongnight.gainboy.ui.controls.SidechainAgcPanel
 import io.github.mrlongnight.gainboy.ui.state.PlayerUiState
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
@@ -76,6 +79,23 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                     "LEVEL dB und die Peak-Balken zeigen den Ausgangspegel; der Limiter schützt vor digitalen Übersteuerungen.",
                 color = GainBoyColors.Muted
             )
+        }
+        DspModuleCard(
+            title = "ERWEITERT (EXPERIMENTELL)",
+            enabled = settings.advancedDspEnabled,
+            onEnabledChange = { enabled ->
+                viewModel.updateDspSettings(settings.copy(advancedDspEnabled = enabled))
+            }
+        ) {
+            Text(
+                "Aktiviert optionale Klangbearbeitung. Standardmäßig bleiben diese Module vollständig inaktiv.",
+                color = GainBoyColors.Muted
+            )
+        }
+        if (settings.advancedDspEnabled) {
+            StaticEqPanel(state, viewModel)
+            DynamicBalancerPanel(state, viewModel)
+            SidechainAgcPanel(state, viewModel)
         }
         Text(
             "Der Ausgangslimiter schützt vor digitalen Spitzen. Die automatische Pegelanpassung arbeitet während der Wiedergabe.",

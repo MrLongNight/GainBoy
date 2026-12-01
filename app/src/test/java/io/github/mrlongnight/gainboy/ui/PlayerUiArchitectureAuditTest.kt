@@ -78,6 +78,25 @@ class PlayerUiArchitectureAuditTest {
             !meter.contains("LUFS") && !meter.contains("GAIN dB"))
     }
 
+    @Test
+    fun experimentalDspControlsAreHiddenUntilTheGlobalFeatureFlagIsEnabled() {
+        val root = projectRoot()
+        val settings = source(root, "ui/screens/SettingsScreen.kt")
+        val model = source(root, "dsp/model/DspSettings.kt")
+
+        assertTrue("The advanced feature flag defaults to disabled",
+            model.contains("advancedDspEnabled: Boolean = false"))
+        assertTrue("Settings expose one explicit experimental opt-in switch",
+            settings.contains("ERWEITERT (EXPERIMENTELL)") &&
+                settings.contains("settings.advancedDspEnabled") &&
+                settings.contains("advancedDspEnabled = enabled"))
+        assertTrue("The advanced panels are composed only inside the enabled branch",
+            settings.contains("if (settings.advancedDspEnabled)") &&
+                settings.contains("StaticEqPanel(state, viewModel)") &&
+                settings.contains("DynamicBalancerPanel(state, viewModel)") &&
+                settings.contains("SidechainAgcPanel(state, viewModel)"))
+    }
+
     private fun source(root: File, path: String): String =
         File(root, "app/src/main/java/io/github/mrlongnight/gainboy/$path").readText()
 
