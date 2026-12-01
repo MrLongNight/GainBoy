@@ -1,0 +1,70 @@
+package io.github.mrlongnight.gainboy.ui
+
+import java.io.File
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlayerUiArchitectureAuditTest {
+    @Test
+    fun navigationAndPlayerContainOnlyPlayerSettingsAndDirectLibrary() {
+        val root = projectRoot()
+        val appRoot = source(root, "ui/screens/AppRoot.kt")
+        val player = source(root, "ui/screens/PlayerScreen.kt")
+        val library = source(root, "ui/screens/AudioLibraryPanel.kt")
+
+        assertTrue("Player and Settings remain the only main destinations",
+            appRoot.contains("PlayerTab.PLAYER") && appRoot.contains("PlayerTab.SETTINGS"))
+        assertTrue("Deck and Rack are not navigable",
+            !appRoot.contains("DECK") && !appRoot.contains("RACK"))
+        assertTrue("The player combines now-playing and a direct MediaStore list",
+            player.contains("PlayerNowPlaying(") && player.contains("AudioLibraryPanel("))
+        assertTrue("The player must not show a Queue or file-picker CTA",
+            !player.contains("QUEUE") && !player.contains("DATEIEN / SET WÄHLEN"))
+        assertTrue("The full track list is rendered in one scrolling surface",
+            library.contains("LazyColumn") && library.contains("items(state.tracks"))
+        assertTrue("Every track has a permanent hide eye action",
+            library.contains("VisibilityOff") && library.contains("Dauerhaft ausblenden"))
+        assertTrue("Track rows display duration",
+            library.contains("formatTrackTime(track.durationMs)"))
+        assertTrue("Current track is visually distinguished",
+            library.contains("currentTrackUri") && library.contains("isCurrentTrack"))
+    }
+
+    @Test
+    fun nowPlayingUsesEmbeddedArtworkInteractiveWaveformAndMediaTransport() {
+        val root = projectRoot()
+        val artwork = source(root, "data/AudioArtworkRepository.kt")
+        val nowPlaying = source(root, "ui/screens/PlayerNowPlaying.kt")
+        val waveform = source(root, "ui/state/WaveformController.kt")
+        val viewModel = source(root, "ui/state/PlayerViewModel.kt")
+
+        assertTrue("Artwork is extracted from local embedded metadata",
+            artwork.contains("MediaMetadataRetriever") && artwork.contains("embeddedPicture"))
+        assertTrue("Album art is displayed from the decoded bitmap",
+            nowPlaying.contains("Image(") && nowPlaying.contains("artwork.bitmap"))
+        assertTrue("Waveform supports tap and drag scrubbing",
+            nowPlaying.contains("detectTapGestures") && nowPlaying.contains("detectHorizontalDragGestures"))
+        assertTrue("Waveform shows played and remaining portions",
+            nowPlaying.contains("GainBoyColors.Olive") && nowPlaying.contains("GainBoyColors.Outline"))
+        assertTrue("Player exposes previous, play/pause and next",
+            nowPlaying.contains("viewModel::previous") &&
+                nowPlaying.contains("viewModel::playPause") &&
+                nowPlaying.contains("viewModel::next"))
+        assertTrue("Waveform and artwork load on selected-track changes",
+            waveform.contains("artworkRepository.load") && viewModel.contains("waveformController.load(currentUri)"))
+        assertTrue("Library playback queues visible tracks for transport navigation",
+            viewModel.contains("playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int)"))
+    }
+
+    private fun source(root: File, path: String): String =
+        File(root, "app/src/main/java/io/github/mrlongnight/gainboy/$path").readText()
+
+    private fun projectRoot(): File {
+        var current = File(System.getProperty("user.dir")).canonicalFile
+        while (!File(current, "AGENTS.md").isFile && current.parentFile != null) {
+            current = current.parentFile
+        }
+        check(File(current, "AGENTS.md").isFile)
+        return current
+    }
+}

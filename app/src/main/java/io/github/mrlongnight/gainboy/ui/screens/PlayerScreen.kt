@@ -6,23 +6,19 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
-import androidx.compose.ui.text.font.FontFamily
-import java.util.Locale
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mrlongnight.gainboy.ui.controls.TactileChip
 import io.github.mrlongnight.gainboy.ui.state.PlayerUiState
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
-import io.github.mrlongnight.gainboy.ui.visualizer.OutputMeters
+import java.util.Locale
 
 @Composable
 fun PlayerScreen(
@@ -40,73 +36,65 @@ fun PlayerScreen(
     ) { granted ->
         viewModel.onAudioPermissionResult(granted)
     }
+    val library by viewModel.audioLibraryState.collectAsStateWithLifecycle()
+    val waveform by viewModel.waveformState.collectAsStateWithLifecycle()
+    val artwork by viewModel.artworkState.collectAsStateWithLifecycle()
 
-    Column(
-        modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Text("GAINBOY", color = GainBoyColors.Olive)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (state.trackTitle == "No track selected") "WIEDERGABE" else state.trackTitle,
-                    color = GainBoyColors.Text,
-                    maxLines = 1
+    AudioLibraryPanel(
+        state = library,
+        currentTrackUri = state.currentTrackUri,
+        onPlayTrack = { track ->
+            val startIndex = library.tracks.indexOfFirst { it.uri == track.uri }
+            if (startIndex >= 0) viewModel.playLibraryQueue(library.tracks, startIndex)
+        },
+        onHideTrack = viewModel::hideAudioTrack,
+        permissionGranted = state.hasAudioPermission,
+        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
+        headerContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("GAINBOY", color = GainBoyColors.Olive)
+                PlayerNowPlaying(
+                    state = state,
+                    waveform = waveform,
+                    artwork = artwork,
+                    viewModel = viewModel
                 )
-                Text(
-                    if (state.isPlaying) "LÄUFT" else "BEREIT",
-                    color = GainBoyColors.Muted
-                )
-            }
-            TactileChip(
-                if (state.isPlaying) "PAUSE" else "PLAY",
-                active = true,
-                play = state.isPlaying,
-                onClick = viewModel::playPause
-            )
-        }
-        OutputMeters(
-            meteringProvider = viewModel::readMeteringSnapshot,
-            modifier = Modifier.fillMaxWidth(),
-            compact = false
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TactileChip(
-                "SET ANALYSIEREN",
-                active = state.analysisResult == null,
-                onClick = viewModel::analyzeCurrentSet
-            )
-            state.analysisResult?.let { result ->
-                Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                    Text(
-                        String.format(Locale.US, "%.1f LUFS · %.1f dB Peak", result.estimatedLufs, result.peakDbfs),
-                        color = GainBoyColors.Text,
-                        fontFamily = FontFamily.Monospace
-                    )
+                if (state.analysisResult == null) {
                     TactileChip(
-                        String.format(Locale.US, "TRIM %+.1f dB ANWENDEN", result.recommendedTrimDb),
+                        "SET ANALYSIEREN",
                         active = true,
-                        onClick = viewModel::applyAnalysisTrim
+                        onClick = viewModel::analyzeCurrentSet
+                    )
+                } else {
+                    val result = state.analysisResult
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            String.format(
+                                Locale.US,
+                                "%.1f LUFS · %.1f dB Peak",
+                                result.estimatedLufs,
+                                result.peakDbfs
+                            ),
+                            color = GainBoyColors.Text
+                        )
+                        TactileChip(
+                            String.format(Locale.US, "TRIM %+.1f dB ANWENDEN", result.recommendedTrimDb),
+                            active = true,
+                            onClick = viewModel::applyAnalysisTrim
+                        )
+                    }
+                }
+                state.analysisStatus?.let { status ->
+                    Text(status, color = GainBoyColors.Muted)
+                }
+                if (!state.hasAudioPermission) {
+                    TactileChip(
+                        "MUSIKZUGRIFF ERLAUBEN",
+                        active = true,
+                        onClick = { permissionLauncher.launch(permission) }
                     )
                 }
             }
         }
-        state.analysisStatus?.let { status ->
-            Text(status, color = GainBoyColors.Muted)
-        }
-        if (!state.hasAudioPermission) {
-            TactileChip(
-                "ZUGRIFF AUF MUSIK ERLAUBEN",
-                active = true,
-                onClick = { permissionLauncher.launch(permission) }
-            )
-        }
-        AudioLibraryPanel(
-            state = viewModel.audioLibraryState.collectAsState().value,
-            onPlayTrack = viewModel::playLibraryTrack,
-            onHideTrack = viewModel::hideAudioTrack,
-            permissionGranted = state.hasAudioPermission,
-            modifier = Modifier.weight(1f)
-        )
-    }
+    )
 }

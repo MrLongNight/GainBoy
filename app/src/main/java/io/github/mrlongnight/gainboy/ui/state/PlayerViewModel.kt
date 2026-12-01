@@ -59,7 +59,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var calibrationToneUri: String? = null
     private val meteringController = PlayerMeteringController(viewModelScope) { _meteringState.value = it }
     private var importJob: Job? = null
-    private var userSelectedQueue = false
     private val mainExecutor = Executor { Handler(Looper.getMainLooper()).post(it) }
     private val controllerFuture = MediaController.Builder(
         application,
@@ -138,7 +137,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun next() { controller?.seekToNextMediaItem() }
     fun loadTracks(uris: List<Uri>) {
         if (uris.isEmpty()) return
-        userSelectedQueue = true
         importJob?.cancel()
         importJob = viewModelScope.launch {
             val resolver = getApplication<Application>().contentResolver
@@ -179,12 +177,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch { repository.hideAudioUri(track.uri.toString()) }
     }
 
-    fun playLibraryTrack(track: AudioLibraryTrack) {
-        calibrationToneUri = null
-        _uiState.update { it.copy(isCalibrationToneActive = false) }
-        playSingleItem(track.toMediaItem())
-    }
-
     fun playCalibrationTone() {
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { CalibrationToneFile.create(getApplication()) } }
@@ -206,9 +198,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         calibrationToneUri = null
         _uiState.update { it.copy(isCalibrationToneActive = false) }
     }
-    fun openAudioFolder(path: String) = audioLibraryController.openFolder(path)
-    fun showAllAudioTracks() = audioLibraryController.showAllTracks()
-    fun showAudioFolders() = audioLibraryController.showFolders()
     fun playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int) {
         if (tracks.isEmpty()) return
         importJob?.cancel()
