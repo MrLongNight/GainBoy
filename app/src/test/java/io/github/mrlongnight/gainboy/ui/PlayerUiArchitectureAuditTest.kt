@@ -83,6 +83,40 @@ class PlayerUiArchitectureAuditTest {
     }
 
     @Test
+    fun rackDynamicsExposeAllBreakFreezeAgcAndPresetParameters() {
+        val root = projectRoot()
+        val rack = source(root, "ui/screens/RackScreen.kt")
+        val balancer = source(root, "ui/controls/DynamicBalancerPanel.kt")
+        val agc = source(root, "ui/controls/SidechainAgcPanel.kt")
+        val presetBar = source(root, "ui/controls/PresetBar.kt")
+        val viewModel = source(root, "ui/state/PlayerViewModel.kt")
+
+        assertTrue("Rack connects both dynamics panels to their section selectors",
+            rack.contains("RackSection.BAL -> DynamicBalancerPanel(state, viewModel)") &&
+                rack.contains("RackSection.AGC -> SidechainAgcPanel(state, viewModel)"))
+        assertTrue("The balancer exposes five target bands and its complete time/freeze controls",
+            balancer.contains("BAND_NAMES = listOf(\"SUB\", \"LOW\", \"LOW-MID\", \"HIGH-MID\", \"HIGH\")") &&
+                balancer.contains("targetDb") && balancer.contains("strength") &&
+                balancer.contains("attackMs") && balancer.contains("releaseMs") &&
+                balancer.contains("breakFreezeThresholdDb") &&
+                balancer.contains("bandKillFreezeThresholdDb") &&
+                balancer.contains("dynamicBalancer.enabled"))
+        assertTrue("The sidechain AGC exposes loudness, RMS, HPF, boost and freeze controls",
+            agc.contains("targetLufs") && agc.contains("targetRmsDb") &&
+                agc.contains("sidechainHpfHz") && agc.contains("maxBoostDb") &&
+                agc.contains("attackMs") && agc.contains("releaseMs") &&
+                agc.contains("freezeThresholdDb") && agc.contains("sidechainAgc.enabled"))
+        assertTrue("Every parameter update is published immediately and saved debounced",
+            viewModel.contains("DspEngineBridge.setSettings(value)") &&
+                viewModel.contains("repository.saveDspSettingsDebounced(value)"))
+        assertTrue("Factory and custom presets are selectable, savable and deletable",
+            presetBar.contains("state.factoryPresets+state.customPresets") &&
+                presetBar.contains("viewModel.selectPreset(preset)") &&
+                presetBar.contains("viewModel.saveCustomPreset") &&
+                presetBar.contains("viewModel.deleteCustomPreset"))
+    }
+
+    @Test
     fun nowPlayingUsesEmbeddedArtworkInteractiveWaveformAndMediaTransport() {
         val root = projectRoot()
         val artwork = source(root, "data/AudioArtworkRepository.kt")
