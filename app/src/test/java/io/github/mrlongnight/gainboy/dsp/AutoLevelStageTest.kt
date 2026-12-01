@@ -51,6 +51,30 @@ class AutoLevelStageTest {
     }
 
     @Test
+    fun threeCalibrationLevelsConvergeToTheSameOutputRms() {
+        val peakLevelsDb = floatArrayOf(-24f, -18f, -12f)
+        val measuredRms = FloatArray(peakLevelsDb.size)
+
+        var index = 0
+        while (index < peakLevelsDb.size) {
+            val stage = AutoLevelStage()
+            stage.configure(48_000, 2)
+            val peak = Math.pow(10.0, peakLevelsDb[index] / 20.0).toFloat()
+            val left = FloatArray(96_000) { frame ->
+                (peak * kotlin.math.sin(2.0 * Math.PI * 1_000.0 * frame / 48_000.0)).toFloat()
+            }
+            val right = left.copyOf()
+
+            stage.processBlock(left, right, left.size, DspSettings())
+            measuredRms[index] = rms(left)
+            index++
+        }
+
+        assertTrue("quiet and loud calibration levels should match", kotlin.math.abs(measuredRms[0] - measuredRms[2]) < 0.002f)
+        assertTrue("middle calibration level should match", kotlin.math.abs(measuredRms[1] - measuredRms[2]) < 0.002f)
+    }
+
+    @Test
     fun signalsBelowNoiseGateAreNotBoosted() {
         val stage = AutoLevelStage()
         stage.configure(48_000, 1)
