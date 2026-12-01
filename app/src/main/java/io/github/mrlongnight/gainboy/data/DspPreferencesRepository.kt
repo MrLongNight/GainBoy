@@ -92,6 +92,18 @@ class DspPreferencesRepository(context: Context) {
         safeEdit { it[DspPreferenceKeys.hiddenAudioUris] = DspPresetSerializer.encodeTrackUris(value) }
     }
 
+    /** Atomic append prevents rapid hide actions from overwriting one another. */
+    suspend fun hideAudioUri(uri: String) {
+        safeEdit { prefs ->
+            val current = prefs[DspPreferenceKeys.hiddenAudioUris]
+                ?.let(DspPresetSerializer::decodeTrackUris)
+                ?: emptyList()
+            if (uri !in current) {
+                prefs[DspPreferenceKeys.hiddenAudioUris] = DspPresetSerializer.encodeTrackUris(current + uri)
+            }
+        }
+    }
+
     fun close() {
         if (closed) return
         closed = true
