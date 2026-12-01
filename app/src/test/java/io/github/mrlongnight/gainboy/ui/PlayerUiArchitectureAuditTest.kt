@@ -27,7 +27,7 @@ class PlayerUiArchitectureAuditTest {
                 miniPlayer.contains("viewModel::playPause") &&
                 miniPlayer.contains("viewModel::next"))
         assertTrue("Rack keeps presets, visualizer modes and all four DSP sections",
-            rack.contains("PresetBar(state,viewModel)") &&
+            rack.contains("PresetBar(state, viewModel)") &&
                 rack.contains("VisualizerMode.SPEC") &&
                 rack.contains("VisualizerMode.FIVE_BAND") &&
                 rack.contains("VisualizerMode.OUT") &&
