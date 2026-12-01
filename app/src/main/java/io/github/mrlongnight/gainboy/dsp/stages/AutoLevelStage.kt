@@ -8,6 +8,9 @@ import kotlin.math.pow
 /**
  * Stereo-linked full-band RMS leveler. It changes amplitude only: no EQ, compression curve,
  * saturation, or channel-dependent processing. Detector and gain smoothing avoid pumping.
+ *
+ * A sudden drop of at least 8 dB relative to the recent programme level is treated as a DJ break:
+ * the current gain is held and still applied, so the break stays quieter instead of being normalized.
  */
 class AutoLevelStage : DspStage {
     private var sampleRate = 48_000
@@ -60,20 +63,27 @@ class AutoLevelStage : DspStage {
         val gatePower = 10.0.pow(gateDb / 10.0)
 
         if (blockPower > gatePower) {
-            if (!envelopeInitialized) {
-                envelopePower = blockPower
-                envelopeInitialized = true
-            } else {
-                val detectorSeconds = if (blockPower > envelopePower) DETECTOR_ATTACK_SECONDS else DETECTOR_RELEASE_SECONDS
-                val detector = 1.0 - exp(-frameCount.toDouble() / (sampleRate * detectorSeconds))
-                envelopePower += (blockPower - envelopePower) * detector
-            }
-            val levelDb = (10.0 * log10(envelopePower.coerceAtLeast(1e-12))).toFloat()
-            val requestedGainDb = (targetDb - levelDb).coerceIn(-maxCutDb, maxBoostDb)
             val startGainDb = gainDb
-            val gainSeconds = if (requestedGainDb < gainDb) GAIN_ATTACK_SECONDS else GAIN_RELEASE_SECONDS
-            val gainSmoothing = 1f - exp(-frameCount.toFloat() / (sampleRate * gainSeconds))
-            gainDb += (requestedGainDb - gainDb) * gainSmoothing
+            val isDjBreak = envelopeInitialized &&
+                blockPower < envelopePower * BREAK_FREEZE_POWER_RATIO
+
+            if (!isDjBreak) {
+                if (!envelopeInitialized) {
+                    envelopePower = blockPower
+                    envelopeInitialized = true
+                } else {
+                    val detectorSeconds = if (blockPower > envelopePower) DETECTOR_ATTACK_SECONDS else DETECTOR_RELEASE_SECONDS
+                    val detector = 1.0 - exp(-frameCount.toDouble() / (sampleRate * detectorSeconds))
+                    envelopePower += (blockPower - envelopePower) * detector
+                }
+                val levelDb = (10.0 * log10(envelopePower.coerceAtLeast(1e-12))).toFloat()
+                val requestedGainDb = (targetDb - levelDb).coerceIn(-maxCutDb, maxBoostDb)
+                val gainSeconds = if (requestedGainDb < gainDb) GAIN_ATTACK_SECONDS else GAIN_RELEASE_SECONDS
+                val gainSmoothing = 1f - exp(-frameCount.toFloat() / (sampleRate * gainSeconds))
+                gainDb += (requestedGainDb - gainDb) * gainSmoothing
+            }
+
+            // Even while frozen, apply the held gain; only detector and gain movement are paused.
             val from = 10f.pow(startGainDb / 20f)
             val to = 10f.pow(gainDb / 20f)
             val step = (to - from) / frameCount
@@ -86,7 +96,7 @@ class AutoLevelStage : DspStage {
                 i++
             }
         }
-        // Below the gate, hold the previous gain and leave the signal untouched.
+        // Below the absolute gate, hold the previous gain and leave the signal untouched.
     }
 
     private fun finite(value: Float): Float = if (value.isFinite()) value else 0f
@@ -97,6 +107,7 @@ class AutoLevelStage : DspStage {
         const val DEFAULT_MAX_BOOST_DB = 12f
         const val DEFAULT_MAX_CUT_DB = 18f
         const val DEFAULT_GATE_DB = -56f
+        const val BREAK_FREEZE_POWER_RATIO = 0.15848931924611134
         const val DETECTOR_ATTACK_SECONDS = 0.25
         const val DETECTOR_RELEASE_SECONDS = 1.2
         const val GAIN_ATTACK_SECONDS = 0.22f

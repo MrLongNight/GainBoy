@@ -97,64 +97,34 @@ class MeteringTapStageTest {
         assertEquals(5, first.bandKillFreeze.size)
     }
     @Test
-    fun publishesStereoRmsAfterApproximatelyFiftyMillisecondsAndReusesPreallocatedFrames() {
+    fun publishesStableStereoRmsAndPeakSnapshotsAtTwentyFiveMillisecondIntervals() {
         val stage = MeteringTapStage()
         stage.configure(sampleRate = 48_000, channelCount = 2)
-        val left = FloatArray(2_400) { 0.25f }
-        val right = FloatArray(2_400) { 0.5f }
+        val initial = StereoRmsEvents.readLatest()
+        val left = FloatArray(1_200) { 0.25f }
+        val right = FloatArray(1_200) { 0.5f }
 
-        val previousPublishedFrame = StereoRmsEvents.flow.replayCache.lastOrNull()
-        stage.processBlock(left, right, 1_200, DspSettings())
-        assertSame(
-            "No new event should be published before the 50 ms window is filled",
-            previousPublishedFrame,
-            StereoRmsEvents.flow.replayCache.lastOrNull()
-        )
+        stage.processBlock(left, right, 600, DspSettings())
+        assertEquals(initial, StereoRmsEvents.readLatest())
 
-        stage.processBlock(left, right, 1_200, DspSettings())
-        val firstFrame = StereoRmsEvents.flow.replayCache.single()
-        assertEquals(0.25f, firstFrame[0], 0.001f)
-        assertEquals(0.5f, firstFrame[1], 0.001f)
+        stage.processBlock(left, right, 600, DspSettings())
+        val firstFrame = StereoRmsEvents.readLatest()
+        assertEquals(0.25f, firstFrame.leftRms, 0.001f)
+        assertEquals(0.5f, firstFrame.rightRms, 0.001f)
+        assertEquals(0.25f, firstFrame.leftPeak, 0.001f)
+        assertEquals(0.5f, firstFrame.rightPeak, 0.001f)
 
-        val identities = java.util.Collections.newSetFromMap(
-            java.util.IdentityHashMap<FloatArray, Boolean>()
-        )
-        identities.add(firstFrame)
-        repeat(8) {
-            stage.processBlock(left, right, left.size, DspSettings())
-            identities.add(StereoRmsEvents.flow.replayCache.single())
-        }
-
-        assertEquals("Replay keeps only the newest stereo frame", 1, StereoRmsEvents.flow.replayCache.size)
-        assertTrue("Audio-thread event buffers must be reused, not allocated per emission", identities.size <= 4)
-    }
-
-
-    @Test
-    fun emittedRmsPayloadDoesNotChangeWhenAudioThreadReusesItsFramePool() {
-        val stage = MeteringTapStage()
-        stage.configure(sampleRate = 48_000, channelCount = 2)
-        val left = FloatArray(2_400) { 0.25f }
-        val right = FloatArray(2_400) { 0.5f }
-
+        left.fill(0.75f)
+        right.fill(0.375f)
         stage.processBlock(left, right, left.size, DspSettings())
-        val firstPublishedFrame = StereoRmsEvents.flow.replayCache.single()
-        val firstLeft = firstPublishedFrame[0]
-        val firstRight = firstPublishedFrame[1]
+        val latestFrame = StereoRmsEvents.readLatest()
+        assertEquals(0.75f, latestFrame.leftRms, 0.001f)
+        assertEquals(0.375f, latestFrame.rightRms, 0.001f)
+        assertEquals(0.75f, latestFrame.leftPeak, 0.001f)
+        assertEquals(0.375f, latestFrame.rightPeak, 0.001f)
 
-        repeat(8) {
-            left.fill(0.75f)
-            right.fill(0.375f)
-            stage.processBlock(left, right, left.size, DspSettings())
-        }
-
-        assertEquals(
-            "An emitted frame must not be mutated by reuse of the audio-thread pool",
-            firstLeft,
-            firstPublishedFrame[0],
-            0f
-        )
-        assertEquals(firstRight, firstPublishedFrame[1], 0f)
+        assertEquals("A collected scalar frame stays immutable", 0.25f, firstFrame.leftRms, 0.001f)
+        assertEquals(0.5f, firstFrame.rightPeak, 0.001f)
     }
 
     @Test

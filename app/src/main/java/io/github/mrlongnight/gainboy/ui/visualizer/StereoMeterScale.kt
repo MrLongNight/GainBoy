@@ -8,16 +8,20 @@ internal enum class MeterZone {
     CLIPPING
 }
 
-/** Pure mapping from linear RMS to the three safety zones of the player meter. */
+/** Pure mapping between linear RMS/peak amplitude, dBFS and the three meter safety zones. */
 internal object StereoMeterScale {
     const val SEGMENT_COUNT = 24
     const val FLOOR_DBFS = -54f
     const val GREEN_SEGMENT_END = 18
     const val YELLOW_SEGMENT_END = 22
 
+    fun decibelsForAmplitude(amplitude: Float): Float {
+        if (!amplitude.isFinite() || amplitude <= 0f) return FLOOR_DBFS - 66f
+        return 20f * log10(amplitude)
+    }
+
     fun segmentsForRms(rms: Float): Int {
-        if (!rms.isFinite() || rms <= 0f) return 0
-        val dbfs = 20f * log10(rms)
+        val dbfs = decibelsForAmplitude(rms)
         if (dbfs <= FLOOR_DBFS) return 0
         if (dbfs >= 0f) return SEGMENT_COUNT
         return (((dbfs - FLOOR_DBFS) / -FLOOR_DBFS) * SEGMENT_COUNT)

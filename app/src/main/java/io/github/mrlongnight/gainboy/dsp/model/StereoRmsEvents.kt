@@ -1,32 +1,83 @@
 package io.github.mrlongnight.gainboy.dsp.model
 
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
+/** Immutable scalar copy of the most recent stereo output-meter window. */
+data class StereoRmsFrame(
+    val leftRms: Float,
+    val rightRms: Float,
+    val leftPeak: Float,
+    val rightPeak: Float
+) {
+    companion object {
+        val EMPTY = StereoRmsFrame(0f, 0f, 0f, 0f)
+    }
+}
+
 /**
- * Bounded, allocation-free publication surface for preallocated stereo RMS frames.
- * Emitted arrays are borrowed audio-thread buffers; consumers must copy scalar values before retaining them.
+ * Bounded notification stream plus an atomic latest-value snapshot.
+ * The audio thread only packs primitive values and emits the singleton Unit; consumers never
+ * receive a reference to a reusable mutable audio-thread array.
  */
 object StereoRmsEvents {
-    const val INTERVAL_MILLIS = 50L
+    const val INTERVAL_MILLIS = 25L
 
-    private val mutableFlow = MutableSharedFlow<FloatArray>(
+    private val latestRms = AtomicLong(packPair(0f, 0f))
+    private val latestPeak = AtomicLong(packPair(0f, 0f))
+    private val writeSequence = AtomicLong(0L)
+
+    private val mutableFlow = MutableSharedFlow<Unit>(
         replay = 1,
         extraBufferCapacity = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
-    private val warmupFrame = FloatArray(2)
 
     init {
-        // Force SharedFlow replay-buffer creation before a DSP stage can publish from its audio callback.
-        mutableFlow.tryEmit(warmupFrame)
+        // Warm the replay slot before any audio callback can signal a new meter frame.
+        mutableFlow.tryEmit(Unit)
     }
 
-    val flow: SharedFlow<FloatArray> = mutableFlow.asSharedFlow()
+    val flow: SharedFlow<Unit> = mutableFlow.asSharedFlow()
 
-    internal fun publish(preallocatedFrame: FloatArray) {
-        mutableFlow.tryEmit(preallocatedFrame)
+    /** Called by the UI collector, never by the audio callback. Returns a stable scalar snapshot. */
+    fun readLatest(): StereoRmsFrame {
+        while (true) {
+            val before = writeSequence.get()
+            if ((before and 1L) != 0L) continue
+            val rms = latestRms.get()
+            val peak = latestPeak.get()
+            val after = writeSequence.get()
+            if (before == after) {
+                return StereoRmsFrame(
+                    unpackFirst(rms),
+                    unpackSecond(rms),
+                    unpackFirst(peak),
+                    unpackSecond(peak)
+                )
+            }
+        }
     }
+
+    /** Primitive-only publication; safe for the real-time audio thread. */
+    internal fun publish(leftRms: Float, rightRms: Float, leftPeak: Float, rightPeak: Float) {
+        writeSequence.incrementAndGet()
+        latestRms.set(packPair(leftRms, rightRms))
+        latestPeak.set(packPair(leftPeak, rightPeak))
+        writeSequence.incrementAndGet()
+        mutableFlow.tryEmit(Unit)
+    }
+
+    private fun packPair(first: Float, second: Float): Long =
+        (Float.floatToRawIntBits(first).toLong() shl 32) or
+            (Float.floatToRawIntBits(second).toLong() and 0xFFFF_FFFFL)
+
+    private fun unpackFirst(packed: Long): Float =
+        Float.intBitsToFloat((packed shr 32).toInt())
+
+    private fun unpackSecond(packed: Long): Float =
+        Float.intBitsToFloat(packed.toInt())
 }

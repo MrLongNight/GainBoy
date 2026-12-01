@@ -20,6 +20,14 @@ class StereoMeterScaleTest {
     }
 
     @Test
+    fun convertsAmplitudeToNumericDbfsIncludingOverRangePeaks() {
+        assertEquals(-6.0206f, StereoMeterScale.decibelsForAmplitude(0.5f), 0.001f)
+        assertEquals(0f, StereoMeterScale.decibelsForAmplitude(1f), 0f)
+        assertEquals(6.0206f, StereoMeterScale.decibelsForAmplitude(2f), 0.001f)
+        assertEquals(-120f, StereoMeterScale.decibelsForAmplitude(0f), 0f)
+    }
+
+    @Test
     fun classifiesSafeWarningAndClippingSegmentRanges() {
         assertEquals(MeterZone.SAFE, StereoMeterScale.zoneForSegment(0))
         assertEquals(MeterZone.SAFE, StereoMeterScale.zoneForSegment(17))

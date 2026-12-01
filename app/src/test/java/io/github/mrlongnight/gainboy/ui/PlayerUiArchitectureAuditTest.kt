@@ -60,22 +60,30 @@ class PlayerUiArchitectureAuditTest {
     }
 
     @Test
-    fun playerStereoMeterUsesTwentyFourColorCodedSegmentsWithoutLoudnessText() {
+    fun playerStereoMeterShowsNumericPeakAndDbfsScaleAlongsideRmsSegments() {
         val root = projectRoot()
         val meter = source(root, "ui/visualizer/OutputMeters.kt")
         val scale = source(root, "ui/visualizer/StereoMeterScale.kt")
 
-        assertTrue("Stereo RMS values must be collected with lifecycle awareness",
-            meter.contains("collectAsStateWithLifecycle") && meter.contains("StereoRmsEvents.flow"))
+        assertTrue("Stereo meter snapshots must be collected with lifecycle awareness",
+            meter.contains("collectAsStateWithLifecycle") &&
+                meter.contains("StereoRmsEvents.flow") &&
+                meter.contains("StereoRmsEvents.readLatest()"))
         assertTrue("Both L and R channels render independent rows",
             meter.contains("label = \"L\"") && meter.contains("label = \"R\""))
-        assertTrue("The display must use at least 20 segments per channel",
-            scale.contains("SEGMENT_COUNT = 24"))
+        assertTrue("The display must use 24 RMS segments and a dBFS scale",
+            scale.contains("SEGMENT_COUNT = 24") &&
+                meter.contains("\"-54\"") && meter.contains("\"-36\"") &&
+                meter.contains("\"-18\"") && meter.contains("\"-6\"") &&
+                meter.contains("0"))
+        assertTrue("The meter must show each channel's numeric output peak",
+            meter.contains("MAX ") && meter.contains("dBFS") &&
+                scale.contains("decibelsForAmplitude"))
         assertTrue("The meter must distinguish green, yellow and red zones",
             scale.contains("GREEN_SEGMENT_END = 18") && scale.contains("YELLOW_SEGMENT_END = 22") &&
                 meter.contains("MeterZone.SAFE") && meter.contains("MeterZone.WARNING") &&
                 meter.contains("MeterZone.CLIPPING"))
-        assertTrue("Legacy LUFS and AGC gain readouts must be removed",
+        assertTrue("Legacy LUFS and AGC gain readouts must remain removed",
             !meter.contains("LUFS") && !meter.contains("GAIN dB"))
     }
 
