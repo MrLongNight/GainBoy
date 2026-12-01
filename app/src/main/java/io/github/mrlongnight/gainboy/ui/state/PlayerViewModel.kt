@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,16 +42,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     val audioLibraryState: StateFlow<AudioLibraryState> = audioLibraryController.state
     val waveformState: StateFlow<WaveformState> = waveformController.state
     val limiterLatencyUs: Long get() = DspEngineBridge.lookaheadLatencyUs()
-    private var lastWaveformUri: String? = null
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
     private val meteringUiBuffers = arrayOf(DspMeteringSnapshot(), DspMeteringSnapshot())
     private var nextMeteringUiBuffer = 0
     private val _meteringState = MutableStateFlow<DspMetering>(DspMetering.EMPTY)
     val meteringState: StateFlow<DspMetering> = _meteringState.asStateFlow()
-    private val analysisController = SetAnalysisController(application, viewModelScope) { status, result ->
-        _uiState.update { it.copy(analysisStatus = status, analysisResult = result) }
-    }
     private var controller: MediaController? = null
     private var cleared = false
     private var pendingItems: List<MediaItem> = emptyList()
@@ -59,7 +56,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var calibrationToneUri: String? = null
     private var meteringJob: Job? = null
     private var importJob: Job? = null
-    private val savedQueueRestorePolicy = SavedQueueRestorePolicy()
     private var userSelectedQueue = false
     private val mainExecutor = Executor { Handler(Looper.getMainLooper()).post(it) }
     private val controllerFuture = MediaController.Builder(
@@ -215,16 +211,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
     fun setActiveTab(tab: PlayerTab) = _uiState.update { it.copy(activeTab = tab) }
-    fun analyzeCurrentTrack() =
-        analysisController.analyze(controller?.currentMediaItem?.localConfiguration?.uri)
-    fun cancelAnalysis() = analysisController.cancel()
-    fun applyRecommendedTrim() {
-        if (_uiState.value.analysisStatus != "Analyse abgeschlossen") return
-        val trim = _uiState.value.analysisResult?.recommendedTrimDb ?: return
-        val current = _uiState.value.dspSettings
-        updateDspSettings(current.copy(preGainDb = (current.preGainDb + trim).coerceIn(-12f, 12f)))
-        _uiState.update { it.copy(analysisStatus = "Empfohlener Trim angewendet") }
-    }
     /** Call from Activity/Compose lifecycle; telemetry work stops completely when UI is backgrounded. */
     fun readMeteringSnapshot(): DspMetering = _meteringState.value
     fun setUiForeground(foreground: Boolean) {
@@ -251,7 +237,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
     override fun onCleared() {
         cleared = true
-        analysisController.clear()
         importJob?.cancel()
         importJob = null
         audioLibraryController.stop()
@@ -304,10 +289,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         ) {
             calibrationToneUri = null
             _uiState.update { it.copy(isCalibrationToneActive = false) }
-        }
-        if (uriKey != lastWaveformUri) {
-            lastWaveformUri = uriKey
-            waveformController.load(currentUri)
         }
         _uiState.update { PlayerUiStateMapper.merge(it, player) }
     }
