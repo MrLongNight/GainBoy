@@ -64,8 +64,10 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
         val frozen = value.freezeForHandoff()
         synchronized(stageLifecycleLock) {
             if (frozen.advancedDspEnabled) {
+                // Existing stages are already configured for the current format.
+                // Never reconfigure their mutable filter state from the settings
+                // publisher while processBlock() may be using those same instances.
                 ensureAdvancedStages()
-                if (configured) configureAdvancedStages()
             }
             settings.set(frozen)
         }
