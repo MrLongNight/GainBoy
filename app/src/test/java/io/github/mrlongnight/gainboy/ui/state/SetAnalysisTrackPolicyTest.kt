@@ -5,6 +5,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SetAnalysisTrackPolicyTest {
+    @Test fun automaticAnalysisStartsOnlyForAnUnseenTrackDuringPlayback() {
+        val attempted = setOf("content://audio/already-scanned")
+        assertTrue(SetAnalysisTrackPolicy.shouldAutoAnalyze("content://audio/new", true, attempted))
+        assertFalse(SetAnalysisTrackPolicy.shouldAutoAnalyze("content://audio/new", false, attempted))
+        assertFalse(SetAnalysisTrackPolicy.shouldAutoAnalyze("content://audio/already-scanned", true, attempted))
+        assertFalse(SetAnalysisTrackPolicy.shouldAutoAnalyze(null, true, attempted))
+    }
+
     @Test fun activeAnalysisIsCancelledWhenThePlayerMovesToAnotherTrack() {
         assertTrue(SetAnalysisTrackPolicy.shouldCancel("content://audio/1", "content://audio/2"))
         assertTrue(SetAnalysisTrackPolicy.shouldCancel("content://audio/1", null))
