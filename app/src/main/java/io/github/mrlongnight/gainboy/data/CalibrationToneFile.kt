@@ -7,7 +7,6 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.PI
 import kotlin.math.sin
-import kotlin.math.min
 
 /** Creates a reference WAV with three 1 kHz levels for checking playback headroom by ear. */
 object CalibrationToneFile {
