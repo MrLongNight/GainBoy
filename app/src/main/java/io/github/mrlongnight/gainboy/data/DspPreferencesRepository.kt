@@ -51,9 +51,9 @@ class DspPreferencesRepository(context: Context) {
             masterBypass = false,
             preGainDb = 0f,
             outputTrimDb = 0f,
-            staticEq = stored.staticEq.copy(enabled = false),
-            dynamicBalancer = stored.dynamicBalancer.copy(enabled = false),
-            sidechainAgc = stored.sidechainAgc.copy(enabled = false),
+            staticEq = stored.staticEq.copy(enabled = stored.advancedDspEnabled && stored.staticEq.enabled),
+            dynamicBalancer = stored.dynamicBalancer.copy(enabled = stored.advancedDspEnabled && stored.dynamicBalancer.enabled),
+            sidechainAgc = stored.sidechainAgc.copy(enabled = stored.advancedDspEnabled && stored.sidechainAgc.enabled),
             autoLevel = stored.autoLevel.copy(targetRmsDb = -15f, maxCutDb = 18f),
             limiter = stored.limiter.copy(enabled = true, ceilingDbtp = -1f, driveDb = 0f, makeupDb = 0f)
         )

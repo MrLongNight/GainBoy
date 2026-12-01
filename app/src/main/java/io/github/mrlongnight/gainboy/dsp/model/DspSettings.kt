@@ -12,7 +12,8 @@ data class DspSettings(
     val staticEq: StaticEqSettings = StaticEqSettings(enabled = false),
     val dynamicBalancer: DynamicBalancerSettings = DynamicBalancerSettings(),
     val sidechainAgc: SidechainAgcSettings = SidechainAgcSettings(),
-    val limiter: LookaheadLimiterSettings = LookaheadLimiterSettings()
+    val limiter: LookaheadLimiterSettings = LookaheadLimiterSettings(),
+    val advancedDspEnabled: Boolean = false
 )
 
 @Serializable

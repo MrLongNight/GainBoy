@@ -5,8 +5,11 @@ import io.github.mrlongnight.gainboy.dsp.model.EqBand
 import io.github.mrlongnight.gainboy.dsp.model.DynamicBalancerSettings
 import io.github.mrlongnight.gainboy.dsp.model.LookaheadLimiterSettings
 import io.github.mrlongnight.gainboy.dsp.model.SidechainAgcSettings
+import io.github.mrlongnight.gainboy.dsp.model.StaticEqSettings
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -52,8 +55,62 @@ class DspChainTest {
         assertTrue(right.all { it.isFinite() && kotlin.math.abs(it) <= ceiling })
     }
 
+    @Test
+    fun advancedStagesAreNotConstructedUntilTheFeatureIsEnabled() {
+        val chain = DspChain()
+        assertNull(advancedStage(chain, "staticEq"))
+        assertNull(advancedStage(chain, "balancer"))
+        assertNull(advancedStage(chain, "agc"))
+
+        chain.configure(48_000, 2)
+        assertNull(advancedStage(chain, "staticEq"))
+        assertNull(advancedStage(chain, "balancer"))
+        assertNull(advancedStage(chain, "agc"))
+
+        chain.updateSettings(DspSettings(advancedDspEnabled = true))
+        assertNotNull(advancedStage(chain, "staticEq"))
+        assertNotNull(advancedStage(chain, "balancer"))
+        assertNotNull(advancedStage(chain, "agc"))
+    }
+
+    @Test
+    fun advancedSettingsHaveNoAudioEffectWhileTheGlobalFeatureFlagIsOff() {
+        val standard = DspChain(DspSettings())
+        val disabledAdvanced = DspChain(
+            DspSettings(
+                staticEq = StaticEqSettings(enabled = true, subBassShelfDb = 9f),
+                dynamicBalancer = DynamicBalancerSettings(enabled = true, targetDb = listOf(6f, 4f, 2f, -2f, -4f)),
+                sidechainAgc = SidechainAgcSettings(enabled = true, maxBoostDb = 12f),
+                advancedDspEnabled = false
+            )
+        )
+        standard.configure(48_000, 2)
+        disabledAdvanced.configure(48_000, 2)
+
+        val inputLeft = FloatArray(4_096) { (it % 127 - 63) / 90f }
+        val inputRight = FloatArray(4_096) { (it % 89 - 44) / 80f }
+        val standardLeft = inputLeft.copyOf()
+        val standardRight = inputRight.copyOf()
+        val disabledLeft = inputLeft.copyOf()
+        val disabledRight = inputRight.copyOf()
+        standard.processBlock(standardLeft, standardRight, standardLeft.size)
+        disabledAdvanced.processBlock(disabledLeft, disabledRight, disabledLeft.size)
+
+        assertArrayEquals(standardLeft, disabledLeft, 0f)
+        assertArrayEquals(standardRight, disabledRight, 0f)
+        assertNull(advancedStage(disabledAdvanced, "staticEq"))
+        assertNull(advancedStage(disabledAdvanced, "balancer"))
+        assertNull(advancedStage(disabledAdvanced, "agc"))
+    }
+
     @Test fun completeDynamicPipelineProducesFiniteAudioAndMetering() {
-        val chain = DspChain(DspSettings(dynamicBalancer = DynamicBalancerSettings(enabled = true), sidechainAgc = SidechainAgcSettings(enabled = true)))
+        val chain = DspChain(
+            DspSettings(
+                advancedDspEnabled = true,
+                dynamicBalancer = DynamicBalancerSettings(enabled = true),
+                sidechainAgc = SidechainAgcSettings(enabled = true)
+            )
+        )
         chain.configure(48000, 2)
         val left = FloatArray(8192) { (it % 97 - 48) / 100f }; val right = left.copyOf()
         chain.processBlock(left, right, left.size)
@@ -122,4 +179,6 @@ class DspChainTest {
         assertEquals(0L, chain.lookaheadLatencyUs)
     }
 
+    private fun advancedStage(chain: DspChain, name: String): Any? =
+        chain.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(chain)
 }

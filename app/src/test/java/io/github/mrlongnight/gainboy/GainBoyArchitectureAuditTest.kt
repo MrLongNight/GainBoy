@@ -186,6 +186,21 @@ class GainBoyArchitectureAuditTest {
     }
 
     @Test
+    fun advancedDspStagesRequireExplicitOptInAndAreCreatedOutsideAudioProcessing() {
+        val root = projectRoot()
+        val settings = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspSettings.kt").readText()
+        val chain = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt").readText()
+        val repository = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/DspPreferencesRepository.kt").readText()
+
+        assertTrue("Advanced DSP is disabled by default", settings.contains("advancedDspEnabled: Boolean = false"))
+        assertTrue("Advanced processors are nullable and lazy", chain.contains("private var staticEq: StaticEqStage? = null") && chain.contains("private var balancer: DynamicBalancerStage? = null") && chain.contains("private var agc: SidechainAgcStage? = null"))
+        assertTrue("Advanced stages are created only from the opt-in settings path", chain.contains("if (frozen.advancedDspEnabled)") && chain.contains("ensureAdvancedStages()"))
+        assertTrue("The real-time callback gates advanced processing with the feature flag", chain.contains("if (current.advancedDspEnabled)"))
+        assertTrue("The default path always retains Auto-Loudness and Limiter", chain.contains("autoLevel.processBlock(left, right, frameCount, current)") && chain.contains("limiter.processBlock(left, right, frameCount, current)"))
+        assertTrue("Persisted child enable flags remain subordinate to the global advanced flag", repository.contains("stored.advancedDspEnabled && stored.staticEq.enabled") && repository.contains("stored.advancedDspEnabled && stored.dynamicBalancer.enabled") && repository.contains("stored.advancedDspEnabled && stored.sidechainAgc.enabled"))
+    }
+
+    @Test
     fun releaseSourcesContainNoDebugLoggingCalls() {
         val root = projectRoot()
         val debugCall = Regex("""(?m)^\s*(?:Log\.[dv]\s*\(|println\s*\(|Timber\.(?:d|v)\s*\()""")

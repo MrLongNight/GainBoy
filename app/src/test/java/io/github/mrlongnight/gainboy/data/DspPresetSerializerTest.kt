@@ -34,6 +34,7 @@ class DspPresetSerializerTest {
                 sidechainHpfHz = 180f, maxBoostDb = 8f, attackMs = 400f,
                 releaseMs = 1800f, freezeThresholdDb = -52f
             ),
+            advancedDspEnabled = true,
             limiter = LookaheadLimiterSettings(
                 enabled = false, ceilingDbtp = -1.5f, driveDb = 2f,
                 makeupDb = 1f, lookaheadMs = 4f, releaseMs = 95f
@@ -56,6 +57,7 @@ class DspPresetSerializerTest {
         val decoded = DspPresetSerializer.decodeSettings("""{"preGainDb":2.0,"futureSetting":true}""")
         assertEquals(2f, decoded.preGainDb, 0f)
         assertFalse(decoded.masterBypass)
+        assertFalse("Missing advanced opt-in fields default to off", decoded.advancedDspEnabled)
     }
 
     @Test fun corruptJsonFallsBackToDefaults() {

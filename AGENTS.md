@@ -18,7 +18,7 @@
 | Responsibility | Exact source files |
 |---|---|
 | Android application entry | app/src/main/java/io/github/mrlongnight/gainboy/ui/MainActivity.kt |
-| DSP settings, auto-level contracts and immutable cross-thread snapshots | app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspSettings.kt (data contracts and freezeForHandoff) |
+| DSP settings, auto-level contracts and immutable cross-thread snapshots | app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspSettings.kt (data contracts, advancedDspEnabled opt-in and freezeForHandoff) |
 | DSP metering snapshot and stereo RMS event stream | app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspMetering.kt; app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/StereoRmsEvents.kt (bounded replay=1, DROP_OLDEST); app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/MeteringTapStage.kt (preallocated stereo buffers, 50 ms publication) |
 | Factory and custom presets model | app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspPresets.kt |
 | PCM conversion helpers | app/src/main/java/io/github/mrlongnight/gainboy/dsp/PcmCodec.kt (P2) |
@@ -30,7 +30,7 @@
 | Sidechain AGC stage and controls | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/SidechainAgcStage.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/SidechainAgcPanel.kt (P1b/P4b) |
 | Full-band automatic loudness leveling | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/AutoLevelStage.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/AutoLevelStageTest.kt (transparent stereo-linked RMS gain only) |
 | Metering tap stage | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/MeteringTapStage.kt (P1a/P1b) |
-| DSP chain/orchestration | app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt (P1a/P1b) |
+| DSP chain/orchestration | app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt (default Auto-Loudness → Lookahead Limiter; Static EQ, Dynamic Balancer and Sidechain AGC lazily configured only after advancedDspEnabled opt-in) |
 | Media3 DSP adapter | app/src/main/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessor.kt (P2; only DSP platform-import exception) |
 | Playback service and engine bridge | app/src/main/java/io/github/mrlongnight/gainboy/service/PlaybackService.kt; app/src/main/java/io/github/mrlongnight/gainboy/service/DspEngineBridge.kt (P2) |
 | Preferences and serialization | app/src/main/java/io/github/mrlongnight/gainboy/data/DspPreferenceKeys.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/DspPresetSerializer.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/DspPreferencesRepository.kt (P3; hidden audio URI persistence) |

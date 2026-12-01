@@ -1,8 +1,8 @@
 package io.github.mrlongnight.gainboy.dsp
 
+import io.github.mrlongnight.gainboy.dsp.model.DspMeteringSnapshot
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.dsp.model.freezeForHandoff
-import io.github.mrlongnight.gainboy.dsp.model.DspMeteringSnapshot
 import io.github.mrlongnight.gainboy.dsp.stages.AutoLevelStage
 import io.github.mrlongnight.gainboy.dsp.stages.DynamicBalancerStage
 import io.github.mrlongnight.gainboy.dsp.stages.LookaheadLimiterStage
@@ -16,19 +16,30 @@ import kotlin.math.pow
 /** Single-owner audio-thread orchestrator. Publish immutable settings from any thread. */
 class DspChain(initialSettings: DspSettings = DspSettings()) {
     private val settings = AtomicReference(initialSettings.freezeForHandoff())
-    private val staticEq = StaticEqStage()
-    private val balancer = DynamicBalancerStage()
+    private val stageLifecycleLock = Any()
+    private var staticEq: StaticEqStage? = null
+    private var balancer: DynamicBalancerStage? = null
     private val autoLevel = AutoLevelStage()
-    private val agc = SidechainAgcStage()
+    private var agc: SidechainAgcStage? = null
     private val limiter = LookaheadLimiterStage()
     private val metering = MeteringTapStage()
-    private var channelCount = 2
-    private var sampleRate = 48000
+    private val neutralBalancerGains = FloatArray(5)
+    private val neutralBalancerFreeze = BooleanArray(5)
+    @Volatile private var sampleRate = 48_000
+    @Volatile private var channelCount = 2
+    private var configured = false
+    private var advancedEnabledOnAudioThread = false
     private var preGain = 1f
     private var outputTrim = 1f
     private var bypassed = false
     /** Snapshot used by the last audio block; EOS padding must use the same DSP configuration. */
     private var lastProcessedSettings = settings.get()
+
+    init {
+        if (initialSettings.advancedDspEnabled) {
+            synchronized(stageLifecycleLock) { ensureAdvancedStages() }
+        }
+    }
 
     /** Exact number of delayed frames held by the limiter after the most recently processed audio block. */
     val lookaheadLatencySamples: Int
@@ -37,28 +48,50 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     /** Latency added by the lookahead limiter for the currently published settings; zero while it is inactive. */
     val lookaheadLatencyUs: Long
         get() {
-            val p = settings.get()
-            return if (p.masterBypass || !p.limiter.enabled) 0L else limiter.latencyUsFor(p.limiter.lookaheadMs)
+            val current = settings.get()
+            return if (current.masterBypass || !current.limiter.enabled) {
+                0L
+            } else {
+                limiter.latencyUsFor(current.limiter.lookaheadMs)
+            }
         }
 
-    fun updateSettings(value: DspSettings) { settings.set(value.freezeForHandoff()) }
+    /**
+     * Advanced processors are allocated/configured on the settings/configuration thread,
+     * before the enabled settings snapshot is published to the audio thread.
+     */
+    fun updateSettings(value: DspSettings) {
+        val frozen = value.freezeForHandoff()
+        synchronized(stageLifecycleLock) {
+            if (frozen.advancedDspEnabled) {
+                ensureAdvancedStages()
+                if (configured) configureAdvancedStages()
+            }
+            settings.set(frozen)
+        }
+    }
+
     fun currentSettings(): DspSettings = settings.get()
-    fun setMeteringActive(active: Boolean) { metering.setMeteringEnabled(active) }
+    fun setMeteringActive(active: Boolean) = metering.setMeteringEnabled(active)
     fun readMeteringSnapshot(): MeteringTapStage.Snapshot = metering.readSnapshot()
     fun copyMeteringSnapshotTo(destination: DspMeteringSnapshot) = metering.copySnapshotTo(destination)
 
+    /** Format configuration is outside processBlock(); all filter/scratch setup stays off the real-time path. */
     fun configure(sampleRate: Int, channelCount: Int) {
-        val rate = sampleRate.coerceAtLeast(8000)
-        this.sampleRate = rate
-        this.channelCount = channelCount.coerceIn(1, 2)
-        staticEq.configure(rate, this.channelCount)
-        balancer.configure(rate, this.channelCount)
-        autoLevel.configure(rate, this.channelCount)
-        agc.configure(rate, this.channelCount)
-        limiter.configure(rate, this.channelCount)
-        metering.configure(rate, this.channelCount)
-        preGain = 1f; outputTrim = 1f
-        bypassed = false
+        synchronized(stageLifecycleLock) {
+            this.sampleRate = sampleRate.coerceAtLeast(8_000)
+            this.channelCount = channelCount.coerceIn(1, 2)
+            autoLevel.configure(this.sampleRate, this.channelCount)
+            limiter.configure(this.sampleRate, this.channelCount)
+            metering.configure(this.sampleRate, this.channelCount)
+            if (settings.get().advancedDspEnabled) ensureAdvancedStages()
+            configureAdvancedStages()
+            configured = true
+            preGain = 1f
+            outputTrim = 1f
+            bypassed = false
+            advancedEnabledOnAudioThread = false
+        }
     }
 
     fun reset() {
@@ -85,59 +118,117 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
         left: FloatArray,
         right: FloatArray,
         frameCount: Int,
-        p: DspSettings
+        current: DspSettings
     ) {
-        lastProcessedSettings = p
-        if (p.masterBypass) {
-            // Bit-identical pass-through. Clear DSP memory once, but keep the input/output meters live.
-            if (!bypassed) { resetStages(); bypassed = true }
+        lastProcessedSettings = current
+        if (current.masterBypass) {
+            if (!bypassed) {
+                resetStages()
+                bypassed = true
+            }
             metering.captureInput(left, right, frameCount)
             metering.setLimiterGainReductionDb(0f)
             metering.setAgcGainDb(0f)
-            metering.setBalancerTelemetry(balancer.gainsDb, balancer.bandKillFreeze, balancer.breakFreeze)
-            metering.processBlock(left, right, frameCount, p)
+            publishBalancerTelemetry(current.advancedDspEnabled)
+            metering.processBlock(left, right, frameCount, current)
             return
         }
+
         bypassed = false
+        updateAdvancedAudioThreadState(current.advancedDspEnabled)
         metering.captureInput(left, right, frameCount)
         val smoothing = 1f - exp(-frameCount.toFloat() / (sampleRate * GAIN_SMOOTHING_SECONDS))
         val startPre = preGain
-        preGain += (dbToLinear(p.preGainDb) - preGain) * smoothing
+        preGain += (dbToLinear(current.preGainDb) - preGain) * smoothing
         applyGainRamp(left, right, frameCount, startPre, preGain)
-        staticEq.processBlock(left, right, frameCount, p)
-        balancer.processBlock(left, right, frameCount, p)
-        autoLevel.processBlock(left, right, frameCount, p)
-        agc.processBlock(left, right, frameCount, p)
+
+        if (current.advancedDspEnabled) {
+            staticEq?.processBlock(left, right, frameCount, current)
+            balancer?.processBlock(left, right, frameCount, current)
+        }
+        autoLevel.processBlock(left, right, frameCount, current)
+        if (current.advancedDspEnabled) agc?.processBlock(left, right, frameCount, current)
+
         val startTrim = outputTrim
-        outputTrim += (dbToLinear(p.outputTrimDb) - outputTrim) * smoothing
+        outputTrim += (dbToLinear(current.outputTrimDb) - outputTrim) * smoothing
         applyGainRamp(left, right, frameCount, startTrim, outputTrim)
-        limiter.processBlock(left, right, frameCount, p)
+        limiter.processBlock(left, right, frameCount, current)
+
         metering.setLimiterGainReductionDb(limiter.gainReductionDb)
         metering.setAgcGainDb(autoLevel.currentGainDb)
-        metering.setBalancerTelemetry(balancer.gainsDb, balancer.bandKillFreeze, balancer.breakFreeze)
-        metering.processBlock(left, right, frameCount, p)
+        publishBalancerTelemetry(current.advancedDspEnabled)
+        metering.processBlock(left, right, frameCount, current)
+    }
+
+    private fun updateAdvancedAudioThreadState(enabled: Boolean) {
+        if (enabled == advancedEnabledOnAudioThread) return
+        if (enabled) {
+            staticEq?.reset()
+            balancer?.reset()
+            agc?.reset()
+        }
+        advancedEnabledOnAudioThread = enabled
+    }
+
+    private fun publishBalancerTelemetry(advancedEnabled: Boolean) {
+        val activeBalancer = if (advancedEnabled) balancer else null
+        metering.setBalancerTelemetry(
+            activeBalancer?.gainsDb ?: neutralBalancerGains,
+            activeBalancer?.bandKillFreeze ?: neutralBalancerFreeze,
+            activeBalancer?.breakFreeze ?: false
+        )
+    }
+
+    /** Creates all advanced modules once, only after an explicit opt-in settings snapshot. */
+    private fun ensureAdvancedStages() {
+        if (staticEq != null) return
+        val newStaticEq = StaticEqStage()
+        val newBalancer = DynamicBalancerStage()
+        val newAgc = SidechainAgcStage()
+        if (configured) {
+            newStaticEq.configure(sampleRate, channelCount)
+            newBalancer.configure(sampleRate, channelCount)
+            newAgc.configure(sampleRate, channelCount)
+        }
+        staticEq = newStaticEq
+        balancer = newBalancer
+        agc = newAgc
+    }
+
+    private fun configureAdvancedStages() {
+        staticEq?.configure(sampleRate, channelCount)
+        balancer?.configure(sampleRate, channelCount)
+        agc?.configure(sampleRate, channelCount)
     }
 
     private fun resetStages() {
-        staticEq.reset(); balancer.reset(); autoLevel.reset(); agc.reset(); limiter.reset()
-        preGain = 1f; outputTrim = 1f
+        staticEq?.reset()
+        balancer?.reset()
+        autoLevel.reset()
+        agc?.reset()
+        limiter.reset()
+        preGain = 1f
+        outputTrim = 1f
+        advancedEnabledOnAudioThread = false
     }
 
     /** Linear per-sample ramp so block-rate gain changes never produce zipper steps. */
     private fun applyGainRamp(left: FloatArray, right: FloatArray, frameCount: Int, from: Float, to: Float) {
         val step = (to - from) / frameCount
-        var g = from
-        var i = 0
-        while (i < frameCount) {
-            g += step
-            left[i] = finite(left[i] * g)
-            if (channelCount > 1) right[i] = finite(right[i] * g)
-            i++
+        var gain = from
+        var index = 0
+        while (index < frameCount) {
+            gain += step
+            left[index] = finite(left[index] * gain)
+            if (channelCount > 1) right[index] = finite(right[index] * gain)
+            index++
         }
     }
 
-    private fun dbToLinear(db: Float) = 10f.pow((if (db.isFinite()) db else 0f).coerceIn(-48f, 24f) / 20f)
-    private fun finite(v: Float) = if (v.isFinite()) v else 0f
+    private fun dbToLinear(db: Float) =
+        10f.pow((if (db.isFinite()) db else 0f).coerceIn(-48f, 24f) / 20f)
+
+    private fun finite(value: Float) = if (value.isFinite()) value else 0f
 
     private companion object {
         const val GAIN_SMOOTHING_SECONDS = 0.02f
