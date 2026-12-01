@@ -130,7 +130,6 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
             }
             metering.captureInput(left, right, frameCount)
             metering.setLimiterGainReductionDb(0f)
-            metering.setAutoLevelGainDb(0f)
             metering.setAgcGainDb(0f)
             publishBalancerTelemetry(current.advancedDspEnabled)
             metering.processBlock(left, right, frameCount, current)
@@ -158,8 +157,7 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
         limiter.processBlock(left, right, frameCount, current)
 
         metering.setLimiterGainReductionDb(limiter.gainReductionDb)
-        metering.setAutoLevelGainDb(autoLevel.currentGainDb)
-        metering.setAgcGainDb(if (current.advancedDspEnabled) agc?.currentGainDb ?: 0f else 0f)
+        metering.setAgcGainDb(autoLevel.currentGainDb)
         publishBalancerTelemetry(current.advancedDspEnabled)
         metering.processBlock(left, right, frameCount, current)
     }
