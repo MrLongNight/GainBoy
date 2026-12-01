@@ -19,6 +19,7 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
     private var encoding = C.ENCODING_INVALID
     private var bytesPerSample = 0
     private var bytesPerFrame = 0
+    private var sampleRate = 48000
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         val valid = inputAudioFormat.encoding == C.ENCODING_PCM_16BIT ||
@@ -28,6 +29,7 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
             return AudioProcessor.AudioFormat.NOT_SET
         }
         channels = inputAudioFormat.channelCount
+        sampleRate = inputAudioFormat.sampleRate
         encoding = inputAudioFormat.encoding
         bytesPerSample = if (encoding == C.ENCODING_PCM_16BIT) 2 else 4
         bytesPerFrame = bytesPerSample * channels
@@ -50,13 +52,16 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
                 pendingFrameReady = true
             }
 
-            val completeFrames = inputBuffer.remaining() / bytesPerFrame
-            val outputFrames = completeFrames + if (pendingFrameReady) 1 else 0
+            val availableFrames = inputBuffer.remaining() / bytesPerFrame
+            val blockCapacity = BLOCK_FRAMES - if (pendingFrameReady) 1 else 0
+            val framesToProcess = minOf(availableFrames, blockCapacity)
+            val outputFrames = framesToProcess + if (pendingFrameReady) 1 else 0
             if (outputFrames == 0) {
                 while (inputBuffer.hasRemaining()) pendingBytes[pendingCount++] = inputBuffer.get()
                 return
             }
 
+            // BaseAudioProcessor reuses this direct buffer. The frame cap keeps its capacity fixed.
             val output = replaceOutputBuffer(outputFrames * bytesPerFrame).order(ByteOrder.nativeOrder())
             if (pendingFrameReady) {
                 pendingFrame.clear()
@@ -68,7 +73,7 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
                 pendingCount = 0
             }
 
-            var remaining = completeFrames
+            var remaining = framesToProcess
             while (remaining > 0) {
                 val frames = minOf(remaining, BLOCK_FRAMES)
                 if (encoding == C.ENCODING_PCM_16BIT) {
@@ -95,8 +100,11 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
                 remaining -= frames
             }
 
-            pendingCount = 0
-            while (inputBuffer.hasRemaining()) pendingBytes[pendingCount++] = inputBuffer.get()
+            // Only retain a trailing partial frame after all complete frames in this input were consumed.
+            if (framesToProcess == availableFrames) {
+                pendingCount = 0
+                while (inputBuffer.hasRemaining()) pendingBytes[pendingCount++] = inputBuffer.get()
+            }
             output.flip()
         } finally {
             inputBuffer.order(oldOrder)
@@ -132,7 +140,23 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
         pendingCount = 0
         chain.reset()
         chain.setMeteringActive(DspEngineBridge.isMeteringActive())
+        preallocateOutputBuffer()
     }
+
+    /**
+     * Allocate Media3's reusable output buffer before audio starts. BaseAudioProcessor retains
+     * the capacity after getOutput(), so queueInput() and the limiter's EOS drain reuse it.
+     */
+    private fun preallocateOutputBuffer() {
+        if (bytesPerFrame <= 0) return
+        val maxDrainFrames = channelsSampleRateForDrain()
+        val capacityFrames = maxOf(BLOCK_FRAMES, maxDrainFrames)
+        val buffer = replaceOutputBuffer(capacityFrames * bytesPerFrame)
+        buffer.position(buffer.limit())
+        super.getOutput() // Return the empty buffer while retaining BaseAudioProcessor's allocation.
+    }
+
+    private fun channelsSampleRateForDrain(): Int = (sampleRate / 100).coerceAtLeast(1)
 
     override fun onReset() {
         pendingCount = 0
