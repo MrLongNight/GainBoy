@@ -42,6 +42,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val waveformController = WaveformController(application, viewModelScope)
     val audioLibraryState: StateFlow<AudioLibraryState> = audioLibraryController.state
     val waveformState: StateFlow<WaveformState> = waveformController.state
+    val artworkState: StateFlow<ArtworkState> = waveformController.artworkState
     val limiterLatencyUs: Long get() = DspEngineBridge.lookaheadLatencyUs()
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -215,6 +216,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         userSelectedQueue = true
         val items = tracks.map { it.toMediaItem() }
         queueMediaItems(items, startIndex.coerceIn(0, items.lastIndex))
+        if (controller == null) pendingAutoPlay = true else controller?.play()
         viewModelScope.launch { repository.saveLastTrackUris(tracks.map { it.uri.toString() }) }
     }
     fun updateDspSettings(value: DspSettings) {
@@ -287,6 +289,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private fun updatePlayerUi() {
         val player = controller ?: return
         val currentUri = player.currentMediaItem?.localConfiguration?.uri
+        waveformController.load(currentUri)
         setAnalysisController.onTrackChanged(currentUri, player.isPlaying)
         val uriKey = currentUri?.toString()
         if (_uiState.value.isCalibrationToneActive &&

@@ -10,6 +10,8 @@ internal object PlayerUiStateMapper {
         val duration = player.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0L) ?: 0L
         return current.copy(
             trackTitle = item?.mediaMetadata?.title?.toString() ?: item?.mediaId ?: "No track selected",
+            trackArtist = item?.mediaMetadata?.artist?.toString().orEmpty(),
+            currentTrackUri = item?.localConfiguration?.uri?.toString(),
             durationMs = duration,
             positionMs = player.currentPosition.coerceAtLeast(0L),
             isPlaying = player.isPlaying,

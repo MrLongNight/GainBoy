@@ -1,0 +1,50 @@
+package io.github.mrlongnight.gainboy.data
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Loads embedded local album art without doing metadata or bitmap work on the main thread. */
+class AudioArtworkRepository {
+    suspend fun load(context: Context, uri: Uri): Bitmap? = withContext(Dispatchers.IO) {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(context, uri)
+            val artwork = retriever.embeddedPicture ?: return@withContext null
+            if (artwork.isEmpty() || artwork.size > MAX_ARTWORK_BYTES) return@withContext null
+
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(artwork, 0, artwork.size, bounds)
+            val largestDimension = maxOf(bounds.outWidth, bounds.outHeight)
+            val sampleSize = when {
+                largestDimension > 2048 -> 4
+                largestDimension > 1024 -> 2
+                else -> 1
+            }
+            BitmapFactory.decodeByteArray(
+                artwork,
+                0,
+                artwork.size,
+                BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    private companion object {
+        const val MAX_ARTWORK_BYTES = 16 * 1024 * 1024
+    }
+}

@@ -8,6 +8,8 @@ import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 /** Slow-changing screen state. Real-time DSP telemetry belongs only in meteringState. */
 data class PlayerUiState(
     val trackTitle: String = "No track selected",
+    val trackArtist: String = "",
+    val currentTrackUri: String? = null,
     val durationMs: Long = 0L,
     val positionMs: Long = 0L,
     val isPlaying: Boolean = false,
