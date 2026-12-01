@@ -6,33 +6,26 @@ import org.junit.Test
 
 class PlayerUiArchitectureAuditTest {
     @Test
-    fun deckAndRackAreTheOnlyDestinationsAndRackHostsTheMiniPlayer() {
+    fun playerAndSettingsAreTheOnlyDestinationsAndSettingsIsReachable() {
         val root = projectRoot()
         val appRoot = source(root, "ui/screens/AppRoot.kt")
         val state = source(root, "ui/state/PlayerUiState.kt")
-        val rack = source(root, "ui/screens/RackScreen.kt")
-        val miniPlayer = source(root, "ui/screens/MiniPlayerBar.kt")
+        val settings = source(root, "ui/screens/SettingsScreen.kt")
 
-        assertTrue("The two main destinations are DECK and RACK",
-            appRoot.contains("PlayerTab.DECK") && appRoot.contains("PlayerTab.RACK") &&
-                state.contains("enum class PlayerTab { DECK, RACK }"))
-        assertTrue("Navigation labels expose Deck and Rack, not Settings",
-            appRoot.contains("Text(\"DECK\")") && appRoot.contains("Text(\"RACK\")") &&
-                !appRoot.contains("Text(\"SETTINGS\")"))
-        assertTrue("The Rack destination is reachable from the root",
-            appRoot.contains("RackScreen(state, viewModel)"))
-        assertTrue("Rack hosts a compact mini-player with transport controls",
-            appRoot.contains("MiniPlayerBar(state, viewModel)") &&
-                miniPlayer.contains("viewModel::previous") &&
-                miniPlayer.contains("viewModel::playPause") &&
-                miniPlayer.contains("viewModel::next"))
-        assertTrue("Rack keeps presets, visualizer modes and all four DSP sections",
-            rack.contains("PresetBar(state, viewModel)") &&
-                rack.contains("VisualizerMode.SPEC") &&
-                rack.contains("VisualizerMode.FIVE_BAND") &&
-                rack.contains("VisualizerMode.OUT") &&
-                rack.contains("RackSection.EQ") && rack.contains("RackSection.BAL") &&
-                rack.contains("RackSection.AGC") && rack.contains("RackSection.LIM"))
+        assertTrue("The two main destinations are PLAYER and SETTINGS",
+            appRoot.contains("PlayerTab.PLAYER") && appRoot.contains("PlayerTab.SETTINGS") &&
+                state.contains("enum class PlayerTab { PLAYER, SETTINGS }"))
+        assertTrue("Navigation exposes Music and Settings, not Rack",
+            appRoot.contains("Text(\"MUSIK\")") &&
+                appRoot.contains("Text(\"EINSTELLUNGEN\")") &&
+                !appRoot.contains("Text(\"RACK\")"))
+        assertTrue("The Settings destination renders the actual SettingsScreen",
+            appRoot.contains("SettingsScreen(state, viewModel)") &&
+                appRoot.contains("PlayerScreen(state, viewModel)"))
+        assertTrue("Settings expose Auto-Loudness, calibration and advanced DSP controls",
+            settings.contains("AUTO-LOUDNESS") &&
+                settings.contains("TESTTON-KALIBRIERUNG STARTEN") &&
+                settings.contains("ERWEITERT (EXPERIMENTELL)"))
     }
 
     @Test

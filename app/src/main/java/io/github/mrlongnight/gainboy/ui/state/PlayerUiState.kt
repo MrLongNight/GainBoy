@@ -18,7 +18,7 @@ data class PlayerUiState(
     val dspSettings: DspSettings = DspSettings(),
     val factoryPresets: List<DspPreset> = DspPresets.all,
     val customPresets: List<DspPreset> = emptyList(),
-    val activeTab: PlayerTab = PlayerTab.DECK,
+    val activeTab: PlayerTab = PlayerTab.PLAYER,
     val analysisStatus: String? = null,
     val analysisResult: SetAnalysisResult? = null,
     val isCalibrationToneActive: Boolean = false,
@@ -32,4 +32,4 @@ data class QueueTrack(
     val durationMs: Long
 )
 
-enum class PlayerTab { DECK, RACK }
+enum class PlayerTab { PLAYER, SETTINGS }
