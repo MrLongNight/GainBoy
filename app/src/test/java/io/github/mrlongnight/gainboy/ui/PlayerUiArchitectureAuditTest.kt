@@ -100,12 +100,12 @@ class PlayerUiArchitectureAuditTest {
                 balancer.contains("attackMs") && balancer.contains("releaseMs") &&
                 balancer.contains("breakFreezeThresholdDb") &&
                 balancer.contains("bandKillFreezeThresholdDb") &&
-                balancer.contains("dynamicBalancer.enabled"))
+                balancer.contains("enabled = balancer.enabled"))
         assertTrue("The sidechain AGC exposes loudness, RMS, HPF, boost and freeze controls",
             agc.contains("targetLufs") && agc.contains("targetRmsDb") &&
                 agc.contains("sidechainHpfHz") && agc.contains("maxBoostDb") &&
                 agc.contains("attackMs") && agc.contains("releaseMs") &&
-                agc.contains("freezeThresholdDb") && agc.contains("sidechainAgc.enabled"))
+                agc.contains("freezeThresholdDb") && agc.contains("enabled = agc.enabled"))
         assertTrue("Every parameter update is published immediately and saved debounced",
             viewModel.contains("DspEngineBridge.setSettings(value)") &&
                 viewModel.contains("repository.saveDspSettingsDebounced(value)"))
