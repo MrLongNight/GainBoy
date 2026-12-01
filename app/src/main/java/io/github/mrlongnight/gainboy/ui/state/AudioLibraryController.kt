@@ -1,12 +1,18 @@
 package io.github.mrlongnight.gainboy.ui.state
 
+import android.content.ContentObserver
 import android.content.Context
 import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
 import io.github.mrlongnight.gainboy.data.AudioLibraryRepository
 import io.github.mrlongnight.gainboy.data.AudioLibraryTrack
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,13 +27,27 @@ data class AudioLibraryState(
 )
 
 class AudioLibraryController(context: Context, private val scope: CoroutineScope) {
-    private val repository = AudioLibraryRepository(context.contentResolver)
+    private val appContext = context.applicationContext
+    private val repository = AudioLibraryRepository(appContext.contentResolver)
     private val _state = MutableStateFlow(AudioLibraryState())
     val state: StateFlow<AudioLibraryState> = _state.asStateFlow()
+    private val observerHandler = Handler(Looper.getMainLooper())
     private var loadJob: Job? = null
+    private var observerRefreshJob: Job? = null
+    private var observerRegistered = false
     private var allTracks: List<AudioLibraryTrack> = emptyList()
     private var hasLoaded = false
     private var hiddenTrackUris: Set<String> = emptySet()
+
+    private val mediaStoreObserver = object : ContentObserver(observerHandler) {
+        override fun onChange(selfChange: Boolean, uri: Uri?) {
+            scheduleObservedRefresh()
+        }
+
+        override fun onChange(selfChange: Boolean) {
+            scheduleObservedRefresh()
+        }
+    }
 
     fun setHiddenTrackUris(uris: Set<String>) {
         hiddenTrackUris = uris
@@ -35,6 +55,7 @@ class AudioLibraryController(context: Context, private val scope: CoroutineScope
     }
 
     fun refresh() {
+        registerObserverIfNeeded()
         loadJob?.cancel()
         loadJob = scope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
@@ -53,6 +74,37 @@ class AudioLibraryController(context: Context, private val scope: CoroutineScope
                 )
             }
         }
+    }
+
+    private fun registerObserverIfNeeded() {
+        if (observerRegistered) return
+        val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        } else {
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        }
+        try {
+            appContext.contentResolver.registerContentObserver(collection, true, mediaStoreObserver)
+            observerRegistered = true
+        } catch (_: SecurityException) {
+            // The permission result can race registration; the next foreground refresh retries.
+        } catch (_: IllegalStateException) {
+            // A provider teardown must not prevent the current one-shot library load.
+        }
+    }
+
+    private fun scheduleObservedRefresh() {
+        observerRefreshJob?.cancel()
+        observerRefreshJob = scope.launch {
+            delay(OBSERVER_DEBOUNCE_MILLIS)
+            refresh()
+        }
+    }
+
+    private fun unregisterObserver() {
+        if (!observerRegistered) return
+        runCatching { appContext.contentResolver.unregisterContentObserver(mediaStoreObserver) }
+        observerRegistered = false
     }
 
     private fun publishVisibleTracks(loading: Boolean = _state.value.loading) {
@@ -82,7 +134,14 @@ class AudioLibraryController(context: Context, private val scope: CoroutineScope
     }
 
     fun stop() {
+        observerRefreshJob?.cancel()
+        observerRefreshJob = null
         loadJob?.cancel()
         loadJob = null
+        unregisterObserver()
+    }
+
+    private companion object {
+        const val OBSERVER_DEBOUNCE_MILLIS = 350L
     }
 }

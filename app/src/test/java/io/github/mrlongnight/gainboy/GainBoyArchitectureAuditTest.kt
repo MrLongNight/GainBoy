@@ -228,6 +228,25 @@ class GainBoyArchitectureAuditTest {
     }
 
     @Test
+    fun mediaStoreContentChangesDebounceLibraryReloadAndObserverIsReleased() {
+        val root = projectRoot()
+        val controller = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/AudioLibraryController.kt").readText()
+
+        assertTrue("The library controller must observe MediaStore audio changes",
+            controller.contains("ContentObserver") && controller.contains("registerContentObserver"))
+        assertTrue("Observer callbacks must debounce bursts before refreshing the library",
+            controller.contains("scheduleObservedRefresh()") &&
+                controller.contains("delay(OBSERVER_DEBOUNCE_MILLIS)") &&
+                controller.contains("OBSERVER_DEBOUNCE_MILLIS = 350L"))
+        assertTrue("Observer registration must use the active external audio collection",
+            controller.contains("MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)") &&
+                controller.contains("MediaStore.Audio.Media.EXTERNAL_CONTENT_URI"))
+        assertTrue("The observer must unregister during controller cleanup",
+            controller.contains("unregisterContentObserver(mediaStoreObserver)") &&
+                controller.contains("fun stop()") && controller.contains("unregisterObserver()"))
+    }
+
+    @Test
     fun roomCachesWaveformAndLoudnessOnlyForMatchingMediaStoreFingerprints() {
         val root = projectRoot()
         val waveform = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioWaveformRepository.kt").readText()
