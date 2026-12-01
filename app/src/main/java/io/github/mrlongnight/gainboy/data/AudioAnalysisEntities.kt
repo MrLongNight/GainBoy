@@ -1,5 +1,6 @@
 package io.github.mrlongnight.gainboy.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
@@ -11,7 +12,7 @@ import androidx.room.Query
 data class WaveformCacheEntity(
     @PrimaryKey val uri: String,
     val sourceFingerprint: String,
-    val requestedBars: Int,
+    @ColumnInfo(defaultValue = "144") val requestedBars: Int,
     val barCount: Int,
     val peakData: ByteArray,
     val updatedAtMillis: Long

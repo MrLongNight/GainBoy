@@ -254,13 +254,20 @@ class GainBoyArchitectureAuditTest {
         val controller = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisController.kt").readText()
         val cache = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisCacheRepository.kt").readText()
         val entity = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisEntities.kt").readText()
+        val database = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisDatabase.kt").readText()
 
         assertTrue("Waveform generation must read and write Room cache entries",
             waveform.contains("cache.waveform(uri, fingerprint, requestedBars)") &&
                 waveform.contains("cache.saveWaveform(uri, fingerprint, requestedBars, normalized)"))
         assertTrue("Waveform cache must distinguish requested and actual peak counts",
-            entity.contains("val requestedBars: Int") && entity.contains("val barCount: Int") &&
+            entity.contains("@ColumnInfo(defaultValue = \"144\") val requestedBars: Int") &&
+                entity.contains("val barCount: Int") &&
                 cache.contains("cached.requestedBars != requestedBars"))
+        assertTrue("Existing v1 analysis databases must migrate to the current Room schema",
+            database.contains("version = 2") &&
+                database.contains("object : Migration(1, 2)") &&
+                database.contains("ADD COLUMN requestedBars INTEGER NOT NULL DEFAULT 144") &&
+                database.contains(".addMigrations(MIGRATION_1_2)"))
         assertTrue("Worker must cache both successful and non-analyzable loudness results",
             worker.contains("cache.saveLoudness(uri, sourceFingerprint, result)") &&
                 worker.contains("cache.saveFailure(uri, sourceFingerprint, reason)"))
