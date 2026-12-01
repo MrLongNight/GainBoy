@@ -29,4 +29,4 @@ data class QueueTrack(
     val durationMs: Long
 )
 
-enum class PlayerTab { PLAYER, SETTINGS, RACK, EQ, DYNAMICS, PRESETS, ANALYSIS }
+enum class PlayerTab { PLAYER, SETTINGS }
