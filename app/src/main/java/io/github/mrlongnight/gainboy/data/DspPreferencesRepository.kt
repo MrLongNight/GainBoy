@@ -46,13 +46,21 @@ class DspPreferencesRepository(context: Context) {
     }
 
     val dspSettings = preferences.map { prefs ->
-        prefs[DspPreferenceKeys.dspSettings]?.let(DspPresetSerializer::decodeSettings) ?: DspSettings()
+        val stored = prefs[DspPreferenceKeys.dspSettings]?.let(DspPresetSerializer::decodeSettings) ?: DspSettings()
+        stored.copy(
+            staticEq = stored.staticEq.copy(enabled = false),
+            dynamicBalancer = stored.dynamicBalancer.copy(enabled = false),
+            sidechainAgc = stored.sidechainAgc.copy(enabled = false)
+        )
     }
     val customPresets = preferences.map { prefs ->
         prefs[DspPreferenceKeys.customPresets]?.let(DspPresetSerializer::decodePresets) ?: emptyList()
     }
     val lastTrackUris = preferences.map { prefs ->
         prefs[DspPreferenceKeys.lastTrackUris]?.let(DspPresetSerializer::decodeTrackUris) ?: emptyList()
+    }
+    val hiddenAudioUris = preferences.map { prefs ->
+        prefs[DspPreferenceKeys.hiddenAudioUris]?.let(DspPresetSerializer::decodeTrackUris) ?: emptyList()
     }
 
     init {
@@ -73,6 +81,10 @@ class DspPreferencesRepository(context: Context) {
 
     suspend fun saveLastTrackUris(value: List<String>) {
         safeEdit { it[DspPreferenceKeys.lastTrackUris] = DspPresetSerializer.encodeTrackUris(value) }
+    }
+
+    suspend fun saveHiddenAudioUris(value: List<String>) {
+        safeEdit { it[DspPreferenceKeys.hiddenAudioUris] = DspPresetSerializer.encodeTrackUris(value) }
     }
 
     fun close() {
