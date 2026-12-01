@@ -7,6 +7,7 @@ import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.dsp.model.LookaheadLimiterSettings
 import io.github.mrlongnight.gainboy.service.DspEngineBridge
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
@@ -125,8 +126,8 @@ class CustomDspAudioProcessorTest {
                 processor.queueInput(input)
                 val output = processor.getOutput().order(ByteOrder.nativeOrder())
                 assertTrue("each queueInput call must produce one bounded block", output.remaining() > 0)
-                assertTrue("output buffer must stay at the preallocated block capacity",
-                    output.capacity() <= 1_024 * Float.SIZE_BYTES)
+                assertEquals("output buffer must be preallocated to one DSP block",
+                    1_024 * Float.SIZE_BYTES, output.capacity())
                 if (reusableOutput == null) reusableOutput = output else {
                     assertTrue("BaseAudioProcessor output storage must be reused", reusableOutput === output)
                 }
@@ -172,6 +173,7 @@ class CustomDspAudioProcessorTest {
             )
             processor.queueEndOfStream()
             val tail = processor.getOutput()
+            assertSame("EOS drain must reuse the preallocated output storage", immediate, tail)
             val lookaheadFrames = 240
             assertEquals(lookaheadFrames * Float.SIZE_BYTES, tail.remaining())
             var finalSample = 0f
