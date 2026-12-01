@@ -29,18 +29,26 @@ class PlayerUiArchitectureAuditTest {
     }
 
     @Test
-    fun deckProvidesMultiFileSelectionAndFiveButtonTransport() {
+    fun deckUsesAutomaticMediaStoreDiscoveryAndFiveButtonTransport() {
         val root = projectRoot()
         val player = source(root, "ui/screens/PlayerScreen.kt")
         val nowPlaying = source(root, "ui/screens/PlayerNowPlaying.kt")
         val library = source(root, "ui/screens/AudioLibraryPanel.kt")
+        val repository = source(root, "data/AudioLibraryRepository.kt")
+        val controller = source(root, "ui/state/AudioLibraryController.kt")
 
-        assertTrue("The Deck combines now-playing and the direct MediaStore list",
+        assertTrue("The Deck combines now-playing and the automatically populated MediaStore library",
             player.contains("PlayerNowPlaying(") && player.contains("AudioLibraryPanel("))
-        assertTrue("The Deck supports importing multiple audio documents",
-            player.contains("OpenMultipleDocuments") &&
-                player.contains("filePicker.launch(arrayOf(\"audio/*\"))") &&
-                player.contains("viewModel.loadTracks(uris)"))
+        assertTrue("The normal music screen must not require manual file picking",
+            !player.contains("OpenMultipleDocuments") &&
+                !player.contains("DATEIEN / SET WÄHLEN"))
+        assertTrue("The library queries the complete external audio collection",
+            repository.contains("MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)") &&
+                repository.contains("resolver.query(collection, projection, null, null, sort)"))
+        assertTrue("The library refreshes automatically and observes storage changes",
+            controller.contains("repository.loadTracks()") &&
+                controller.contains("registerContentObserver") &&
+                controller.contains("scheduleObservedRefresh()"))
         assertTrue("Transport exposes Prev, -30s, Play/Pause, +30s and Next",
             nowPlaying.contains("viewModel::previous") &&
                 nowPlaying.contains("viewModel::skipBack30Seconds") &&
@@ -54,6 +62,25 @@ class PlayerUiArchitectureAuditTest {
                 library.contains("formatTrackTime(track.durationMs)"))
         assertTrue("Current track is visually distinguished",
             library.contains("currentTrackUri") && library.contains("isCurrentTrack"))
+    }
+
+    @Test
+    fun setAnalysisAutomaticallyAppliesTrimAndNeverShowsManualApplyAction() {
+        val root = projectRoot()
+        val player = source(root, "ui/screens/PlayerScreen.kt")
+        val viewModel = source(root, "ui/state/PlayerViewModel.kt")
+
+        assertTrue("A completed analysis is applied automatically",
+            viewModel.contains("if (result != null) applyAutomaticAnalysisTrim(result)") &&
+                viewModel.contains("private fun applyAutomaticAnalysisTrim"))
+        assertTrue("Automatic trim is bounded and based on the user's pre-gain",
+            viewModel.contains("(userPreGainDb + result.recommendedTrimDb).coerceIn(-12f, 12f)"))
+        assertTrue("The previous track's automatic trim is removed before the next track",
+            viewModel.contains("autoTrimTrackUri != uriKey") &&
+                viewModel.contains("preGainDb = userPreGainDb"))
+        assertTrue("The player only reports the automatic gain result",
+            player.contains("AUTO-GAIN") && !player.contains("TRIM") &&
+                !player.contains("applyAnalysisTrim"))
     }
 
     @Test
