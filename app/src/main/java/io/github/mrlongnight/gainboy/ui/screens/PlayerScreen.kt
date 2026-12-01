@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontFamily
+import java.util.Locale
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
@@ -68,6 +70,30 @@ fun PlayerScreen(
             modifier = Modifier.fillMaxWidth(),
             compact = false
         )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TactileChip(
+                "SET ANALYSIEREN",
+                active = state.analysisResult == null,
+                onClick = viewModel::analyzeCurrentSet
+            )
+            state.analysisResult?.let { result ->
+                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                    Text(
+                        String.format(Locale.US, "%.1f LUFS · %.1f dB Peak", result.estimatedLufs, result.peakDbfs),
+                        color = GainBoyColors.Text,
+                        fontFamily = FontFamily.Monospace
+                    )
+                    TactileChip(
+                        String.format(Locale.US, "TRIM %+.1f dB ANWENDEN", result.recommendedTrimDb),
+                        active = true,
+                        onClick = viewModel::applyAnalysisTrim
+                    )
+                }
+            }
+        }
+        state.analysisStatus?.let { status ->
+            Text(status, color = GainBoyColors.Muted)
+        }
         if (!state.hasAudioPermission) {
             TactileChip(
                 "ZUGRIFF AUF MUSIK ERLAUBEN",
