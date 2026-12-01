@@ -50,7 +50,7 @@ class AutoLevelStage : DspStage {
             sum += l.toDouble() * l + r.toDouble() * r
             i++
         }
-        val divisor = frameCount.toDouble() * if (channelCount > 1) 2.0 else 1.0
+        val divisor = frameCount.toDouble() * 2.0
         val blockPower = sum / divisor
         val targetDb = finiteOr(p.targetRmsDb, DEFAULT_TARGET_RMS_DB).coerceIn(-30f, -9f)
         val maxBoostDb = finiteOr(p.maxBoostDb, DEFAULT_MAX_BOOST_DB).coerceIn(0f, 18f)
