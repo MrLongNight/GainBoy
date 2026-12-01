@@ -183,7 +183,13 @@ class GainBoyArchitectureAuditTest {
         assertTrue("Advanced stages are created only from the opt-in settings path", chain.contains("if (frozen.advancedDspEnabled)") && chain.contains("ensureAdvancedStages()"))
         assertTrue("The real-time callback gates advanced processing with the feature flag", chain.contains("if (current.advancedDspEnabled)"))
         assertTrue("The default path always retains Auto-Loudness and Limiter", chain.contains("autoLevel.processBlock(left, right, frameCount, current)") && chain.contains("limiter.processBlock(left, right, frameCount, current)"))
-        assertTrue("Persisted child enable flags remain subordinate to the global advanced flag", repository.contains("stored.advancedDspEnabled && stored.staticEq.enabled") && repository.contains("stored.advancedDspEnabled && stored.dynamicBalancer.enabled") && repository.contains("stored.advancedDspEnabled && stored.sidechainAgc.enabled"))
+        assertTrue("The repository must preserve every persisted DSP field without rewriting child enable flags",
+            repository.contains("DspPresetSerializer::decodeSettings") &&
+                !repository.contains("stored.advancedDspEnabled && stored.staticEq.enabled") &&
+                !repository.contains("stored.advancedDspEnabled && stored.dynamicBalancer.enabled") &&
+                !repository.contains("stored.advancedDspEnabled && stored.sidechainAgc.enabled"))
+        assertTrue("The processing boundary, not persistence, gates advanced child modules",
+            chain.contains("if (current.advancedDspEnabled)") && chain.contains("if (frozen.advancedDspEnabled)"))
     }
 
     @Test
