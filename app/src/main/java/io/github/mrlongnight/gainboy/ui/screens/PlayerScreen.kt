@@ -99,6 +99,7 @@ fun PlayerScreen(
             onRefresh = viewModel::refreshAudioLibrary,
             onPlayTrack = viewModel::playLibraryTrack,
             onHideTrack = viewModel::hideAudioTrack,
+            permissionGranted = hasAudioPermission,
             modifier = Modifier.weight(1f)
         )
     }
