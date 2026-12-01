@@ -154,7 +154,7 @@ class AutoLevelStage : DspStage {
         const val DEFAULT_GATE_DB = -40f
         const val MIN_GATE_DB = -40f
         const val RMS_WINDOW_SECONDS = 0.75
-        const val HOLD_SECONDS = 2.0
+        const val HOLD_SECONDS = 5.0
         const val BREAK_FREEZE_POWER_RATIO = 0.251188643150958
         const val DETECTOR_ATTACK_SECONDS = 0.25
         const val DETECTOR_RELEASE_SECONDS = 30.0
