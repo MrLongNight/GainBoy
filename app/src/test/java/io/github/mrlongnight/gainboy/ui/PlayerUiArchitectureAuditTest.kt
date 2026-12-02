@@ -311,6 +311,16 @@ class PlayerUiArchitectureAuditTest {
     }
 
     @Test
+    fun mediaControllerCallbacksUseTheContextCompatMainExecutor() {
+        val viewModel = source(projectRoot(), "ui/state/PlayerViewModel.kt")
+
+        assertTrue("MediaController callbacks must use the application main executor",
+            viewModel.contains("ContextCompat.getMainExecutor(application)") &&
+                !viewModel.contains("Handler(") &&
+                !viewModel.contains("Looper.getMainLooper()"))
+    }
+
+    @Test
     fun playerViewModelRemainsBelowTheP3SourceSizeLimit() {
         val root = projectRoot()
         val viewModel = File(

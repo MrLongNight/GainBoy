@@ -5,8 +5,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.net.Uri
-import android.os.Handler
-import android.os.Looper
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
@@ -22,7 +21,6 @@ import io.github.mrlongnight.gainboy.dsp.model.DspPreset
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.service.DspEngineBridge
 import io.github.mrlongnight.gainboy.service.PlaybackService
-import java.util.concurrent.Executor
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 /** Coordinates slow player state, persistence, Media3 transport, and a separate foreground meter loop. */
@@ -51,7 +49,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var calibrationToneUri: String? = null
     private val calibrationController = CalibrationController(application, viewModelScope)
     private val meteringController = PlayerMeteringController(viewModelScope) { _meteringState.value = it }
-    private val mainExecutor = Executor { Handler(Looper.getMainLooper()).post(it) }
+    private val mainExecutor = ContextCompat.getMainExecutor(application)
     private val controllerFuture = MediaController.Builder(
         application,
         SessionToken(application, ComponentName(application, PlaybackService::class.java))
