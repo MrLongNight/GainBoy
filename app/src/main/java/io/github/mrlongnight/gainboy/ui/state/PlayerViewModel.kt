@@ -38,9 +38,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
     private val _meteringState = MutableStateFlow<DspMetering>(DspMetering.EMPTY)
     val meteringState: StateFlow<DspMetering> = _meteringState.asStateFlow()
-    private var autoTrimTrackUri: String? = null
-    private var autoTrimDb = 0f
-    private var userPreGainDb = _uiState.value.dspSettings.preGainDb
+    private var automaticTrimState = AutomaticTrimState()
     private val setAnalysisController = SetAnalysisController(application, viewModelScope) { status, result ->
         if (result != null) applyAutomaticAnalysisTrim(result)
         _uiState.update { it.copy(analysisStatus = status, analysisResult = result) }
@@ -91,9 +89,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             repository.dspSettings.collect { saved ->
                 if (saved != _uiState.value.dspSettings) {
-                    if (autoTrimTrackUri == null) userPreGainDb = saved.preGainDb
                     _uiState.update { it.copy(dspSettings = saved) }
-                    DspEngineBridge.setSettings(saved)
+                    DspEngineBridge.setSettings(engineSettings(saved))
                 }
             }
         }
@@ -117,15 +114,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun playPause() = controller?.let { if (it.isPlaying) it.pause() else it.play() }
     private fun applyAutomaticAnalysisTrim(result: io.github.mrlongnight.gainboy.dsp.SetAnalysisResult) {
         val trackUri = _uiState.value.currentTrackUri ?: return
-        if (autoTrimTrackUri == trackUri) return
-        val targetGain = (userPreGainDb + result.recommendedTrimDb).coerceIn(-12f, 12f)
-        autoTrimDb = targetGain - userPreGainDb
-        autoTrimTrackUri = trackUri
-        val updated = _uiState.value.dspSettings.copy(preGainDb = targetGain)
-        _uiState.update { it.copy(dspSettings = updated) }
-        DspEngineBridge.setSettings(updated)
-        repository.saveDspSettingsDebounced(updated)
+        val applied = automaticTrimState.apply(
+            trackUri, result.recommendedTrimDb, _uiState.value.dspSettings.preGainDb
+        )
+        if (applied == automaticTrimState) return
+        automaticTrimState = applied
+        DspEngineBridge.setSettings(engineSettings(_uiState.value.dspSettings))
     }
+
+    private fun engineSettings(settings: DspSettings): DspSettings =
+        settings.copy(preGainDb = automaticTrimState.effectivePreGainDb(settings.preGainDb))
     fun seekTo(positionMs: Long) {
         val duration = _uiState.value.durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE
         val target = positionMs.coerceIn(0L, duration)
@@ -190,9 +188,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int) =
         queueController.playLibraryQueue(tracks, startIndex)
     fun updateDspSettings(value: DspSettings) {
-        userPreGainDb = (value.preGainDb - autoTrimDb).coerceIn(-12f, 12f)
         _uiState.update { it.copy(dspSettings = value) }
-        DspEngineBridge.setSettings(value)
+        DspEngineBridge.setSettings(engineSettings(value))
         repository.saveDspSettingsDebounced(value)
     }
     fun selectPreset(preset: DspPreset) = updateDspSettings(preset.settings)
@@ -245,13 +242,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val player = controller ?: return
         val currentUri = player.currentMediaItem?.localConfiguration?.uri
         val uriKey = currentUri?.toString()
-        if (autoTrimTrackUri != null && autoTrimTrackUri != uriKey) {
-            autoTrimTrackUri = null
-            autoTrimDb = 0f
-            val restored = _uiState.value.dspSettings.copy(preGainDb = userPreGainDb)
-            _uiState.update { it.copy(dspSettings = restored) }
-            DspEngineBridge.setSettings(restored)
-            repository.saveDspSettingsDebounced(restored)
+        val withoutPreviousTrackTrim = automaticTrimState.resetForTrack(uriKey)
+        if (withoutPreviousTrackTrim != automaticTrimState) {
+            automaticTrimState = withoutPreviousTrackTrim
+            DspEngineBridge.setSettings(engineSettings(_uiState.value.dspSettings))
         }
         val preparingCalibration = _uiState.value.isCalibrationToneActive && calibrationToneUri == null
         if (calibrationToneUri != null && _uiState.value.isCalibrationToneActive &&
