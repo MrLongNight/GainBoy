@@ -255,7 +255,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
         val isCalibrationTrack = _uiState.value.isCalibrationToneActive &&
             (preparingCalibration || uriKey == calibrationToneUri)
-        waveformController.load(if (isCalibrationTrack) null else currentUri)
+        val waveformDuration = player.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0L) ?: 0L
+        waveformController.load(
+            if (isCalibrationTrack) null else currentUri,
+            waveformDuration,
+            player.currentPosition
+        )
         setAnalysisController.onTrackChanged(
             if (isCalibrationTrack) null else currentUri,
             if (isCalibrationTrack) false else player.isPlaying

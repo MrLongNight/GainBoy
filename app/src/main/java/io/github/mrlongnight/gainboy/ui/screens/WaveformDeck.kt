@@ -39,7 +39,12 @@ fun WaveformDeck(
     modifier: Modifier = Modifier
 ) {
     val duration = state.durationMs.coerceAtLeast(0L)
-    val progress = if (duration > 0L) state.positionMs.toFloat() / duration else 0f
+    val windowStart = waveform.windowStartMs
+    val windowEnd = waveform.windowEndMs.takeIf { it > windowStart } ?: duration
+    val windowDuration = (windowEnd - windowStart).coerceAtLeast(0L)
+    val progress = if (windowDuration > 0L) {
+        ((state.positionMs - windowStart).toFloat() / windowDuration).coerceIn(0f, 1f)
+    } else 0f
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(8.dp),
@@ -86,7 +91,7 @@ fun WaveformDeck(
                                 if (horizontalScrub && !change.isConsumed) {
                                     change.consume()
                                     if (duration > 0L && size.width > 0) {
-                                        viewModel.seekTo((lastX / size.width * duration).toLong())
+                                        viewModel.seekTo(windowStart + (lastX / size.width * windowDuration).toLong())
                                     }
                                 }
                             } while (event.changes.any { it.pressed })
@@ -94,7 +99,7 @@ fun WaveformDeck(
                                 totalX * totalX + totalY * totalY <= touchSlop * touchSlop &&
                                 duration > 0L && size.width > 0
                             ) {
-                                viewModel.seekTo((lastX / size.width * duration).toLong())
+                                viewModel.seekTo(windowStart + (lastX / size.width * windowDuration).toLong())
                             }
                         }
                     }
@@ -127,6 +132,12 @@ fun WaveformDeck(
                         strokeWidth = 2.dp.toPx()
                     )
                 }
+            }
+            if (windowEnd > windowStart) {
+                Text(
+                    "DETAILAUSSCHNITT ${formatDeckTime(windowStart)} – ${formatDeckTime(windowEnd)}",
+                    color = GainBoyColors.Muted
+                )
             }
             if (waveform.loading) Text("Waveform wird aus Audiodaten aufgebaut …", color = GainBoyColors.Muted)
             waveform.error?.let { Text(it, color = GainBoyColors.Amber) }

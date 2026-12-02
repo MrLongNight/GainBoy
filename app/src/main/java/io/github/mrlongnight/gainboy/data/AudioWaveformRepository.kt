@@ -24,7 +24,9 @@ class AudioWaveformRepository {
         context: Context,
         uri: Uri,
         requestedBars: Int = 144,
-        onProgress: (Int, Int) -> Unit = { _, _ -> }
+        onProgress: (Int, Int) -> Unit = { _, _ -> },
+        windowStartUs: Long? = null,
+        windowEndUs: Long? = null
     ): List<Float> = withContext(Dispatchers.IO) {
         val cache = try {
             AudioAnalysisCacheRepository(context)
@@ -35,7 +37,9 @@ class AudioWaveformRepository {
         }
         val fingerprint = MediaStoreAudioFingerprintReader.read(context, uri)
         val cached = try {
-            cache?.waveform(uri, fingerprint, requestedBars)
+            if (windowStartUs == null && windowEndUs == null) {
+                cache?.waveform(uri, fingerprint, requestedBars)
+            } else null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -65,7 +69,12 @@ class AudioWaveformRepository {
                 decoder.start()
             }
 
-            val windows = AudioWaveformWindowPlanner.create(durationUs, requestedBars)
+            val windows = AudioWaveformWindowPlanner.create(
+                durationUs = durationUs,
+                requestedBars = requestedBars,
+                windowStartUs = windowStartUs ?: 0L,
+                windowEndUs = windowEndUs ?: durationUs
+            )
             val encoding = if (format.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
                 format.getInteger(MediaFormat.KEY_PCM_ENCODING)
             } else AudioFormat.ENCODING_PCM_16BIT
@@ -92,7 +101,7 @@ class AudioWaveformRepository {
 
             val safeMaximum = maximum.coerceAtLeast(0.0001f)
             val normalized = peaks.map { (it / safeMaximum).coerceIn(0.025f, 1f) }
-            if (fingerprint != null && cache != null) {
+            if (windowStartUs == null && windowEndUs == null && fingerprint != null && cache != null) {
                 try {
                     cache.saveWaveform(uri, fingerprint, requestedBars, normalized)
                 } catch (cancelled: CancellationException) {
