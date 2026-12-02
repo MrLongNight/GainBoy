@@ -71,7 +71,7 @@ fun PlayerScreen(
                             color = GainBoyColors.Text
                         )
                         Text(
-                            String.format(Locale.US, "AUTO-GAIN %+.1f dB AUTOMATISCH AKTIV", result.recommendedTrimDb),
+                            String.format(Locale.US, "AUTO-GAIN-EMPFEHLUNG %+.1f dB · AUTOMATISCH BERÜCKSICHTIGT", result.recommendedTrimDb),
                             color = GainBoyColors.Olive
                         )
                     }

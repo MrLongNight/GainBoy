@@ -35,6 +35,7 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
     ) {
         Text("EINSTELLUNGEN", color = GainBoyColors.Olive)
         PresetBar(state, viewModel)
+        LiveVisualizerHeader(viewModel)
         DspModuleCard(
             title = "AUTO-LOUDNESS",
             enabled = leveler.enabled,

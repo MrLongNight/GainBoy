@@ -103,3 +103,14 @@ private fun VisualizerCard(
         }
     }
 }
+
+@Composable
+fun LiveVisualizerHeader(viewModel: PlayerViewModel) {
+    var mode by remember { mutableStateOf(VisualizerMode.SPEC) }
+    var expanded by remember { mutableStateOf(true) }
+    VisualizerCard(
+        viewModel, mode, expanded,
+        onModeChange = { mode = it },
+        onExpandedChange = { expanded = it }
+    )
+}

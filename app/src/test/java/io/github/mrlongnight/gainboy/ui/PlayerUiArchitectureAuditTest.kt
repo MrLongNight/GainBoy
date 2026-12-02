@@ -24,6 +24,7 @@ class PlayerUiArchitectureAuditTest {
                 appRoot.contains("PlayerScreen(state, viewModel)"))
         assertTrue("Settings expose presets/master bypass, Auto-Loudness, limiter, calibration and advanced DSP controls",
             settings.contains("PresetBar(state, viewModel)") &&
+                settings.contains("LiveVisualizerHeader(viewModel)") &&
                 settings.contains("AUTO-LOUDNESS") &&
                 settings.contains("LookaheadLimiterPanel(state, viewModel)") &&
                 settings.contains("TESTTON-KALIBRIERUNG STARTEN") &&
