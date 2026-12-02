@@ -106,6 +106,7 @@ fun PlayerNowPlaying(
             waveform.error?.let { Text(it, color = GainBoyColors.Amber) }
 
             OutputMeters(
+                meteringProvider = viewModel::readMeteringSnapshot,
                 modifier = Modifier.fillMaxWidth(),
                 compact = true
             )

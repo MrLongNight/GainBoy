@@ -97,7 +97,7 @@ private fun VisualizerCard(
                 when (mode) {
                     VisualizerMode.SPEC -> SpectrumVisualizer(viewModel::readMeteringSnapshot, compact = true)
                     VisualizerMode.FIVE_BAND -> DynamicBalancerMeter(viewModel::readMeteringSnapshot)
-                    VisualizerMode.OUT -> OutputMeters(compact = false)
+                    VisualizerMode.OUT -> OutputMeters(viewModel::readMeteringSnapshot, compact = false)
                 }
             }
         }

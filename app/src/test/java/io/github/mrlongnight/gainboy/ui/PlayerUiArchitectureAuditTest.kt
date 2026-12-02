@@ -187,8 +187,11 @@ class PlayerUiArchitectureAuditTest {
             scale.contains("GREEN_SEGMENT_END = 18") && scale.contains("YELLOW_SEGMENT_END = 22") &&
                 meter.contains("MeterZone.SAFE") && meter.contains("MeterZone.WARNING") &&
                 meter.contains("MeterZone.CLIPPING"))
-        assertTrue("Legacy LUFS and AGC gain readouts must remain removed",
-            !meter.contains("LUFS") && !meter.contains("GAIN dB"))
+        assertTrue("Short-term LUFS and AGC gain are drawn from the provider snapshot",
+            meter.contains("meteringProvider()") && meter.contains("shortTermLufs") &&
+                meter.contains("agcGainDb") && meter.contains("\"LUFS\"") && meter.contains("\"AGC\""))
+        assertTrue("Limiter gain reduction is rendered as a right-to-left bar",
+            meter.contains("limiterGainReductionDb") && meter.contains("size.width - grWidth"))
     }
 
     @Test
@@ -202,8 +205,9 @@ class PlayerUiArchitectureAuditTest {
             meter.contains("StereoRmsEvents.flow") &&
                 meter.contains("collectAsStateWithLifecycle") &&
                 meter.contains("StereoRmsEvents.readLatest()"))
-        assertTrue("Both player and rack render the shared output meter",
-            deck.contains("OutputMeters(") && rack.contains("OutputMeters("))
+        assertTrue("Both player and rack render the shared output meter with the Canvas-only provider",
+            deck.contains("OutputMeters(") && deck.contains("meteringProvider = viewModel::readMeteringSnapshot") &&
+                rack.contains("OutputMeters(viewModel::readMeteringSnapshot"))
         assertTrue("The output meter displays independent left and right RMS rows",
             meter.contains("label = \"L\"") && meter.contains("label = \"R\""))
     }

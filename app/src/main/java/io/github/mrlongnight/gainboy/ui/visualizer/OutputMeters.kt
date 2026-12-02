@@ -1,5 +1,7 @@
 package io.github.mrlongnight.gainboy.ui.visualizer
 
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.mrlongnight.gainboy.dsp.model.DspMetering
 import io.github.mrlongnight.gainboy.dsp.model.StereoRmsEvents
 import io.github.mrlongnight.gainboy.dsp.model.StereoRmsFrame
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
@@ -32,6 +35,7 @@ import kotlinx.coroutines.flow.map
 /** Two independent RMS meters with per-window peak numbers and a shared dBFS scale. */
 @Composable
 fun OutputMeters(
+    meteringProvider: () -> DspMetering,
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
@@ -57,7 +61,73 @@ fun OutputMeters(
             compact = compact
         )
         MeterScaleLabels(compact = compact)
+        MeterTelemetry(meteringProvider)
     }
+}
+
+
+@Composable
+private fun MeterTelemetry(meteringProvider: () -> DspMetering) {
+    val lufsText = remember { CharArray(12) }
+    val agcText = remember { CharArray(12) }
+    val limiterText = remember { CharArray(12) }
+    val paint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = GainBoyColors.Text.toArgb()
+            typeface = Typeface.MONOSPACE
+        }
+    }
+    Canvas(Modifier.fillMaxWidth().height(34.dp)) {
+        val meter = meteringProvider()
+        val lufsCount = writeMeterValue(meter.shortTermLufs, lufsText, false)
+        val agcCount = writeMeterValue(meter.agcGainDb, agcText, true)
+        val limiterDb = meter.limiterGainReductionDb.coerceAtLeast(0f)
+        val limiterCount = writeMeterValue(limiterDb, limiterText, false)
+        val firstX = 0f
+        val secondX = size.width / 3f
+        val thirdX = size.width * 2f / 3f
+        val baseline = 11.dp.toPx()
+        paint.textSize = 9.dp.toPx()
+        val native = drawContext.canvas.nativeCanvas
+        native.drawText("LUFS", firstX, baseline, paint)
+        native.drawText(lufsText, 0, lufsCount, firstX + 30.dp.toPx(), baseline, paint)
+        native.drawText("AGC", secondX, baseline, paint)
+        native.drawText(agcText, 0, agcCount, secondX + 22.dp.toPx(), baseline, paint)
+        native.drawText("GR", thirdX, baseline, paint)
+        native.drawText(limiterText, 0, limiterCount, thirdX + 16.dp.toPx(), baseline, paint)
+        val barTop = 21.dp.toPx()
+        val barHeight = 5.dp.toPx()
+        drawRoundRect(
+            color = GainBoyColors.Outline,
+            topLeft = Offset(0f, barTop),
+            size = Size(size.width, barHeight),
+            cornerRadius = CornerRadius(barHeight / 2f)
+        )
+        val grWidth = size.width * (limiterDb / 12f).coerceIn(0f, 1f)
+        if (grWidth > 0f) {
+            drawRoundRect(
+                color = GainBoyColors.Amber,
+                topLeft = Offset(size.width - grWidth, barTop),
+                size = Size(grWidth, barHeight),
+                cornerRadius = CornerRadius(barHeight / 2f)
+            )
+        }
+    }
+}
+
+/** Writes a signed one-decimal value into a reusable buffer without allocating in Canvas. */
+private fun writeMeterValue(value: Float, target: CharArray, showPlus: Boolean): Int {
+    val safe = if (value.isFinite()) value else 0f
+    var index = 0
+    if (safe < 0f) target[index++] = '-' else if (showPlus) target[index++] = '+'
+    val magnitude = kotlin.math.abs(safe).coerceAtMost(999.9f)
+    val whole = magnitude.toInt()
+    if (whole >= 100) target[index++] = ('0'.code + whole / 100).toChar()
+    if (whole >= 10) target[index++] = ('0'.code + (whole / 10) % 10).toChar()
+    target[index++] = ('0'.code + whole % 10).toChar()
+    target[index++] = '.'
+    target[index++] = ('0'.code + (((magnitude - whole) * 10f).toInt().coerceIn(0, 9))).toChar()
+    return index
 }
 
 @Composable
