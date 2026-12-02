@@ -21,21 +21,24 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
     private var bytesPerSample = 0
     private var bytesPerFrame = 0
     private var sampleRate = 48000
+    // configure() stages a format; Media3 activates it only on flush().
+    private var pendingChannels = 2
+    private var pendingEncoding = C.ENCODING_INVALID
+    private var pendingBytesPerSample = 0
+    private var pendingSampleRate = 48000
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         val valid = inputAudioFormat.encoding == C.ENCODING_PCM_16BIT ||
             inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
         if (!valid || inputAudioFormat.channelCount !in 1..2 || inputAudioFormat.sampleRate <= 0) {
-            encoding = C.ENCODING_INVALID
+            pendingEncoding = C.ENCODING_INVALID
+            pendingBytesPerSample = 0
             return AudioProcessor.AudioFormat.NOT_SET
         }
-        channels = inputAudioFormat.channelCount
-        sampleRate = inputAudioFormat.sampleRate
-        encoding = inputAudioFormat.encoding
-        bytesPerSample = if (encoding == C.ENCODING_PCM_16BIT) 2 else 4
-        bytesPerFrame = bytesPerSample * channels
-        chain.configure(inputAudioFormat.sampleRate, channels)
-        DspEngineBridge.attachChain(chain)
+        pendingChannels = inputAudioFormat.channelCount
+        pendingSampleRate = inputAudioFormat.sampleRate
+        pendingEncoding = inputAudioFormat.encoding
+        pendingBytesPerSample = if (pendingEncoding == C.ENCODING_PCM_16BIT) 2 else 4
         return inputAudioFormat
     }
 
@@ -112,7 +115,6 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
         }
     }
 
-    /** Flush the limiter's delayed tail so the final lookahead window is not truncated at track end. */
     override fun onQueueEndOfStream() {
         pendingCount = 0 // An incomplete PCM frame is not a playable sample.
         val framesToDrain = chain.lookaheadLatencySamples
@@ -139,15 +141,22 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
 
     override fun onFlush() {
         pendingCount = 0
-        chain.reset()
-        chain.setMeteringActive(DspEngineBridge.isMeteringActive())
+        channels = pendingChannels
+        sampleRate = pendingSampleRate
+        encoding = pendingEncoding
+        bytesPerSample = pendingBytesPerSample
+        bytesPerFrame = bytesPerSample * channels
+        if (encoding == C.ENCODING_INVALID) {
+            chain.reset()
+            DspEngineBridge.detachChain(chain)
+            outputBufferPool.clear()
+            return
+        }
+        chain.configure(sampleRate, channels)
+        DspEngineBridge.attachChain(chain)
         preallocateOutputBuffer()
     }
 
-    /**
-     * Allocate Media3's reusable output buffer before audio starts. BaseAudioProcessor retains
-     * the capacity after getOutput(), so queueInput() and the limiter's EOS drain reuse it.
-     */
     private fun preallocateOutputBuffer() {
         if (bytesPerFrame <= 0) return
         val maxDrainFrames = channelsSampleRateForDrain()
@@ -158,7 +167,6 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
         super.getOutput() // Return the empty buffer while retaining BaseAudioProcessor's allocation.
     }
 
-    /** Re-select the retained BaseAudioProcessor buffer and validate the preallocated lease. */
     private fun acquireOutputBuffer(requiredBytes: Int): ByteBuffer {
         val buffer = replaceOutputBuffer(requiredBytes)
         outputBufferPool.requireLease(buffer, requiredBytes)
@@ -207,11 +215,6 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
 
     private fun finite(value: Float) = if (value.isFinite()) value else 0f
 
-    /**
-     * BaseAudioProcessor exposes only one outstanding output buffer. This pool deliberately has
-     * one slot: its direct ByteBuffer is retained by BaseAudioProcessor between getOutput() calls.
-     * All capacity growth happens in onFlush(), never in queueInput() or EOS draining.
-     */
     private class ReusableOutputBufferPool {
         private var retainedBuffer: ByteBuffer? = null
         private var retainedCapacityBytes = 0

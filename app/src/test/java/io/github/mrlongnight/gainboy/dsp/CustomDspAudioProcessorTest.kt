@@ -142,6 +142,46 @@ class CustomDspAudioProcessorTest {
         }
     }
 
+    @Test fun newFormatRemainsPendingUntilFlushAndOldBuffersKeepTheirOriginalLayout() {
+        DspEngineBridge.setSettings(
+            DspSettings(
+                autoLevel = AutoLevelSettings(enabled = false),
+                limiter = LookaheadLimiterSettings(enabled = false)
+            )
+        )
+        val processor = CustomDspAudioProcessor()
+        try {
+            val oldFormat = AudioProcessor.AudioFormat(48_000, 1, C.ENCODING_PCM_FLOAT)
+            val newFormat = AudioProcessor.AudioFormat(44_100, 2, C.ENCODING_PCM_16BIT)
+            assertEquals(oldFormat, processor.configure(oldFormat))
+            processor.flush()
+
+            // Media3 may still deliver old-format input after configure() and before flush().
+            assertEquals(newFormat, processor.configure(newFormat))
+            val oldInput = ByteBuffer.allocateDirect(2 * Float.SIZE_BYTES).order(ByteOrder.nativeOrder())
+            oldInput.putFloat(0.25f).putFloat(-0.5f).flip()
+            processor.queueInput(oldInput)
+            val oldOutput = processor.getOutput().order(ByteOrder.nativeOrder())
+            assertEquals(2 * Float.SIZE_BYTES, oldOutput.remaining())
+            assertEquals(0.25f, oldOutput.float, 0f)
+            assertEquals(-0.5f, oldOutput.float, 0f)
+
+            processor.flush()
+            val newInput = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder())
+            newInput.putShort(8_000).putShort(-8_000).putShort(16_000).putShort(-16_000).flip()
+            processor.queueInput(newInput)
+            val newOutput = processor.getOutput().order(ByteOrder.nativeOrder())
+            assertEquals(8, newOutput.remaining())
+            assertEquals(8_000, newOutput.short.toInt())
+            assertEquals(-8_000, newOutput.short.toInt())
+            assertEquals(16_000, newOutput.short.toInt())
+            assertEquals(-16_000, newOutput.short.toInt())
+        } finally {
+            processor.reset()
+            DspEngineBridge.setSettings(DspSettings())
+        }
+    }
+
     @Test fun endOfStreamDrainsLookaheadSamplesAndPreservesTheTrackTail() {
         val settings = DspSettings(
             autoLevel = AutoLevelSettings(enabled = false),

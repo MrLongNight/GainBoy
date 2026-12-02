@@ -98,7 +98,7 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
         }
     }
 
-    fun reset() {
+    fun reset() = synchronized(stageLifecycleLock) {
         resetStages()
         metering.reset()
     }

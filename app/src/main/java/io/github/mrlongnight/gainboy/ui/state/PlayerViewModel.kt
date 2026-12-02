@@ -133,12 +133,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(positionMs = target) }
     }
     fun playQueueItem(index: Int) {
-        controller?.let { player ->
-            if (index in 0 until player.mediaItemCount) {
-                player.seekToDefaultPosition(index)
-                player.play()
-            }
-        }
+        controller?.let { player -> if (index in 0 until player.mediaItemCount) {
+            player.seekToDefaultPosition(index); player.play()
+        } }
     }
     fun skipBack30Seconds() = seekBy(-30_000L)
     fun skipForward30Seconds() = seekBy(30_000L)
@@ -150,20 +147,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (granted) audioLibraryController.refresh()
     }
     fun refreshAudioPermission() {
-        val app = getApplication<Application>()
-        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            Manifest.permission.READ_MEDIA_AUDIO
-        } else {
-            Manifest.permission.READ_EXTERNAL_STORAGE
-        }
-        val granted = app.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+            Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+        val granted = getApplication<Application>().checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
         _uiState.update { it.copy(hasAudioPermission = granted) }
         if (granted) audioLibraryController.refresh()
     }
     fun refreshAudioLibrary() = audioLibraryController.refresh()
-    fun hideAudioTrack(track: AudioLibraryTrack) {
-        viewModelScope.launch { repository.hideAudioUri(track.uri.toString()) }
-    }
+    fun hideAudioTrack(track: AudioLibraryTrack) { viewModelScope.launch { repository.hideAudioUri(track.uri.toString()) } }
     fun playCalibrationTone() {
         if (calibrationController.isRunning) return
         _uiState.update { it.copy(isCalibrationToneActive = true) }
@@ -192,9 +183,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private fun finishCalibrationSession() {
         calibrationToneUri = null
         val restore = calibrationController.finish()
-        _uiState.update {
-            it.copy(dspSettings = restore ?: it.dspSettings, isCalibrationToneActive = false)
-        }
+        _uiState.update { it.copy(dspSettings = restore ?: it.dspSettings, isCalibrationToneActive = false) }
     }
     fun playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int) =
         queueController.playLibraryQueue(tracks, startIndex)
@@ -206,15 +195,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun selectPreset(preset: DspPreset) = updateDspSettings(preset.settings)
     fun saveCustomPreset(preset: DspPreset) {
-        viewModelScope.launch {
-            val updated = _uiState.value.customPresets.filterNot { it.id == preset.id } + preset.copy(factory = false)
-            repository.saveCustomPresets(updated)
-        }
+        viewModelScope.launch { repository.saveCustomPresets(_uiState.value.customPresets.filterNot { it.id == preset.id } + preset.copy(factory = false)) }
     }
     fun deleteCustomPreset(id: String) {
-        viewModelScope.launch {
-            repository.saveCustomPresets(_uiState.value.customPresets.filterNot { it.id == id })
-        }
+        viewModelScope.launch { repository.saveCustomPresets(_uiState.value.customPresets.filterNot { it.id == id }) }
     }
     fun setActiveTab(tab: PlayerTab) = _uiState.update { it.copy(activeTab = tab) }
     /** Call from Activity/Compose lifecycle; telemetry work stops completely when UI is backgrounded. */
@@ -235,35 +219,23 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         repository.close()
         super.onCleared()
     }
-    private fun seekBy(deltaMs: Long) {
-        controller?.let { player ->
-            val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE
-            player.seekTo((player.currentPosition + deltaMs).coerceIn(0L, duration))
-        }
+    private fun seekBy(deltaMs: Long) = controller?.let { player ->
+        val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE
+        player.seekTo((player.currentPosition + deltaMs).coerceIn(0L, duration))
     }
     private fun playSingleItem(item: MediaItem) {
-        pendingItems = listOf(item)
-        pendingStartIndex = 0
-        pendingAutoPlay = true
+        pendingItems = listOf(item); pendingStartIndex = 0; pendingAutoPlay = true
         controller?.let { player ->
-            loadMediaItemsNow(listOf(item), 0)
-            pendingItems = emptyList()
-            pendingAutoPlay = false
+            loadMediaItemsNow(listOf(item), 0); pendingItems = emptyList(); pendingAutoPlay = false
             player.play()
         }
     }
     private fun queueMediaItems(items: List<MediaItem>, startIndex: Int) {
-        pendingItems = items
-        pendingStartIndex = startIndex
-        if (controller != null) {
-            loadMediaItemsNow(items, startIndex)
-            pendingItems = emptyList()
-        }
+        pendingItems = items; pendingStartIndex = startIndex
+        if (controller != null) { loadMediaItemsNow(items, startIndex); pendingItems = emptyList() }
     }
     private fun loadMediaItemsNow(items: List<MediaItem>, startIndex: Int) {
-        controller?.setMediaItems(items, startIndex, 0L)
-        controller?.prepare()
-        updatePlayerUi()
+        controller?.setMediaItems(items, startIndex, 0L); controller?.prepare(); updatePlayerUi()
     }
     private fun updatePlayerUi() {
         val player = controller ?: return

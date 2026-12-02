@@ -147,8 +147,10 @@ class GainBoyArchitectureAuditTest {
         assertTrue("Track changes must be forwarded to the analysis controller", viewModel.contains("setAnalysisController.onTrackChanged("))
         assertTrue("Analysis auto-start receives the actual playing state", viewModel.contains("player.isPlaying"))
         assertTrue("Manual set-analysis UI and ViewModel action must be removed", !screen.contains("SET ANALYSIEREN") && !viewModel.contains("fun analyzeCurrentSet()"))
-        assertTrue("Player screen must expose the one-tap trim action", screen.contains("viewModel::applyAnalysisTrim"))
-        assertTrue("Applying trim must clear the result to prevent repeated application", viewModel.contains("analysisResult = null"))
+        assertTrue("Analysis results must apply trim automatically", viewModel.contains("if (result != null) applyAutomaticAnalysisTrim(result)"))
+        assertTrue("Automatic trim must be applied at most once per track", viewModel.contains("if (autoTrimTrackUri == trackUri) return"))
+        assertTrue("Automatic trim must update the DSP engine immediately", viewModel.contains("DspEngineBridge.setSettings(updated)"))
+        assertTrue("Player UI must not expose a manual trim action", !screen.contains("viewModel::applyAnalysisTrim"))
     }
 
 
