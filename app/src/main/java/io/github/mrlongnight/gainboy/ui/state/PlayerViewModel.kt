@@ -171,6 +171,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             onFailure = {
                 calibrationToneUri = null
                 _uiState.update { it.copy(isCalibrationToneActive = false) }
+                DspEngineBridge.setSettings(engineSettings(_uiState.value.dspSettings))
                 updatePlayerUi()
             }
         )
@@ -184,6 +185,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         calibrationToneUri = null
         val restore = calibrationController.finish()
         _uiState.update { it.copy(dspSettings = restore ?: it.dspSettings, isCalibrationToneActive = false) }
+        if (restore != null) DspEngineBridge.setSettings(engineSettings(restore))
     }
     fun playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int) =
         queueController.playLibraryQueue(tracks, startIndex)

@@ -203,6 +203,25 @@ internal class SetAnalysisController(
         )
 }
 
+internal data class AutomaticTrimState(
+    val trackUri: String? = null,
+    val trimDb: Float = 0f
+) {
+    fun apply(trackUri: String, recommendedTrimDb: Float, basePreGainDb: Float): AutomaticTrimState {
+        if (this.trackUri == trackUri) return this
+        val base = if (basePreGainDb.isFinite()) basePreGainDb.coerceIn(-12f, 12f) else 0f
+        val recommendation = if (recommendedTrimDb.isFinite()) recommendedTrimDb else 0f
+        val target = (base + recommendation).coerceIn(-12f, 12f)
+        return copy(trackUri = trackUri, trimDb = target - base)
+    }
+
+    fun resetForTrack(currentUri: String?): AutomaticTrimState =
+        if (trackUri != null && trackUri != currentUri) copy(trackUri = null, trimDb = 0f) else this
+
+    fun effectivePreGainDb(basePreGainDb: Float): Float =
+        ((if (basePreGainDb.isFinite()) basePreGainDb else 0f) + trimDb).coerceIn(-12f, 12f)
+}
+
 internal object SetAnalysisTrackPolicy {
     fun shouldCancel(analysisUriKey: String?, currentUriKey: String?): Boolean =
         analysisUriKey != null && analysisUriKey != currentUriKey

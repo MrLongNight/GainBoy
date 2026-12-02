@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.mrlongnight.gainboy.ui.controls.DspModuleCard
+import io.github.mrlongnight.gainboy.ui.controls.LookaheadLimiterPanel
+import io.github.mrlongnight.gainboy.ui.controls.PresetBar
 import io.github.mrlongnight.gainboy.ui.controls.PrecisionSlider
 import io.github.mrlongnight.gainboy.ui.controls.TactileChip
 import io.github.mrlongnight.gainboy.ui.controls.StaticEqPanel
@@ -32,6 +34,7 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Text("EINSTELLUNGEN", color = GainBoyColors.Olive)
+        PresetBar(state, viewModel)
         DspModuleCard(
             title = "AUTO-LOUDNESS",
             enabled = leveler.enabled,
@@ -54,6 +57,7 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                 viewModel.updateDspSettings(settings.copy(autoLevel = leveler.copy(maxBoostDb = it)))
             }
         }
+        LookaheadLimiterPanel(state, viewModel)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("TESTTON", color = GainBoyColors.Olive)
             Text(

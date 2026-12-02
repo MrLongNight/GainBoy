@@ -81,6 +81,7 @@ class GainBoyArchitectureAuditTest {
         val visualizers = listOf(
             "app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/SpectrumVisualizer.kt",
             "app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/DynamicBalancerMeter.kt",
+            "app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/OutputMeters.kt",
         )
         visualizers.forEach { relative ->
             val source = File(root, relative).readText()
@@ -216,8 +217,10 @@ class GainBoyArchitectureAuditTest {
             settings.contains("TESTTON-KALIBRIERUNG STARTEN") && settings.contains("10 kHz"))
         assertTrue("Calibration media must not be sent to automatic set analysis",
             viewModel.contains("isCalibrationTrack") && viewModel.contains("setAnalysisController.onTrackChanged"))
-        assertTrue("Calibration restores prior DSP settings after stop/end",
-            viewModel.contains("calibrationController.finish()") && viewModel.contains("finishCalibrationSession()"))
+        assertTrue("Calibration restores prior DSP settings and reapplies the active per-track trim overlay",
+            viewModel.contains("calibrationController.finish()") &&
+                viewModel.contains("DspEngineBridge.setSettings(engineSettings(restore))") &&
+                viewModel.contains("finishCalibrationSession()"))
     }
 
     @Test

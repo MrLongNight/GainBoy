@@ -22,8 +22,10 @@ class PlayerUiArchitectureAuditTest {
         assertTrue("The Settings destination renders the actual SettingsScreen",
             appRoot.contains("SettingsScreen(state, viewModel)") &&
                 appRoot.contains("PlayerScreen(state, viewModel)"))
-        assertTrue("Settings expose Auto-Loudness, calibration and advanced DSP controls",
-            settings.contains("AUTO-LOUDNESS") &&
+        assertTrue("Settings expose presets/master bypass, Auto-Loudness, limiter, calibration and advanced DSP controls",
+            settings.contains("PresetBar(state, viewModel)") &&
+                settings.contains("AUTO-LOUDNESS") &&
+                settings.contains("LookaheadLimiterPanel(state, viewModel)") &&
                 settings.contains("TESTTON-KALIBRIERUNG STARTEN") &&
                 settings.contains("ERWEITERT (EXPERIMENTELL)"))
     }
