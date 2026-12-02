@@ -18,7 +18,7 @@ class PlaybackService:MediaSessionService(){
   super.onCreate()
   val processor=CustomDspAudioProcessor()
   val attrs=AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
-  player=ExoPlayer.Builder(this,DspRenderersFactory(this,processor)).setAudioAttributes(attrs,true).build().also{p->
+  player=ExoPlayer.Builder(this,DspRenderersFactory(this,processor)).setAudioAttributes(attrs,true).setWakeMode(C.WAKE_MODE_LOCAL).build().also{p->
    val disabled=TrackSelectionParameters.AudioOffloadPreferences.Builder().setAudioOffloadMode(TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED).build()
    p.trackSelectionParameters=p.trackSelectionParameters.buildUpon().setAudioOffloadPreferences(disabled).build()
    p.setHandleAudioBecomingNoisy(true)
