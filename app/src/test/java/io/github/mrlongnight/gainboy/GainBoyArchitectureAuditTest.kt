@@ -115,7 +115,16 @@ class GainBoyArchitectureAuditTest {
 
         assertTrue("minSdk must remain 26", Regex("""minSdk\s*=\s*26""").containsMatchIn(gradle))
         assertTrue("targetSdk must remain 35", Regex("""targetSdk\s*=\s*35""").containsMatchIn(gradle))
-        assertTrue("Release minification must remain enabled", gradle.contains("isMinifyEnabled = true"))
+        assertTrue("Release minification and resource shrinking must remain enabled",
+            gradle.contains("isMinifyEnabled = true") && gradle.contains("isShrinkResources = true"))
+        assertTrue("CI release version code must use the GitHub run number with a local fallback",
+            gradle.contains("System.getenv(\"GITHUB_RUN_NUMBER\")?.toIntOrNull() ?: 1"))
+        assertTrue("Release signing must be enabled only when all signing environment values are present",
+            gradle.contains("releaseSigningConfigured") &&
+                gradle.contains("RELEASE_STORE_FILE") &&
+                gradle.contains("RELEASE_STORE_PASSWORD") &&
+                gradle.contains("RELEASE_KEY_ALIAS") &&
+                gradle.contains("RELEASE_KEY_PASSWORD"))
         assertTrue("Manifest must register the media playback service", manifest.contains("MediaSessionService") && manifest.contains("foregroundServiceType=\"mediaPlayback\""))
         assertTrue("Manifest must declare audio media permission", manifest.contains("READ_MEDIA_AUDIO"))
         val activity = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/MainActivity.kt").readText()
