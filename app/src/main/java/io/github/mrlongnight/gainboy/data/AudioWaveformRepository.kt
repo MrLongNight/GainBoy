@@ -16,8 +16,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
- * Builds a real, seek-aligned overview waveform from short PCM windows distributed across a track.
- * It deliberately samples the timeline instead of decoding a multi-hour set linearly.
+ * Builds seek-aligned waveform peaks from short PCM windows. Full-track overviews are cached;
+ * moving detail windows are decoded on demand without scanning a multi-hour set linearly.
  */
 class AudioWaveformRepository {
     suspend fun load(
@@ -28,14 +28,15 @@ class AudioWaveformRepository {
         windowStartUs: Long? = null,
         windowEndUs: Long? = null
     ): List<Float> = withContext(Dispatchers.IO) {
-        val cache = try {
+        val isFullTrack = windowStartUs == null && windowEndUs == null
+        val cache = if (isFullTrack) try {
             AudioAnalysisCacheRepository(context)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             null
-        }
-        val fingerprint = MediaStoreAudioFingerprintReader.read(context, uri)
+        } else null
+        val fingerprint = if (isFullTrack) MediaStoreAudioFingerprintReader.read(context, uri) else null
         val cached = try {
             if (windowStartUs == null && windowEndUs == null) {
                 cache?.waveform(uri, fingerprint, requestedBars)

@@ -65,7 +65,7 @@ fun WaveformDeck(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(104.dp)
-                    .pointerInput(duration) {
+                    .pointerInput(duration, windowStart, windowDuration) {
                         val touchSlop = viewConfiguration.touchSlop
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
