@@ -332,16 +332,24 @@ class GainBoyArchitectureAuditTest {
     }
 
     @Test
-    fun audioPermissionUsesResultAndResumedLifecycleWithoutNotificationPermission() {
+    fun audioAndNotificationPermissionsUseResultAndResumedLifecycle() {
         val root = projectRoot()
         val manifest = File(root, "app/src/main/AndroidManifest.xml").readText()
         val activity = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/MainActivity.kt").readText()
         val screen = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/PlayerScreen.kt").readText()
 
-        assertTrue("Manifest must not request notification permission", !manifest.contains("POST_NOTIFICATIONS"))
-        assertTrue("Activity must not request notification permission", !activity.contains("POST_NOTIFICATIONS"))
+        assertTrue("Manifest must declare audio media permission", manifest.contains("READ_MEDIA_AUDIO"))
+        assertTrue("Manifest must declare Android 13 notification permission", manifest.contains("POST_NOTIFICATIONS"))
         assertTrue("Player screen must use the runtime audio permission contract", screen.contains("ActivityResultContracts.RequestPermission()"))
-        assertTrue("Permission result must update UI state immediately", screen.contains("viewModel.onAudioPermissionResult(granted)"))
+        assertTrue("Audio permission result must update UI state immediately", screen.contains("viewModel.onAudioPermissionResult(granted)"))
+        assertTrue("Notification permission must use Activity Result after playback starts",
+            activity.contains("ActivityResultContracts.RequestPermission()") &&
+                activity.contains("Manifest.permission.POST_NOTIFICATIONS") &&
+                activity.contains("viewModel.uiState") &&
+                activity.contains("it.isPlaying"))
+        assertTrue("Notification permission is scoped to Android 13 and first playback",
+            activity.contains("Build.VERSION_CODES.TIRAMISU") &&
+                activity.contains("notificationPermissionRequested"))
         assertTrue("Permission refresh must be tied to the resumed lifecycle", activity.contains("repeatOnLifecycle(Lifecycle.State.RESUMED)"))
     }
 
