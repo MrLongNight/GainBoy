@@ -2,11 +2,13 @@ name: Android CI
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 concurrency:
-  group: android-ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: android-ci-${{ github.sha }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,3 +28,21 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: gainboy-release-apk-${{ github.sha }}
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gainboy-test-reports-${{ github.sha }}
+          path: app/build/reports/tests
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Run debug lint (non-blocking)
+        run: ./gradlew lintDebug
+        continue-on-error: true
