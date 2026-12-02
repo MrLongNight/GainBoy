@@ -64,7 +64,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = updatePlayerUi()
-
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (_uiState.value.isCalibrationToneActive) return
             queueController.persistCurrentIndex(controller?.currentMediaItemIndex ?: -1)
