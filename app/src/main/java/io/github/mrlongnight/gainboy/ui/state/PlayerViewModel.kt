@@ -123,7 +123,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         automaticTrimState = applied
         DspEngineBridge.setSettings(engineSettings(_uiState.value.dspSettings))
     }
-
     private fun engineSettings(settings: DspSettings): DspSettings =
         settings.copy(preGainDb = automaticTrimState.effectivePreGainDb(settings.preGainDb))
     fun seekTo(positionMs: Long) {
