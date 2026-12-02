@@ -8,9 +8,30 @@ import io.github.mrlongnight.gainboy.dsp.model.LookaheadLimiterSettings
 import io.github.mrlongnight.gainboy.dsp.model.StaticEqSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import java.lang.reflect.Modifier
 import org.junit.Test
 
 class DspEngineBridgeTest {
+    @Test
+    fun settingsAndChainAttachmentAreSerializedOutsideTheAudioCallback() {
+        val methods = DspEngineBridge::class.java.declaredMethods
+        val setSettings = methods.first { it.name == "setSettings" }
+        val attachChain = methods.first { it.name.startsWith("attachChain") }
+
+        assertTrue("setSettings must serialize bridge and chain publication",
+            Modifier.isSynchronized(setSettings.modifiers))
+        assertTrue("attachChain must serialize initial chain synchronization",
+            Modifier.isSynchronized(attachChain.modifiers))
+        assertTrue("DspChain.processBlock must remain lock-free",
+            !Modifier.isSynchronized(DspChain::class.java.getDeclaredMethod(
+                "processBlock",
+                FloatArray::class.java,
+                FloatArray::class.java,
+                Int::class.javaPrimitiveType
+            ).modifiers))
+    }
+
     @Test
     fun attachCopiesCurrentSettingsAndMeteringStateAndReceivesLaterUpdates() {
         val initial = DspSettings(
