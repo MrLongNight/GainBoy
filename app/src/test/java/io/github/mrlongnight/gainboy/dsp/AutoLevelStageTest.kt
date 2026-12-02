@@ -306,6 +306,32 @@ class AutoLevelStageTest {
         assertEquals("The gain controller must remain frozen in the gate", heldGainDb, stage.currentGainDb, 0f)
     }
 
+    @Test
+    fun rollingWindowSumMatchesTheStoredFloatSamples() {
+        val stage = AutoLevelStage()
+        stage.configure(48_000, 2)
+        val frameCount = 40_000
+        val left = FloatArray(frameCount) { 0.1f }
+        val right = FloatArray(frameCount) { 0.1f }
+
+        stage.processBlock(left, right, frameCount, DspSettings())
+
+        val powersField = AutoLevelStage::class.java.getDeclaredField("rmsWindowPower")
+        powersField.isAccessible = true
+        val storedPowers = powersField.get(stage) as FloatArray
+        val sumField = AutoLevelStage::class.java.getDeclaredField("rmsWindowPowerSum")
+        sumField.isAccessible = true
+        val actualSum = sumField.getDouble(stage)
+        var expectedSum = 0.0
+        var index = 0
+        while (index < storedPowers.size) {
+            expectedSum += storedPowers[index].toDouble()
+            index++
+        }
+
+        assertEquals("The rolling sum must use the exact Float values stored in its window", expectedSum, actualSum, 1e-9)
+    }
+
     private fun fillSine(values: FloatArray, amplitude: Float, firstFrame: Int) {
         var index = 0
         while (index < values.size) {

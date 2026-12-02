@@ -70,12 +70,13 @@ class AutoLevelStage : DspStage {
             val framePower = (leftPower + rightPower) / channelCount
             blockPowerSum += framePower
             val previousPower = if (rmsWindowFrameCount == rmsWindowPower.size) {
-                rmsWindowPower[rmsWindowWriteIndex].toDouble()
+                rmsWindowPower[rmsWindowWriteIndex]
             } else {
-                0.0
+                0f
             }
-            rmsWindowPower[rmsWindowWriteIndex] = framePower.toFloat()
-            rmsWindowPowerSum += framePower - previousPower
+            val storedPower = framePower.toFloat()
+            rmsWindowPower[rmsWindowWriteIndex] = storedPower
+            rmsWindowPowerSum += storedPower - previousPower
             if (rmsWindowFrameCount < rmsWindowPower.size) rmsWindowFrameCount++
             rmsWindowWriteIndex++
             if (rmsWindowWriteIndex == rmsWindowPower.size) rmsWindowWriteIndex = 0
