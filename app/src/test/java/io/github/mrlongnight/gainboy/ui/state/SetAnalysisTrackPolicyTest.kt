@@ -12,11 +12,9 @@ class SetAnalysisTrackPolicyTest {
         assertFalse(SetAnalysisTrackPolicy.shouldLoadAnalysis("content://audio/new", true, "content://audio/new"))
     }
 
-    @Test fun revisitingAnAttemptedTrackReloadsItsCacheWithoutSchedulingAnotherWorker() {
-        val attempted = setOf("content://audio/already-scanned")
-        assertTrue(SetAnalysisTrackPolicy.shouldLoadAnalysis("content://audio/already-scanned", true, null))
-        assertFalse(SetAnalysisTrackPolicy.mayScheduleWork("content://audio/already-scanned", attempted))
-        assertTrue(SetAnalysisTrackPolicy.mayScheduleWork("content://audio/new", attempted))
+    @Test fun revisitingAPreviouslyActiveTrackTriggersCacheLookupAgain() {
+        assertTrue(SetAnalysisTrackPolicy.shouldLoadAnalysis("content://audio/previous", true, null))
+        assertFalse(SetAnalysisTrackPolicy.shouldLoadAnalysis("content://audio/previous", true, "content://audio/previous"))
     }
 
     @Test fun activeAnalysisIsCancelledWhenThePlayerMovesToAnotherTrack() {
