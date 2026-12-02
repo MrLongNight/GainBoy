@@ -149,8 +149,9 @@ class GainBoyArchitectureAuditTest {
         assertTrue("Analysis auto-start receives the actual playing state", viewModel.contains("player.isPlaying"))
         assertTrue("Manual set-analysis UI and ViewModel action must be removed", !screen.contains("SET ANALYSIEREN") && !viewModel.contains("fun analyzeCurrentSet()"))
         assertTrue("Analysis results must apply trim automatically", viewModel.contains("if (result != null) applyAutomaticAnalysisTrim(result)"))
-        assertTrue("Automatic trim must be applied at most once per track", viewModel.contains("if (autoTrimTrackUri == trackUri) return"))
-        assertTrue("Automatic trim must update the DSP engine immediately", viewModel.contains("DspEngineBridge.setSettings(updated)"))
+        assertTrue("Automatic trim is an engine-only overlay over persisted user settings", viewModel.contains("automaticTrimState.apply(") && viewModel.contains("engineSettings(_uiState.value.dspSettings)"))
+        assertTrue("Automatic trim resets when the active track changes", viewModel.contains("automaticTrimState.resetForTrack(uriKey)"))
+        assertTrue("Automatic trim is not persisted into the user's base pre-gain", !viewModel.contains("repository.saveDspSettingsDebounced(updated)"))
         assertTrue("Player UI must not expose a manual trim action", !screen.contains("viewModel::applyAnalysisTrim"))
     }
 
