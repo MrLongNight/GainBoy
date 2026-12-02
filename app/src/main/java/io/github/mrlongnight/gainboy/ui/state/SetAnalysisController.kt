@@ -37,7 +37,9 @@ internal class SetAnalysisController(
     @Volatile private var activeGeneration = 0L
     @Volatile private var analyzedUriKey: String? = null
 
-    fun analyze(uri: Uri?) {
+    fun analyze(uri: Uri?) = analyze(uri, allowWork = true)
+
+    private fun analyze(uri: Uri?, allowWork: Boolean) {
         if (uri == null) {
             analyzedUriKey = null
             cancelJob()
@@ -47,7 +49,7 @@ internal class SetAnalysisController(
 
         val requestKey = uri.toString()
         cancelJob()
-        attemptedUriKeys.add(requestKey)
+        var shouldRunWork = allowWork
         val requestGeneration = ++nextGeneration
         activeGeneration = requestGeneration
         analyzedUriKey = requestKey
@@ -68,6 +70,7 @@ internal class SetAnalysisController(
                     if (cachedEntry.sourceFingerprint == fingerprint.cacheKey()) {
                         if (!isCurrentRequest(requestGeneration, requestKey)) return@launch
                         if (!cachedEntry.analyzable) {
+                            attemptedUriKeys.add(requestKey)
                             onState(
                                 "Datei nicht analysierbar: " +
                                     (cachedEntry.errorMessage ?: "Audioformat nicht unterstützt"),
@@ -77,21 +80,29 @@ internal class SetAnalysisController(
                         }
                         val cachedResult = audioCache.resultFrom(cachedEntry)
                         if (cachedResult != null) {
+                            attemptedUriKeys.add(requestKey)
                             onState("Analyse aus Cache", cachedResult)
                             return@launch
                         }
                     } else {
-                        // Source changed after a previous negative marker; allow a fresh attempt.
+                        // A changed source invalidates both its negative marker and prior attempt.
                         AnalysisFailureStore.clear(appContext, uri)
+                        attemptedUriKeys.remove(requestKey)
+                        shouldRunWork = true
                     }
                 }
 
                 if (AnalysisFailureStore.isNotAnalyzable(appContext, uri)) {
+                    attemptedUriKeys.add(requestKey)
                     val reason = AnalysisFailureStore.reason(appContext, uri)
                     onState("Datei nicht analysierbar" + reason?.let { ": $it" }.orEmpty(), null)
                     return@launch
                 }
 
+                if (!shouldRunWork) {
+                    onState("Analyse bereits versucht; kein Cache-Ergebnis verfügbar", null)
+                    return@launch
+                }
                 if (!isCurrentRequest(requestGeneration, requestKey)) return@launch
                 val request = OneTimeWorkRequestBuilder<SetAnalysisWorker>()
                     .setInputData(workDataOf(SetAnalysisWorker.KEY_URI to requestKey))
@@ -114,7 +125,10 @@ internal class SetAnalysisController(
 
                 if (!isCurrentRequest(requestGeneration, requestKey)) return@launch
                 when (completed?.state) {
-                    WorkInfo.State.SUCCEEDED -> publishWorkerResult(completed)
+                    WorkInfo.State.SUCCEEDED -> {
+                        attemptedUriKeys.add(requestKey)
+                        publishWorkerResult(completed)
+                    }
                     WorkInfo.State.FAILED -> onState("Analyse-Worker fehlgeschlagen", null)
                     WorkInfo.State.CANCELLED -> onState("Analyse abgebrochen", null)
                     else -> onState("Analyse konnte nicht abgeschlossen werden", null)
@@ -146,8 +160,8 @@ internal class SetAnalysisController(
                 onState(null, null)
             }
         }
-        if (SetAnalysisTrackPolicy.shouldAutoAnalyze(uriKey, isPlaying, attemptedUriKeys)) {
-            analyze(uri)
+        if (SetAnalysisTrackPolicy.shouldLoadAnalysis(uriKey, isPlaying, analyzedUriKey)) {
+            analyze(uri, allowWork = SetAnalysisTrackPolicy.mayScheduleWork(uriKey, attemptedUriKeys))
         }
     }
 
@@ -224,8 +238,11 @@ internal object SetAnalysisTrackPolicy {
     fun shouldCancel(analysisUriKey: String?, currentUriKey: String?): Boolean =
         analysisUriKey != null && analysisUriKey != currentUriKey
 
-    fun shouldAutoAnalyze(uriKey: String?, isPlaying: Boolean, attemptedUriKeys: Set<String>): Boolean =
-        isPlaying && !uriKey.isNullOrBlank() && uriKey !in attemptedUriKeys
+    fun shouldLoadAnalysis(uriKey: String?, isPlaying: Boolean, activeUriKey: String?): Boolean =
+        isPlaying && !uriKey.isNullOrBlank() && uriKey != activeUriKey
+
+    fun mayScheduleWork(uriKey: String?, attemptedUriKeys: Set<String>): Boolean =
+        !uriKey.isNullOrBlank() && uriKey !in attemptedUriKeys
 
     fun mayPublish(analysisUriKey: String?, requestUriKey: String?): Boolean =
         analysisUriKey != null && analysisUriKey == requestUriKey

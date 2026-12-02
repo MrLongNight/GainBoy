@@ -5,12 +5,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SetAnalysisTrackPolicyTest {
-    @Test fun automaticAnalysisStartsOnlyForAnUnseenTrackDuringPlayback() {
+    @Test fun analysisLoadsForAPlayingTrackOnlyWhenItIsNotAlreadyActive() {
+        assertTrue(SetAnalysisTrackPolicy.shouldLoadAnalysis("content://audio/new", true, null))
+        assertFalse(SetAnalysisTrackPolicy.shouldLoadAnalysis("content://audio/new", false, null))
+        assertFalse(SetAnalysisTrackPolicy.shouldLoadAnalysis(null, true, null))
+        assertFalse(SetAnalysisTrackPolicy.shouldLoadAnalysis("content://audio/new", true, "content://audio/new"))
+    }
+
+    @Test fun revisitingAnAttemptedTrackReloadsItsCacheWithoutSchedulingAnotherWorker() {
         val attempted = setOf("content://audio/already-scanned")
-        assertTrue(SetAnalysisTrackPolicy.shouldAutoAnalyze("content://audio/new", true, attempted))
-        assertFalse(SetAnalysisTrackPolicy.shouldAutoAnalyze("content://audio/new", false, attempted))
-        assertFalse(SetAnalysisTrackPolicy.shouldAutoAnalyze("content://audio/already-scanned", true, attempted))
-        assertFalse(SetAnalysisTrackPolicy.shouldAutoAnalyze(null, true, attempted))
+        assertTrue(SetAnalysisTrackPolicy.shouldLoadAnalysis("content://audio/already-scanned", true, null))
+        assertFalse(SetAnalysisTrackPolicy.mayScheduleWork("content://audio/already-scanned", attempted))
+        assertTrue(SetAnalysisTrackPolicy.mayScheduleWork("content://audio/new", attempted))
     }
 
     @Test fun activeAnalysisIsCancelledWhenThePlayerMovesToAnotherTrack() {
