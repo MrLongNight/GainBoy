@@ -49,7 +49,7 @@ fun WaveformDeck(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            OutputMeters(compact = true)
+            OutputMeters(meteringProvider = meteringProvider, compact = true)
             Text(state.trackTitle, color = GainBoyColors.Text, maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(formatDeckTime(state.positionMs), color = GainBoyColors.Olive)

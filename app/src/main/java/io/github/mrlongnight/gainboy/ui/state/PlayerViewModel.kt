@@ -219,9 +219,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         repository.close()
         super.onCleared()
     }
-    private fun seekBy(deltaMs: Long) = controller?.let { player ->
-        val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE
-        player.seekTo((player.currentPosition + deltaMs).coerceIn(0L, duration))
+    private fun seekBy(deltaMs: Long) {
+        controller?.let { player ->
+            val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE
+            player.seekTo((player.currentPosition + deltaMs).coerceIn(0L, duration))
+        }
     }
     private fun playSingleItem(item: MediaItem) {
         pendingItems = listOf(item); pendingStartIndex = 0; pendingAutoPlay = true
