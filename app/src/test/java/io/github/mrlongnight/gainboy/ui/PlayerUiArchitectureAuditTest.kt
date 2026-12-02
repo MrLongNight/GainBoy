@@ -76,11 +76,12 @@ class PlayerUiArchitectureAuditTest {
         assertTrue("A completed analysis is applied automatically",
             viewModel.contains("if (result != null) applyAutomaticAnalysisTrim(result)") &&
                 viewModel.contains("private fun applyAutomaticAnalysisTrim"))
-        assertTrue("Automatic trim is bounded and based on the user's pre-gain",
-            viewModel.contains("(userPreGainDb + result.recommendedTrimDb).coerceIn(-12f, 12f)"))
-        assertTrue("The previous track's automatic trim is removed before the next track",
-            viewModel.contains("autoTrimTrackUri != uriKey") &&
-                viewModel.contains("preGainDb = userPreGainDb"))
+        assertTrue("Automatic trim is a bounded engine-only overlay over persisted user pre-gain",
+            viewModel.contains("automaticTrimState.apply(trackUri, result.recommendedTrimDb)") &&
+                viewModel.contains("engineSettings(_uiState.value.dspSettings)"))
+        assertTrue("The previous track's automatic trim is removed when the active track changes",
+            viewModel.contains("automaticTrimState.resetForTrack(uriKey)") &&
+                viewModel.contains("engineSettings(_uiState.value.dspSettings)"))
         assertTrue("The player only reports the automatic gain result",
             player.contains("AUTO-GAIN") && !player.contains("TRIM") &&
                 !player.contains("applyAnalysisTrim"))
@@ -130,7 +131,7 @@ class PlayerUiArchitectureAuditTest {
                 agc.contains("attackMs") && agc.contains("releaseMs") &&
                 agc.contains("freezeThresholdDb") && agc.contains("enabled = agc.enabled"))
         assertTrue("Every parameter update is published immediately and saved debounced",
-            viewModel.contains("DspEngineBridge.setSettings(value)") &&
+            viewModel.contains("DspEngineBridge.setSettings(engineSettings(value))") &&
                 viewModel.contains("repository.saveDspSettingsDebounced(value)"))
         assertTrue("Factory and custom presets are selectable, savable and deletable",
             presetBar.contains("state.factoryPresets+state.customPresets") &&
