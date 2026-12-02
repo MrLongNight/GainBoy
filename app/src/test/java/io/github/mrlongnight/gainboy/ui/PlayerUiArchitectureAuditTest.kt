@@ -32,6 +32,22 @@ class PlayerUiArchitectureAuditTest {
     }
 
     @Test
+    fun settingsPersistAndApplyTheVisibleWaveformWindow() {
+        val root = projectRoot()
+        val settings = source(root, "ui/screens/SettingsScreen.kt")
+        val viewModel = source(root, "ui/state/PlayerViewModel.kt")
+        val preferences = source(root, "data/DspPreferencesRepository.kt")
+        val controller = source(root, "ui/state/WaveformController.kt")
+
+        assertTrue("Settings expose a 10-to-120 second waveform window",
+            settings.contains("Sichtbarer Bereich") && settings.contains("valueRange = 10f..120f"))
+        assertTrue("The selected window is persisted and restored",
+            viewModel.contains("updateWaveformWindowDuration") && preferences.contains("saveWaveformWindowSeconds") && preferences.contains("waveformWindowSeconds"))
+        assertTrue("The waveform controller recalculates its detail window when the preference changes",
+            controller.contains("requestedWindowDurationMs") && controller.contains("activeWindowDurationMs"))
+    }
+
+    @Test
     fun deckUsesAutomaticMediaStoreDiscoveryAndFiveButtonTransport() {
         val root = projectRoot()
         val player = source(root, "ui/screens/PlayerScreen.kt")
@@ -162,7 +178,7 @@ class PlayerUiArchitectureAuditTest {
                 nowPlaying.contains("viewModel::next"))
         assertTrue("Waveform and artwork load on selected-track changes",
             waveform.contains("artworkRepository.load") &&
-                viewModel.contains("waveformController.load(if (isCalibrationTrack) null else currentUri)"))
+                viewModel.contains("waveformController.load(") && viewModel.contains("_uiState.value.waveformWindowDurationMs"))
         assertTrue("Library playback queues visible tracks for transport navigation",
             viewModel.contains("playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int)"))
     }

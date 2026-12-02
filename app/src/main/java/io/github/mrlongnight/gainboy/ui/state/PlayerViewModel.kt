@@ -100,6 +100,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         viewModelScope.launch {
+            repository.waveformWindowSeconds.collect { seconds ->
+                _uiState.update { it.copy(waveformWindowDurationMs = seconds * 1_000L) }
+            }
+        }
+        viewModelScope.launch {
             repository.hiddenAudioUris.collect { hiddenUris ->
                 audioLibraryController.setHiddenTrackUris(hiddenUris.toSet())
             }
@@ -185,6 +190,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int) =
         queueController.playLibraryQueue(tracks, startIndex)
+    fun updateWaveformWindowDuration(seconds: Int) {
+        val boundedSeconds = seconds.coerceIn(10, 120)
+        _uiState.update { it.copy(waveformWindowDurationMs = boundedSeconds * 1_000L) }
+        viewModelScope.launch { repository.saveWaveformWindowSeconds(boundedSeconds) }
+    }
     fun updateDspSettings(value: DspSettings) {
         _uiState.update { it.copy(dspSettings = value) }
         DspEngineBridge.setSettings(engineSettings(value))
@@ -259,7 +269,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         waveformController.load(
             if (isCalibrationTrack) null else currentUri,
             waveformDuration,
-            player.currentPosition
+            player.currentPosition,
+            _uiState.value.waveformWindowDurationMs
         )
         setAnalysisController.onTrackChanged(
             if (isCalibrationTrack) null else currentUri,

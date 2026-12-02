@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -36,6 +37,17 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
         Text("EINSTELLUNGEN", color = GainBoyColors.Olive)
         PresetBar(state, viewModel)
         LiveVisualizerHeader(viewModel)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("WELLENFORM", color = GainBoyColors.Olive)
+            Text("Sichtbarer Bereich: ${state.waveformWindowDurationMs / 1_000L} Sekunden", color = GainBoyColors.Text)
+            Slider(
+                value = (state.waveformWindowDurationMs / 1_000L).toFloat().coerceIn(10f, 120f),
+                onValueChange = { viewModel.updateWaveformWindowDuration((it / 5f).toInt() * 5) },
+                valueRange = 10f..120f,
+                steps = 21
+            )
+            Text("10 s = Detailansicht · 120 s = größerer Überblick", color = GainBoyColors.Muted)
+        }
         DspModuleCard(
             title = "AUTO-LOUDNESS",
             enabled = leveler.enabled,

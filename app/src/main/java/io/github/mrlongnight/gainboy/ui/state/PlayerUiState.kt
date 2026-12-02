@@ -22,7 +22,8 @@ data class PlayerUiState(
     val analysisStatus: String? = null,
     val analysisResult: SetAnalysisResult? = null,
     val isCalibrationToneActive: Boolean = false,
-    val hasAudioPermission: Boolean = false
+    val hasAudioPermission: Boolean = false,
+    val waveformWindowDurationMs: Long = 30_000L
 )
 
 data class QueueTrack(

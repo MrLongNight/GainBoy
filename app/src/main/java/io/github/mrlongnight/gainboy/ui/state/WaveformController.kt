@@ -37,12 +37,14 @@ class WaveformController(context: Context, private val scope: CoroutineScope) {
     private var artworkJob: Job? = null
     private var currentUri: Uri? = null
     private var activeWindowStartMs: Long? = null
+    private var activeWindowDurationMs: Long? = null
 
-    fun load(uri: Uri?, durationMs: Long, positionMs: Long) {
+    fun load(uri: Uri?, durationMs: Long, positionMs: Long, requestedWindowDurationMs: Long) {
         if (uri == null) {
             if (currentUri != null) {
                 currentUri = null
                 activeWindowStartMs = null
+                activeWindowDurationMs = null
                 job?.cancel()
                 artworkJob?.cancel()
                 _state.value = WaveformState()
@@ -55,6 +57,7 @@ class WaveformController(context: Context, private val scope: CoroutineScope) {
         if (trackChanged) {
             currentUri = uri
             activeWindowStartMs = null
+            activeWindowDurationMs = null
             job?.cancel()
             artworkJob?.cancel()
             _state.value = WaveformState()
@@ -71,13 +74,15 @@ class WaveformController(context: Context, private val scope: CoroutineScope) {
         }
 
         if (durationMs <= 0L) return
-        val windowDurationMs = minOf(WINDOW_DURATION_MS, durationMs)
-        val stepCount = positionMs.coerceIn(0L, durationMs) / WINDOW_STEP_MS
-        val proposedStart = (stepCount * WINDOW_STEP_MS - WINDOW_STEP_MS).coerceAtLeast(0L)
+        val windowDurationMs = minOf(requestedWindowDurationMs.coerceIn(MIN_WINDOW_DURATION_MS, MAX_WINDOW_DURATION_MS), durationMs)
+        val windowStepMs = (windowDurationMs / 2L).coerceAtLeast(1L)
+        val stepCount = positionMs.coerceIn(0L, durationMs) / windowStepMs
+        val proposedStart = (stepCount * windowStepMs - windowStepMs).coerceAtLeast(0L)
         val windowStartMs = proposedStart.coerceAtMost(durationMs - windowDurationMs)
-        if (windowStartMs == activeWindowStartMs) return
+        if (windowStartMs == activeWindowStartMs && windowDurationMs == activeWindowDurationMs) return
 
         activeWindowStartMs = windowStartMs
+        activeWindowDurationMs = windowDurationMs
         val windowEndMs = windowStartMs + windowDurationMs
         job?.cancel()
         _state.value = WaveformState(
@@ -122,13 +127,14 @@ class WaveformController(context: Context, private val scope: CoroutineScope) {
         artworkJob = null
         currentUri = null
         activeWindowStartMs = null
+        activeWindowDurationMs = null
         _state.value = WaveformState()
         _artworkState.value = ArtworkState()
     }
 
     private companion object {
-        const val WINDOW_DURATION_MS = 30_000L
-        const val WINDOW_STEP_MS = 15_000L
+        const val MIN_WINDOW_DURATION_MS = 10_000L
+        const val MAX_WINDOW_DURATION_MS = 120_000L
         const val DETAIL_BAR_COUNT = 180
     }
 }

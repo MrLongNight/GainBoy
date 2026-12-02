@@ -61,6 +61,10 @@ class DspPreferencesRepository(context: Context) {
     val hiddenAudioUris = preferences.map { prefs ->
         prefs[DspPreferenceKeys.hiddenAudioUris]?.let(DspPresetSerializer::decodeTrackUris) ?: emptyList()
     }
+    val waveformWindowSeconds = preferences.map { prefs ->
+        (prefs[DspPreferenceKeys.waveformWindowSeconds] ?: DEFAULT_WAVEFORM_WINDOW_SECONDS)
+            .coerceIn(MIN_WAVEFORM_WINDOW_SECONDS, MAX_WAVEFORM_WINDOW_SECONDS)
+    }
 
     init {
         writerJob = ioScope.launch {
@@ -88,6 +92,10 @@ class DspPreferencesRepository(context: Context) {
 
     suspend fun saveLastQueueIndex(value: Int) {
         safeEdit { it[DspPreferenceKeys.lastQueueIndex] = value.coerceAtLeast(0) }
+    }
+
+    suspend fun saveWaveformWindowSeconds(value: Int) {
+        safeEdit { it[DspPreferenceKeys.waveformWindowSeconds] = value.coerceIn(MIN_WAVEFORM_WINDOW_SECONDS, MAX_WAVEFORM_WINDOW_SECONDS) }
     }
 
     suspend fun saveHiddenAudioUris(value: List<String>) {
@@ -134,5 +142,8 @@ class DspPreferencesRepository(context: Context) {
 
     private companion object {
         const val SAVE_DEBOUNCE_MS = 300L
+        const val DEFAULT_WAVEFORM_WINDOW_SECONDS = 30
+        const val MIN_WAVEFORM_WINDOW_SECONDS = 10
+        const val MAX_WAVEFORM_WINDOW_SECONDS = 120
     }
 }

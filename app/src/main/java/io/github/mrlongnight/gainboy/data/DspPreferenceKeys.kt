@@ -10,4 +10,5 @@ object DspPreferenceKeys {
     val lastTrackUris = stringPreferencesKey("last_track_uris_json")
     val lastQueueIndex = intPreferencesKey("last_queue_index")
     val hiddenAudioUris = stringPreferencesKey("hidden_audio_uris_json")
+    val waveformWindowSeconds = intPreferencesKey("waveform_window_seconds")
 }
