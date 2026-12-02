@@ -207,12 +207,10 @@ internal data class AutomaticTrimState(
     val trackUri: String? = null,
     val trimDb: Float = 0f
 ) {
-    fun apply(trackUri: String, recommendedTrimDb: Float, basePreGainDb: Float): AutomaticTrimState {
+    fun apply(trackUri: String, recommendedTrimDb: Float): AutomaticTrimState {
         if (this.trackUri == trackUri) return this
-        val base = if (basePreGainDb.isFinite()) basePreGainDb.coerceIn(-12f, 12f) else 0f
         val recommendation = if (recommendedTrimDb.isFinite()) recommendedTrimDb else 0f
-        val target = (base + recommendation).coerceIn(-12f, 12f)
-        return copy(trackUri = trackUri, trimDb = target - base)
+        return copy(trackUri = trackUri, trimDb = recommendation)
     }
 
     fun resetForTrack(currentUri: String?): AutomaticTrimState =

@@ -42,10 +42,10 @@ class SetAnalysisTrackPolicyTest {
     @Test fun automaticTrimIsAppliedOncePerTrackWithoutChangingThePersistedBaseGain() {
         val uri = "content://audio/1"
         val initial = AutomaticTrimState()
-        val applied = initial.apply(uri, -3f, 0f)
+        val applied = initial.apply(uri, -3f)
         assertTrue(applied.trackUri == uri)
         assertTrue(applied.effectivePreGainDb(0f) == -3f)
-        assertTrue(applied.apply(uri, -3f, 0f) == applied)
+        assertTrue(applied.apply(uri, -3f) == applied)
 
         // The UI/DataStore keep the user's base gain; only the engine receives the overlay.
         assertTrue(applied.effectivePreGainDb(2f) == -1f)
@@ -53,9 +53,10 @@ class SetAnalysisTrackPolicyTest {
     }
 
     @Test fun automaticTrimClampsTheEffectiveEngineGainAndIgnoresNonFiniteRecommendations() {
-        val high = AutomaticTrimState().apply("content://audio/1", 8f, 8f)
+        val high = AutomaticTrimState().apply("content://audio/1", 8f)
         assertTrue(high.effectivePreGainDb(8f) == 12f)
-        val invalid = AutomaticTrimState().apply("content://audio/2", Float.NaN, 0f)
+        assertTrue(high.effectivePreGainDb(0f) == 8f)
+        val invalid = AutomaticTrimState().apply("content://audio/2", Float.NaN)
         assertTrue(invalid.effectivePreGainDb(0f) == 0f)
     }
 

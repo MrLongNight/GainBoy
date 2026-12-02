@@ -114,9 +114,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun playPause() = controller?.let { if (it.isPlaying) it.pause() else it.play() }
     private fun applyAutomaticAnalysisTrim(result: io.github.mrlongnight.gainboy.dsp.SetAnalysisResult) {
         val trackUri = _uiState.value.currentTrackUri ?: return
-        val applied = automaticTrimState.apply(
-            trackUri, result.recommendedTrimDb, _uiState.value.dspSettings.preGainDb
-        )
+        val applied = automaticTrimState.apply(trackUri, result.recommendedTrimDb)
         if (applied == automaticTrimState) return
         automaticTrimState = applied
         DspEngineBridge.setSettings(engineSettings(_uiState.value.dspSettings))
