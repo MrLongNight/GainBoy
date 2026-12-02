@@ -102,12 +102,47 @@ class MeteringTapStage : DspStage {
         reset()
     }
     override fun reset() {
+        publicationVersion++
+        try {
+            clearSnapshot(first)
+            clearSnapshot(second)
+            published.set(first)
+            writeTarget = second
+        } finally {
+            publicationVersion++
+        }
         inputPeakL = 0f; inputPeakR = 0f; inputSumL = 0.0; inputSumR = 0.0; inputFrames = 0
         stereoRmsWindowSumL = 0.0; stereoRmsWindowSumR = 0.0; stereoRmsWindowFrames = 0
         stereoRmsWindowPeakL = 0f; stereoRmsWindowPeakR = 0f
         shortTermPower = 0.0; shortTermInitialized = false
+        limiterGrDb = 0f
+        agcGain = 0f
+        balancerGains?.fill(0f)
+        balancerFreeze?.fill(false)
+        balancerGains = null
+        balancerFreeze = null
+        breakIsFrozen = false
         appliedMeteringEpoch = meteringEpoch.get()
         fft.reset()
+        stereoRmsEvents.reset()
+    }
+
+    private fun clearSnapshot(snapshot: Snapshot) {
+        snapshot.fftBins.fill(0f)
+        snapshot.balancerGainsDb.fill(0f)
+        snapshot.bandKillFreeze.fill(false)
+        snapshot.breakFreeze = false
+        snapshot.agcGainDb = 0f
+        snapshot.inputPeakL = 0f
+        snapshot.inputPeakR = 0f
+        snapshot.outputPeakL = 0f
+        snapshot.outputPeakR = 0f
+        snapshot.inputRmsL = 0f
+        snapshot.inputRmsR = 0f
+        snapshot.outputRmsL = 0f
+        snapshot.outputRmsR = 0f
+        snapshot.shortTermLufs = -120f
+        snapshot.limiterGainReductionDb = 0f
     }
 
     override fun processBlock(left: FloatArray, right: FloatArray, frameCount: Int, settings: DspSettings) {

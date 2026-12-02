@@ -51,6 +51,17 @@ class AutoLevelStage : DspStage {
         wasEnabled = false
     }
 
+    /** Clears short-term seek history while preserving the programme envelope and applied gain. */
+    fun flushForSeek() {
+        rmsWindowPower.fill(0f)
+        rmsWindowWriteIndex = 0
+        rmsWindowFrameCount = 0
+        rmsWindowPowerSum = 0.0
+        lowProgrammeFrames = 0L
+        recoveryHoldFrames = 0L
+        wasBelowProgrammeThreshold = false
+    }
+
     override fun processBlock(left: FloatArray, right: FloatArray, frameCount: Int, settings: DspSettings) {
         if (frameCount <= 0) return
         val p = settings.autoLevel

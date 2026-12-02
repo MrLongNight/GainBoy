@@ -140,6 +140,9 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun onFlush() {
+        val formatChanged = sampleRate != pendingSampleRate ||
+            channels != pendingChannels ||
+            encoding != pendingEncoding
         pendingCount = 0
         channels = pendingChannels
         sampleRate = pendingSampleRate
@@ -152,7 +155,11 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
             outputBufferPool.clear()
             return
         }
-        chain.configure(sampleRate, channels)
+        if (formatChanged) {
+            chain.configure(sampleRate, channels)
+        } else {
+            chain.flushForSeek()
+        }
         DspEngineBridge.attachChain(chain)
         preallocateOutputBuffer()
     }

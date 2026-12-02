@@ -71,6 +71,14 @@ object StereoRmsEvents {
         mutableFlow.tryEmit(Unit)
     }
 
+    internal fun reset() {
+        writeSequence.incrementAndGet()
+        latestRms.set(packPair(0f, 0f))
+        latestPeak.set(packPair(0f, 0f))
+        writeSequence.incrementAndGet()
+        mutableFlow.tryEmit(Unit)
+    }
+
     private fun packPair(first: Float, second: Float): Long =
         (java.lang.Float.floatToRawIntBits(first).toLong() shl 32) or
             (java.lang.Float.floatToRawIntBits(second).toLong() and 0xFFFF_FFFFL)

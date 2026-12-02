@@ -103,6 +103,16 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
         metering.reset()
     }
 
+    /** Clears seek-sensitive state without resetting the automatic loudness programme reference. */
+    fun flushForSeek() = synchronized(stageLifecycleLock) {
+        staticEq?.reset()
+        balancer?.reset()
+        autoLevel.flushForSeek()
+        agc?.reset()
+        limiter.reset()
+        metering.reset()
+    }
+
     /** Processes frameCount samples in-place. Caller must configure before first use. */
     fun processBlock(left: FloatArray, right: FloatArray, frameCount: Int) {
         if (frameCount <= 0) return
