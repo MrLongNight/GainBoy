@@ -118,7 +118,19 @@ class GainBoyArchitectureAuditTest {
         assertTrue("Release minification must remain enabled", gradle.contains("isMinifyEnabled = true"))
         assertTrue("Manifest must register the media playback service", manifest.contains("MediaSessionService") && manifest.contains("foregroundServiceType=\"mediaPlayback\""))
         assertTrue("Manifest must declare audio media permission", manifest.contains("READ_MEDIA_AUDIO"))
-        assertTrue("App must not request notification permission for media playback", !manifest.contains("POST_NOTIFICATIONS") && !File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/MainActivity.kt").readText().contains("POST_NOTIFICATIONS"))
+        val activity = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/MainActivity.kt").readText()
+        assertTrue("Manifest must declare Android 13 notification permission", manifest.contains("POST_NOTIFICATIONS"))
+        assertTrue(
+            "Notification permission is requested once after playback starts through Activity Result",
+            activity.contains("registerForActivityResult") &&
+                activity.contains("ActivityResultContracts.RequestPermission()") &&
+                activity.contains("Manifest.permission.POST_NOTIFICATIONS") &&
+                activity.contains("Build.VERSION_CODES.TIRAMISU") &&
+                activity.contains("viewModel.uiState") &&
+                activity.contains("notificationPermissionRequested")
+        )
+        assertTrue("Playback wake mode and wake-lock permission must be configured",
+            service.contains("setWakeMode(C.WAKE_MODE_LOCAL)") && manifest.contains("android.permission.WAKE_LOCK"))
         assertTrue("Media3 audio offload must be explicitly disabled", service.contains("AUDIO_OFFLOAD_MODE_DISABLED"))
         assertTrue("PCM16 and Float must be accepted", processor.contains("ENCODING_PCM_16BIT") && processor.contains("ENCODING_PCM_FLOAT"))
         assertTrue("Seeking/flush must reset DSP state", processor.contains("override fun onFlush()") && processor.contains("chain.reset()"))
