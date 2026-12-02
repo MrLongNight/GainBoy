@@ -287,6 +287,19 @@ class PlayerUiArchitectureAuditTest {
 
 
     @Test
+    fun persistedDspSettingsOnlyInitializeTheViewModelAndDerivedFlowsSuppressDuplicates() {
+        val root = projectRoot()
+        val viewModel = source(root, "ui/state/PlayerViewModel.kt")
+        val preferences = source(root, "data/DspPreferencesRepository.kt")
+
+        assertTrue("DataStore DSP settings must be read only for the initial load",
+            viewModel.contains("repository.dspSettings.first()") &&
+                !viewModel.contains("repository.dspSettings.collect"))
+        assertTrue("All six derived preference flows must suppress duplicate values",
+            Regex("""distinctUntilChanged\(\)""").findAll(preferences).count() >= 6)
+    }
+
+    @Test
     fun playerViewModelRemainsBelowTheP3SourceSizeLimit() {
         val root = projectRoot()
         val viewModel = File(

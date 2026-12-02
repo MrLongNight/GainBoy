@@ -86,11 +86,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }, mainExecutor)
         viewModelScope.launch {
-            repository.dspSettings.collect { saved ->
-                if (saved != _uiState.value.dspSettings) {
-                    _uiState.update { it.copy(dspSettings = saved) }
-                    DspEngineBridge.setSettings(engineSettings(saved))
-                }
+            val saved = repository.dspSettings.first()
+            if (saved != _uiState.value.dspSettings) {
+                _uiState.update { it.copy(dspSettings = saved) }
+                DspEngineBridge.setSettings(engineSettings(saved))
             }
         }
         viewModelScope.launch {

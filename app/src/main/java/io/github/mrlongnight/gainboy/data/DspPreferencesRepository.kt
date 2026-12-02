@@ -21,6 +21,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -48,23 +49,23 @@ class DspPreferencesRepository(context: Context) {
     /** Stored user values are returned verbatim; DSP stages sanitize unsafe values at their boundary. */
     val dspSettings = preferences.map { prefs ->
         prefs[DspPreferenceKeys.dspSettings]?.let(DspPresetSerializer::decodeSettings) ?: DspSettings()
-    }
+    }.distinctUntilChanged()
     val customPresets = preferences.map { prefs ->
         prefs[DspPreferenceKeys.customPresets]?.let(DspPresetSerializer::decodePresets) ?: emptyList()
-    }
+    }.distinctUntilChanged()
     val lastTrackUris = preferences.map { prefs ->
         prefs[DspPreferenceKeys.lastTrackUris]?.let(DspPresetSerializer::decodeTrackUris) ?: emptyList()
-    }
+    }.distinctUntilChanged()
     val lastQueueIndex = preferences.map { prefs ->
         (prefs[DspPreferenceKeys.lastQueueIndex] ?: 0).coerceAtLeast(0)
-    }
+    }.distinctUntilChanged()
     val hiddenAudioUris = preferences.map { prefs ->
         prefs[DspPreferenceKeys.hiddenAudioUris]?.let(DspPresetSerializer::decodeTrackUris) ?: emptyList()
-    }
+    }.distinctUntilChanged()
     val waveformWindowSeconds = preferences.map { prefs ->
         (prefs[DspPreferenceKeys.waveformWindowSeconds] ?: DEFAULT_WAVEFORM_WINDOW_SECONDS)
             .coerceIn(MIN_WAVEFORM_WINDOW_SECONDS, MAX_WAVEFORM_WINDOW_SECONDS)
-    }
+    }.distinctUntilChanged()
 
     init {
         writerJob = ioScope.launch {
