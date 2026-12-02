@@ -6,6 +6,8 @@ import io.github.mrlongnight.gainboy.dsp.stages.AutoLevelStage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
+import kotlin.math.log10
 import kotlin.math.sqrt
 
 class AutoLevelStageTest {
@@ -265,6 +267,43 @@ class AutoLevelStageTest {
         assertEquals("Silence must not move the programme gain", heldGainDb, stage.currentGainDb, 0f)
         assertEquals(0f, rms(left), 0f)
         assertEquals(0f, rms(right), 0f)
+    }
+
+    @Test
+    fun heldGainIsAppliedAcrossSilenceAndAtProgrammeReturn() {
+        val stage = AutoLevelStage()
+        stage.configure(48_000, 2)
+        val left = FloatArray(480)
+        val right = FloatArray(480)
+        var lastLoudOutput = 0f
+
+        repeat(300) {
+            left.fill(0.6f)
+            right.fill(0.6f)
+            stage.processBlock(left, right, left.size, DspSettings())
+            lastLoudOutput = left[left.lastIndex]
+        }
+        val heldGainDb = stage.currentGainDb
+        assertTrue("The loud programme should establish a meaningful held gain", heldGainDb < -0.5f)
+
+        repeat(200) {
+            left.fill(0f)
+            right.fill(0f)
+            stage.processBlock(left, right, left.size, DspSettings())
+        }
+        assertEquals("Silence must not move the programme gain", heldGainDb, stage.currentGainDb, 0f)
+
+        val resumedLeft = floatArrayOf(0.6f)
+        val resumedRight = floatArrayOf(0.6f)
+        stage.processBlock(resumedLeft, resumedRight, 1, DspSettings())
+
+        val previousGainDb = 20f * log10(lastLoudOutput / 0.6f)
+        val resumedGainDb = 20f * log10(resumedLeft[0] / 0.6f)
+        assertTrue(
+            "Returning loud audio must not jump more than 0.5 dB",
+            abs(resumedGainDb - previousGainDb) <= 0.5f
+        )
+        assertEquals("The gain controller must remain frozen in the gate", heldGainDb, stage.currentGainDb, 0f)
     }
 
     private fun fillSine(values: FloatArray, amplitude: Float, firstFrame: Int) {

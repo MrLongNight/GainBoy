@@ -91,7 +91,16 @@ class AutoLevelStage : DspStage {
         val gatePower = 10.0.pow(gateDb / 10.0)
 
         // Keep near-silence and isolated low-level noise out of the gain controller entirely.
-        if (blockPower <= gatePower || detectorPower <= gatePower) return
+        if (blockPower <= gatePower || detectorPower <= gatePower) {
+            val heldGain = 10f.pow(gainDb / 20f)
+            i = 0
+            while (i < frameCount) {
+                left[i] = finite(left[i] * heldGain)
+                if (channelCount > 1) right[i] = finite(right[i] * heldGain)
+                i++
+            }
+            return
+        }
 
         val belowProgrammeThreshold = envelopeInitialized &&
             detectorPower < envelopePower * BREAK_FREEZE_POWER_RATIO
