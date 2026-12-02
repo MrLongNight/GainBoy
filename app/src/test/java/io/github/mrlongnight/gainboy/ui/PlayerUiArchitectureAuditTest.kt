@@ -300,6 +300,17 @@ class PlayerUiArchitectureAuditTest {
     }
 
     @Test
+    fun playerUiPollingRunsOnlyInForegroundOrWhilePlaying() {
+        val viewModel = source(projectRoot(), "ui/state/PlayerViewModel.kt")
+
+        assertTrue("The periodic player snapshot is conditional on foreground or playback",
+            viewModel.contains("uiForeground || controller?.isPlaying == true") &&
+                viewModel.contains("delay(250L)"))
+        assertTrue("Background changes still arrive through the Media3 listener",
+            viewModel.contains("override fun onEvents(player: Player, events: Player.Events) = updatePlayerUi()"))
+    }
+
+    @Test
     fun playerViewModelRemainsBelowTheP3SourceSizeLimit() {
         val root = projectRoot()
         val viewModel = File(

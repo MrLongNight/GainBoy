@@ -44,7 +44,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(analysisStatus = status, analysisResult = result) }
     }
     private var controller: MediaController? = null
-    private var cleared = false
+    private var cleared = false; private var uiForeground = false
     private var pendingItems: List<MediaItem> = emptyList()
     private var pendingStartIndex = 0
     private var pendingAutoPlay = false
@@ -109,7 +109,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
         viewModelScope.launch {
             while (isActive) {
-                updatePlayerUi()
+                if (uiForeground || controller?.isPlaying == true) updatePlayerUi()
                 delay(250L)
             }
         }
@@ -207,7 +207,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun setActiveTab(tab: PlayerTab) = _uiState.update { it.copy(activeTab = tab) }
     /** Call from Activity/Compose lifecycle; telemetry work stops completely when UI is backgrounded. */
     fun readMeteringSnapshot(): DspMetering = _meteringState.value
-    fun setUiForeground(foreground: Boolean) = meteringController.setForeground(foreground)
+    fun setUiForeground(foreground: Boolean) { uiForeground = foreground; meteringController.setForeground(foreground) }
     override fun onCleared() {
         cleared = true
         queueController.clear()
