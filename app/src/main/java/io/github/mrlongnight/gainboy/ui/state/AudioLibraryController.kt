@@ -34,7 +34,8 @@ class AudioLibraryController(context: Context, private val scope: CoroutineScope
     private val observerHandler = Handler(Looper.getMainLooper())
     private var loadJob: Job? = null
     private var observerRefreshJob: Job? = null
-    private var observerRegistered = false
+    private var audioObserverRegistered = false
+    private var filesObserverRegistered = false
     private var allTracks: List<AudioLibraryTrack> = emptyList()
     private var hasLoaded = false
     private var hiddenTrackUris: Set<String> = emptySet()
@@ -77,20 +78,33 @@ class AudioLibraryController(context: Context, private val scope: CoroutineScope
     }
 
     private fun registerObserverIfNeeded() {
-        if (observerRegistered) return
-        val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val audioCollection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
         } else {
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         }
-        try {
-            appContext.contentResolver.registerContentObserver(collection, true, mediaStoreObserver)
-            observerRegistered = true
-        } catch (_: SecurityException) {
-            // The permission result can race registration; the next foreground refresh retries.
-        } catch (_: IllegalStateException) {
-            // A provider teardown must not prevent the current one-shot library load.
+        val filesCollection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        } else {
+            MediaStore.Files.getContentUri("external")
         }
+        if (!audioObserverRegistered) {
+            audioObserverRegistered = registerCollectionObserver(audioCollection)
+        }
+        if (!filesObserverRegistered) {
+            filesObserverRegistered = registerCollectionObserver(filesCollection)
+        }
+    }
+
+    private fun registerCollectionObserver(collection: Uri): Boolean = try {
+        appContext.contentResolver.registerContentObserver(collection, true, mediaStoreObserver)
+        true
+    } catch (_: SecurityException) {
+        // The permission result can race registration; the next foreground refresh retries.
+        false
+    } catch (_: IllegalStateException) {
+        // A provider teardown must not prevent the current one-shot library load.
+        false
     }
 
     private fun scheduleObservedRefresh() {
@@ -102,9 +116,10 @@ class AudioLibraryController(context: Context, private val scope: CoroutineScope
     }
 
     private fun unregisterObserver() {
-        if (!observerRegistered) return
+        if (!audioObserverRegistered && !filesObserverRegistered) return
         runCatching { appContext.contentResolver.unregisterContentObserver(mediaStoreObserver) }
-        observerRegistered = false
+        audioObserverRegistered = false
+        filesObserverRegistered = false
     }
 
     private fun publishVisibleTracks(loading: Boolean = _state.value.loading) {

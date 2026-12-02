@@ -235,9 +235,11 @@ class GainBoyArchitectureAuditTest {
             controller.contains("scheduleObservedRefresh()") &&
                 controller.contains("delay(OBSERVER_DEBOUNCE_MILLIS)") &&
                 controller.contains("OBSERVER_DEBOUNCE_MILLIS = 350L"))
-        assertTrue("Observer registration must use the active external audio collection",
+        assertTrue("Observer registration must watch both indexed audio and general media-file inserts",
             controller.contains("MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)") &&
-                controller.contains("MediaStore.Audio.Media.EXTERNAL_CONTENT_URI"))
+                controller.contains("MediaStore.Audio.Media.EXTERNAL_CONTENT_URI") &&
+                controller.contains("MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)") &&
+                controller.contains("MediaStore.Files.getContentUri(\"external\")"))
         assertTrue("The observer must unregister during controller cleanup",
             controller.contains("unregisterContentObserver(mediaStoreObserver)") &&
                 controller.contains("fun stop()") && controller.contains("unregisterObserver()"))
