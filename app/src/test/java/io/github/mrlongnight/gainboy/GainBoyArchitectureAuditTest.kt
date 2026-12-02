@@ -288,7 +288,8 @@ class GainBoyArchitectureAuditTest {
             database.contains("version = 2") &&
                 database.contains("object : Migration(1, 2)") &&
                 database.contains("ADD COLUMN requestedBars INTEGER NOT NULL DEFAULT 144") &&
-                database.contains(".addMigrations(MIGRATION_1_2)"))
+                database.contains(".addMigrations(MIGRATION_1_2)") &&
+                database.contains(".fallbackToDestructiveMigration()"))
         assertTrue("Worker must cache both successful and non-analyzable loudness results",
             worker.contains("cache.saveLoudness(uri, sourceFingerprint, result)") &&
                 worker.contains("cache.saveFailure(uri, sourceFingerprint, reason)"))

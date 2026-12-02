@@ -36,6 +36,7 @@ abstract class AudioAnalysisDatabase : RoomDatabase() {
                     DATABASE_NAME
                 )
                     .addMigrations(MIGRATION_1_2)
+                    .fallbackToDestructiveMigration()
                     .build()
                     .also { instance = it }
             }
