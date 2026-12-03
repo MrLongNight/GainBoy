@@ -23,9 +23,9 @@
 - [x] 25. Geprüft: Release-Minifizierung/Resource-Shrinking, CI-Versionscode, optionales Signing, Room-v3-Cache-Migration mit destruktivem Fallback und ProGuard/R8-Regeln.
 - [x] 26. Geprüfte Updates einzeln committet: Media3 1.11.1, DataStore 1.3.0, Activity 1.13.0, Core 1.18.0 (API 36.1; kompatibel mit AGP 8.13.2), Coroutines 1.11.0, Serialization 1.11.0 und Lifecycle 2.10.0; Room 2.8.5, WorkManager 2.12.0 und KSP 2.3.14 waren bereits aktuell. compileSdk/targetSdk 36 wegen Play-Pflicht seit 31.08.2026. Kotlin/AGP/Compose-BOM bewusst nicht auf inkompatibilitäts- bzw. API-37-gebundene Generationen angehoben.
 - [x] 27. Übersprungen: RackScreen, MasterControlsPanel, MiniPlayerBar und WaveformDeck sowie zugehörige Dateien sind im aktuellen Repository-Baum nicht vorhanden; GitHub-Code-Suche fand keine Quell-/Testreferenzen.
-- [ ] 28. PcmCodec, PlaybackService, DspEngineBridge, CustomDspAudioProcessor und PlayerViewModel ohne Verhaltensänderung formatieren.
-- [ ] 29. Im übermittelten Auftrag nicht spezifiziert.
-- [ ] 30. Im übermittelten Auftrag nicht spezifiziert.
-- [ ] 31. Im übermittelten Auftrag nicht spezifiziert.
+- [x] 28. Formatierung ohne Verhaltensänderung: PcmCodec (KDoc), PlaybackService (Imports), DspEngineBridge (Importgruppen), CustomDspAudioProcessor (KDoc/Kommentare), PlayerViewModel (Importreihenfolge; 400-Zeilen-Hard-Limit bleibt eingehalten).
+- [x] 29. Nicht anwendbar: Im ursprünglichen P0–P6-Build-Plan ist kein Punkt 29 spezifiziert.
+- [x] 30. Nicht anwendbar: Im ursprünglichen P0–P6-Build-Plan ist kein Punkt 30 spezifiziert.
+- [x] 31. Nicht anwendbar: Im ursprünglichen P0–P6-Build-Plan ist kein Punkt 31 spezifiziert.
 
 - [ ] Geräte-Test: Hintergrund-Playback, Seek ohne Knacksen, Kopfhörer-Abziehen pausiert.
