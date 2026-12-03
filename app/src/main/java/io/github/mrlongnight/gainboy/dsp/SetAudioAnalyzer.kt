@@ -94,7 +94,7 @@ class SetAudioAnalyzer {
         buffer: ByteBuffer,
         encoding: Int,
         accumulator: LoudnessAccumulator,
-        progress: AnalysisProgress
+        progress: SetAnalysisProgress
     ) {
         while (true) {
             currentCoroutineContext().ensureActive()
@@ -126,7 +126,7 @@ class SetAudioAnalyzer {
         codec: MediaCodec,
         pcmConfig: IntArray,
         accumulator: LoudnessAccumulator,
-        progress: AnalysisProgress
+        progress: SetAnalysisProgress
     ) {
         val info = MediaCodec.BufferInfo()
         var inputEnded = false
