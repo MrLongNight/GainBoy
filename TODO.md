@@ -14,7 +14,7 @@
 - [x] 16. Live-Auto-Level entfernt; Metering zeigt automaticTrimDb; AutoLevelStage und JVM-Test gelöscht; Legacy-Settings bleiben erhalten.
 - [x] 17. automaticTrimDb wird separat mit 300-ms-Zeitkonstante geglättet; Trackwechsel setzt Cache-Trim oder 0 dB; Gesamt-Pre-Gain auf +18 dB begrenzt.
 - [x] 18. Auto-Analyse entfernt; fingerprint-validierter Cache-Lookup nur bei Trackwechsel/Start; Status zeigt LUFS, Peak und statischen Gain.
-- [ ] 19. Factory-Preset „DJ-Set Max“ mit den vorgegebenen Limiter- und Loudness-Werten ergänzen.
+- [x] 19. Factory-Preset „DJ-Set Max“ mit −8 LUFS, 1 dB Limiter-Budget und −1 dBTP/10 ms/150 ms ergänzt.
 - [ ] 20. Sequenziellen Foreground-Batch-Worker mit sofortiger Cache-Persistenz und Cancellation umsetzen.
 - [ ] 21. PendingAnalysisPolicy als Pure-Funktion samt JVM-Test implementieren und gemeinsam verwenden.
 - [ ] 22. Set-Analyse-Status, Start/Abbruch, Fortschritt und Akku-Optimierungs-Link in Settings ergänzen.

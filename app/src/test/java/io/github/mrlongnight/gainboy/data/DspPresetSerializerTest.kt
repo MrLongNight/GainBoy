@@ -2,6 +2,7 @@ package io.github.mrlongnight.gainboy.data
 
 import io.github.mrlongnight.gainboy.dsp.model.DspPreset
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import io.github.mrlongnight.gainboy.dsp.model.DspPresets
 import io.github.mrlongnight.gainboy.dsp.model.DynamicBalancerSettings
 import io.github.mrlongnight.gainboy.dsp.model.EqBand
 import io.github.mrlongnight.gainboy.dsp.model.LookaheadLimiterSettings
@@ -64,6 +65,23 @@ class DspPresetSerializerTest {
         assertEquals(-8f, decoded.targetLufs, 0f)
         assertEquals(1f, decoded.allowedLimiterGrDb, 0f)
         assertEquals(0f, decoded.automaticTrimDb, 0f)
+    }
+
+    @Test
+    fun djSetMaxFactoryPresetUsesTheSpecifiedStaticGainAndLimiterValues() {
+        val preset = DspPresets.all.single { it.id == "dj-set-max" }
+
+        assertTrue(preset.factory)
+        assertEquals("DJ-SET MAX", preset.name)
+        assertEquals(-8f, preset.settings.targetLufs, 0f)
+        assertEquals(1f, preset.settings.allowedLimiterGrDb, 0f)
+        assertEquals(-1f, preset.settings.limiter.ceilingDbtp, 0f)
+        assertEquals(10f, preset.settings.limiter.lookaheadMs, 0f)
+        assertEquals(150f, preset.settings.limiter.releaseMs, 0f)
+        assertFalse(preset.settings.staticEq.enabled)
+        assertFalse(preset.settings.dynamicBalancer.enabled)
+        assertFalse(preset.settings.sidechainAgc.enabled)
+        assertFalse(preset.settings.advancedDspEnabled)
     }
 
     @Test fun corruptJsonFallsBackToDefaults() {
