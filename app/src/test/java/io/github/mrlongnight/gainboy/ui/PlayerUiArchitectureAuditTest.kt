@@ -19,8 +19,8 @@ class PlayerUiArchitectureAuditTest {
         assertTrue("Settings is a top-right action and the bottom navigation is removed",
             appRoot.contains("topBar =") &&
                 appRoot.contains("TextButton(") &&
-                appRoot.contains("\"EINSTELLUNGEN\") &&
-                appRoot.contains("\"ZURÜCK\") &&
+                appRoot.contains("\"EINSTELLUNGEN\"") &&
+                appRoot.contains("\"ZURÜCK\"") &&
                 appRoot.contains("Arrangement.End") &&
                 !appRoot.contains("NavigationBar") &&
                 !appRoot.contains("Text(\"MUSIK\")"))
