@@ -21,8 +21,8 @@
 - [x] 23. Pending-Analyse-Banner erscheint nach Permission/Library-Load und ContentObserver-Reload; Später blendet bis Count-Änderung/App-Neustart aus.
 - [x] 24. Experimenteller System-Boost (Weg A) mit globalem LoudnessEnhancer, registriertem specialUse-Foreground-Service, Kopfhörer-Policy, Preferences und JVM-/Manifest-Test; Session-Weg B bleibt offen.
 - [x] 25. Geprüft: Release-Minifizierung/Resource-Shrinking, CI-Versionscode, optionales Signing, Room-v3-Cache-Migration mit destruktivem Fallback und ProGuard/R8-Regeln.
-- [ ] 26. Dependency-Updates einzeln und nur mit sicher bekannten Versionen durchführen; SDK-Anhebung nur bei gesicherter Play-Anforderung.
-- [ ] 27. Unreferenzierte RackScreen-, MasterControlsPanel-, MiniPlayerBar- und WaveformDeck-Dateien samt Tests entfernen.
+- [x] 26. Geprüfte Updates einzeln committet: Media3 1.11.1, DataStore 1.3.0, Activity 1.13.0, Core 1.19.1, Coroutines 1.11.0, Serialization 1.11.0 und Lifecycle 2.10.0; Room 2.8.5, WorkManager 2.12.0 und KSP 2.3.14 waren bereits aktuell. compileSdk/targetSdk 36 wegen Play-Pflicht seit 31.08.2026. Kotlin/AGP/Compose-BOM bewusst nicht auf inkompatibilitäts- bzw. API-37-gebundene Generationen angehoben.
+- [x] 27. Übersprungen: RackScreen, MasterControlsPanel, MiniPlayerBar und WaveformDeck sowie zugehörige Dateien sind im aktuellen Repository-Baum nicht vorhanden; GitHub-Code-Suche fand keine Quell-/Testreferenzen.
 - [ ] 28. PcmCodec, PlaybackService, DspEngineBridge, CustomDspAudioProcessor und PlayerViewModel ohne Verhaltensänderung formatieren.
 - [ ] 29. Im übermittelten Auftrag nicht spezifiziert.
 - [ ] 30. Im übermittelten Auftrag nicht spezifiziert.
