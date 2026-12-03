@@ -16,16 +16,13 @@ import kotlin.math.sin
 object GainBoyBootChime {
     internal const val SAMPLE_RATE = 22_050
     internal const val GAME_INTRO_DURATION_MS = 6_500
-    private const val NOTE_DURATION_MS = 105
-    private const val NOTE_GAP_MS = 14
     private const val AMPLITUDE = 0.17
     private const val STREAM_CHUNK_SAMPLES = 2_048
-
-    private val STARTUP_MELODY_HZ = intArrayOf(
-        523, 659, 784, 1_047,
-        784, 659, 880, 784,
-        659, 587, 784, 1_047
-    )
+    private const val ORIGINAL_BOOT_FIRST_TONE_HZ = 1_048.576
+    private const val ORIGINAL_BOOT_SECOND_TONE_HZ = 2_080.5
+    private const val ORIGINAL_BOOT_TONE_SWITCH_MS = 150L
+    private const val ORIGINAL_BOOT_ENVELOPE_STEP_MS = 46.875
+    private const val ORIGINAL_BOOT_DURATION_MS = 750L
 
     suspend fun playIfAllowed(context: Context) = withContext(Dispatchers.IO) {
         playSamplesIfAllowed(context, createSamples())
@@ -95,29 +92,34 @@ object GainBoyBootChime {
         }
     }
 
-    internal fun melodyFrequenciesForTest(): IntArray = STARTUP_MELODY_HZ.copyOf()
+    internal fun originalBootFrequenciesForTest(): DoubleArray = doubleArrayOf(
+        ORIGINAL_BOOT_FIRST_TONE_HZ,
+        ORIGINAL_BOOT_SECOND_TONE_HZ
+    )
 
+    /**
+     * Recreates the original DMG boot ROM's two-tone chime:
+     * 50% square wave, a short 1048.576 Hz tone, then 2080.5 Hz with
+     * the Game Boy's stepped volume-envelope fade.
+     */
     internal fun createSamples(): ShortArray {
-        val noteSamples = SAMPLE_RATE * NOTE_DURATION_MS / 1_000
-        val gapSamples = SAMPLE_RATE * NOTE_GAP_MS / 1_000
-        val samplesPerNote = noteSamples + gapSamples
-        return ShortArray(samplesPerNote * STARTUP_MELODY_HZ.size) { index ->
-            val noteIndex = index / samplesPerNote
-            val notePosition = index % samplesPerNote
-            if (notePosition >= noteSamples) {
-                0
+        val frameCount = SAMPLE_RATE * ORIGINAL_BOOT_DURATION_MS / 1_000L
+        val switchFrame = SAMPLE_RATE * ORIGINAL_BOOT_TONE_SWITCH_MS / 1_000L
+        val envelopeStepFrames = SAMPLE_RATE * ORIGINAL_BOOT_ENVELOPE_STEP_MS / 1_000.0
+
+        return ShortArray(frameCount.toInt()) { index ->
+            val frequency = if (index < switchFrame) {
+                ORIGINAL_BOOT_FIRST_TONE_HZ
             } else {
-                val frequency = STARTUP_MELODY_HZ[noteIndex]
-                val attack = (notePosition / (SAMPLE_RATE * 0.004)).coerceIn(0.0, 1.0)
-                val release = ((noteSamples - notePosition) / (SAMPLE_RATE * 0.018))
-                    .coerceIn(0.0, 1.0)
-                val envelope = minOf(attack, release)
-                val phase = (notePosition * frequency.toDouble() / SAMPLE_RATE) % 1.0
-                val pulseWave = if (phase < 0.25) 1.0 else -1.0 / 3.0
-                val softEdge = sin(2.0 * PI * phase) * 0.08
-                val sample = (pulseWave + softEdge) * envelope * AMPLITUDE
-                (sample * Short.MAX_VALUE).toInt().toShort()
+                ORIGINAL_BOOT_SECOND_TONE_HZ
             }
+            val seconds = index.toDouble() / SAMPLE_RATE
+            val phase = (seconds * frequency) % 1.0
+            val squareWave = if (phase < 0.5) 1.0 else -1.0
+            val envelopeSteps = (index / envelopeStepFrames).toInt()
+            val volume = (15 - envelopeSteps).coerceIn(0, 15) / 15.0
+            val sample = squareWave * volume * AMPLITUDE
+            (sample * Short.MAX_VALUE).toInt().toShort()
         }
     }
 
