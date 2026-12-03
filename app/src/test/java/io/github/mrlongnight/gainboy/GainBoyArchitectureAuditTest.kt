@@ -115,6 +115,10 @@ class GainBoyArchitectureAuditTest {
 
         assertTrue("minSdk must remain 26", Regex("""minSdk\s*=\s*26""").containsMatchIn(gradle))
         assertTrue("targetSdk must remain 35", Regex("""targetSdk\s*=\s*35""").containsMatchIn(gradle))
+        assertTrue("Kotlin compilation must target JVM 17 through typed compilerOptions",
+            gradle.contains("compilerOptions") &&
+                gradle.contains("JvmTarget.fromTarget(\"17\")") &&
+                !gradle.contains("kotlinOptions"))
         assertTrue("Release minification and resource shrinking must remain enabled",
             gradle.contains("isMinifyEnabled = true") && gradle.contains("isShrinkResources = true"))
         assertTrue("CI release version code must use the GitHub run number with a local fallback",
