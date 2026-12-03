@@ -218,13 +218,14 @@ internal data class AutomaticTrimState(
 
     fun applyAnalysis(
         trackUri: String?,
-        result: SetAnalysisResult,
+        result: SetAnalysisResult?,
         settings: DspSettings
     ): AutomaticTrimState {
         val uri = trackUri?.takeIf { it.isNotBlank() } ?: return this
+        val analysis = result ?: return this
         val trimDb = SetAnalysisMath.calculateStaticTrimDb(
-            result.integratedLufs,
-            result.maxPeakDbfs,
+            analysis.integratedLufs,
+            analysis.maxPeakDbfs,
             settings.targetLufs,
             settings.limiter.ceilingDbtp,
             settings.allowedLimiterGrDb
