@@ -51,6 +51,11 @@ class DspPreferencesRepository(context: Context) {
     val dspSettings = preferences.map { prefs ->
         prefs[DspPreferenceKeys.dspSettings]?.let(DspPresetSerializer::decodeSettings) ?: DspSettings()
     }.distinctUntilChanged()
+    val uiAppearanceSettings = preferences.map { prefs ->
+        prefs[DspPreferenceKeys.uiAppearanceSettings]
+            ?.let(DspPresetSerializer::decodeUiAppearanceSettings)
+            ?: UiAppearanceSettings()
+    }.distinctUntilChanged()
     val customPresets = preferences.map { prefs ->
         prefs[DspPreferenceKeys.customPresets]?.let(DspPresetSerializer::decodePresets) ?: emptyList()
     }.distinctUntilChanged()
@@ -87,6 +92,13 @@ class DspPreferencesRepository(context: Context) {
         pendingSettings.tryEmit(value)
     }
 
+    suspend fun saveUiAppearanceSettings(value: UiAppearanceSettings) {
+        safeEdit {
+            it[DspPreferenceKeys.uiAppearanceSettings] =
+                DspPresetSerializer.encodeUiAppearanceSettings(value)
+        }
+    }
+
     suspend fun saveCustomPresets(value: List<DspPreset>) {
         safeEdit { it[DspPreferenceKeys.customPresets] = DspPresetSerializer.encodePresets(value) }
     }
@@ -104,8 +116,12 @@ class DspPreferencesRepository(context: Context) {
     }
 
     suspend fun saveWaveformWindowSeconds(value: Int) {
-        safeEdit { it[DspPreferenceKeys.waveformWindowSeconds] = value.coerceIn(MIN_WAVEFORM_WINDOW_SECONDS, MAX_WAVEFORM_WINDOW_SECONDS) }
+        safeEdit {
+            it[DspPreferenceKeys.waveformWindowSeconds] =
+                value.coerceIn(MIN_WAVEFORM_WINDOW_SECONDS, MAX_WAVEFORM_WINDOW_SECONDS)
+        }
     }
+
     suspend fun updateSystemBoostPreferences(value: SystemBoostPreferences) {
         val gainDb = (if (value.gainDb.isFinite()) value.gainDb else SystemBoostPreferences.DEFAULT_GAIN_DB)
             .coerceIn(0f, 12f)

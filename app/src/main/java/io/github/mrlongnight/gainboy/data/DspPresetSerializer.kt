@@ -6,7 +6,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** Centralized tolerant JSON boundary for all persisted user-owned DSP data. */
+/** Centralized tolerant JSON boundary for all persisted user-owned settings. */
 object DspPresetSerializer {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -20,6 +20,11 @@ object DspPresetSerializer {
     fun encodeSettings(value: DspSettings): String = json.encodeToString(value)
     fun decodeSettings(raw: String): DspSettings =
         runCatching { json.decodeFromString<DspSettings>(raw) }.getOrDefault(DspSettings())
+
+    fun encodeUiAppearanceSettings(value: UiAppearanceSettings): String = json.encodeToString(value)
+    fun decodeUiAppearanceSettings(raw: String): UiAppearanceSettings =
+        runCatching { json.decodeFromString<UiAppearanceSettings>(raw) }
+            .getOrDefault(UiAppearanceSettings())
 
     fun encodePresets(value: List<DspPreset>): String = json.encodeToString(value)
     fun decodePresets(raw: String): List<DspPreset> =
