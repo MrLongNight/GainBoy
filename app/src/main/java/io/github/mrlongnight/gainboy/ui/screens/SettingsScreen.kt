@@ -14,12 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +36,7 @@ import io.github.mrlongnight.gainboy.BuildConfig
 import io.github.mrlongnight.gainboy.ui.controls.AppearanceSettingsPanel
 import io.github.mrlongnight.gainboy.ui.controls.DspModuleCard
 import io.github.mrlongnight.gainboy.ui.controls.DynamicBalancerPanel
+import io.github.mrlongnight.gainboy.ui.controls.GainBoySlider
 import io.github.mrlongnight.gainboy.ui.controls.LookaheadLimiterPanel
 import io.github.mrlongnight.gainboy.ui.controls.PresetBar
 import io.github.mrlongnight.gainboy.ui.controls.PrecisionSlider
@@ -49,6 +47,8 @@ import io.github.mrlongnight.gainboy.ui.state.PlayerUiState
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
 import io.github.mrlongnight.gainboy.ui.visualizer.OutputMeters
+import io.github.mrlongnight.gainboy.ui.visualizer.RetroMetering
+import io.github.mrlongnight.gainboy.ui.theme.isRetroGbc
 
 @Composable
 fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
@@ -134,17 +134,19 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                Button(
-                    onClick = { viewModel.batchAnalysisController.start() },
-                    enabled = !batchState.isRunning
-                ) {
-                    Text("Analyse starten")
-                }
+                TactileChip(
+                    "ANALYSE STARTEN",
+                    active = true,
+                    enabled = !batchState.isRunning,
+                    onClick = viewModel.batchAnalysisController::start
+                )
                 if (batchState.isRunning) {
                     Text("Läuft im Hintergrund weiter", color = GainBoyColors.Muted)
-                    OutlinedButton(onClick = { viewModel.batchAnalysisController.cancel() }) {
-                        Text("Abbrechen")
-                    }
+                    TactileChip(
+                        "ABBRECHEN",
+                        enabled = batchState.isRunning,
+                        onClick = viewModel.batchAnalysisController::cancel
+                    )
                 }
                 TextButton(
                     onClick = {
@@ -163,7 +165,7 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                     "Sichtbarer Bereich: ${state.waveformWindowDurationMs / 1_000L} Sekunden",
                     color = GainBoyColors.Text
                 )
-                Slider(
+                GainBoySlider(
                     value = (state.waveformWindowDurationMs / 1_000L).toFloat().coerceIn(10f, 120f),
                     onValueChange = { viewModel.updateWaveformWindowDuration((it / 5f).toInt() * 5) },
                     valueRange = 10f..120f,
@@ -188,7 +190,7 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                     onCheckedChange = viewModel.systemBoostController::setEnabled
                 )
             }
-            Slider(
+            GainBoySlider(
                 value = systemBoostState.gainDb,
                 onValueChange = viewModel.systemBoostController::setGainDb,
                 valueRange = 0f..12f,
@@ -222,11 +224,19 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                     else viewModel.playCalibrationTone()
                 }
             )
-            OutputMeters(
-                meteringProvider = viewModel::readMeteringSnapshot,
-                modifier = Modifier.fillMaxWidth(),
-                compact = true
-            )
+            if (isRetroGbc()) {
+                RetroMetering(
+                    meteringProvider = viewModel::readMeteringSnapshot,
+                    modifier = Modifier.fillMaxWidth(),
+                    compact = true
+                )
+            } else {
+                OutputMeters(
+                    meteringProvider = viewModel::readMeteringSnapshot,
+                    modifier = Modifier.fillMaxWidth(),
+                    compact = true
+                )
+            }
             Text(
                 "Gain-Anzeige und maximaler Ausgangspeak werden pro Kombination " +
                     "in gainboy-calibration-log.txt und im Logcat unter GainBoyCalibration protokolliert.",

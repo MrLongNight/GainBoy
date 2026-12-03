@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -29,8 +28,8 @@ import java.util.UUID
    (state.factoryPresets+state.customPresets).forEach{preset->TactileChip(preset.name,active=state.dspSettings==preset.settings,onClick={viewModel.selectPreset(preset)})}
   }
   Row(verticalAlignment=Alignment.CenterVertically){
-   OutlinedButton(onClick={presetName="";saveDialog=true}){Text("Preset speichern")}
-   if(state.customPresets.isNotEmpty())TextButton(onClick={deleteDialog=true}){Text("Custom löschen")}
+   TactileChip("PRESET SPEICHERN",active=true,onClick={presetName="";saveDialog=true})
+   if(state.customPresets.isNotEmpty())TactileChip("CUSTOM LÖSCHEN",onClick={deleteDialog=true})
    Spacer(Modifier.weight(1f));Text("MASTER DSP")
    Switch(checked=!state.dspSettings.masterBypass,onCheckedChange={viewModel.updateDspSettings(state.dspSettings.copy(masterBypass=!it))},colors=SwitchDefaults.colors(checkedThumbColor=GainBoyColors.Play,checkedTrackColor=GainBoyColors.Play.copy(alpha=0.45f)))
   }

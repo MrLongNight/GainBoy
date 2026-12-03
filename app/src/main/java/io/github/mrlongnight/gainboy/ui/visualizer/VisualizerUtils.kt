@@ -1,5 +1,6 @@
 package io.github.mrlongnight.gainboy.ui.visualizer
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -100,7 +101,10 @@ object VisualizerUtils {
         }
     }
 
-    val LevelColor: Color get() = GainBoyColors.Olive
-    val ReductionColor: Color get() = GainBoyColors.Amber
-    val ClipColor: Color get() = GainBoyColors.Play
+    val LevelColor: Color
+        @Composable get() = GainBoyColors.Olive
+    val ReductionColor: Color
+        @Composable get() = GainBoyColors.Amber
+    val ClipColor: Color
+        @Composable get() = GainBoyColors.Play
 }

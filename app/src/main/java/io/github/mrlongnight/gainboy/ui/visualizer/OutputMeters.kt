@@ -31,6 +31,7 @@ import io.github.mrlongnight.gainboy.dsp.model.DspMetering
 import io.github.mrlongnight.gainboy.dsp.model.StereoRmsEvents
 import io.github.mrlongnight.gainboy.dsp.model.StereoRmsFrame
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
+import io.github.mrlongnight.gainboy.ui.theme.currentGainBoyPalette
 import java.util.Locale
 import kotlinx.coroutines.flow.map
 
@@ -63,19 +64,20 @@ fun OutputMeters(
             compact = compact
         )
         MeterScaleLabels(compact = compact)
-        MeterTelemetry(meteringProvider)
+        OutputMeterTelemetry(meteringProvider)
     }
 }
 
 
 @Composable
-private fun MeterTelemetry(meteringProvider: () -> DspMetering) {
+internal fun OutputMeterTelemetry(meteringProvider: () -> DspMetering) {
+    val palette = currentGainBoyPalette()
     val lufsText = remember { CharArray(12) }
     val agcText = remember { CharArray(12) }
     val limiterText = remember { CharArray(12) }
-    val paint = remember {
+    val paint = remember(palette.text) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = GainBoyColors.Text.toArgb()
+            color = palette.text.toArgb()
             typeface = Typeface.MONOSPACE
         }
     }
@@ -100,7 +102,7 @@ private fun MeterTelemetry(meteringProvider: () -> DspMetering) {
         val barTop = 21.dp.toPx()
         val barHeight = 5.dp.toPx()
         drawRoundRect(
-            color = GainBoyColors.Outline,
+            color = palette.outline,
             topLeft = Offset(0f, barTop),
             size = Size(size.width, barHeight),
             cornerRadius = CornerRadius(barHeight / 2f)
@@ -108,7 +110,7 @@ private fun MeterTelemetry(meteringProvider: () -> DspMetering) {
         val grWidth = size.width * (limiterDb / 12f).coerceIn(0f, 1f)
         if (grWidth > 0f) {
             drawRoundRect(
-                color = GainBoyColors.Amber,
+                color = palette.amber,
                 topLeft = Offset(size.width - grWidth, barTop),
                 size = Size(grWidth, barHeight),
                 cornerRadius = CornerRadius(barHeight / 2f)
@@ -139,6 +141,7 @@ private fun StereoMeterRow(
     peak: Float,
     compact: Boolean
 ) {
+    val palette = currentGainBoyPalette()
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -147,13 +150,13 @@ private fun StereoMeterRow(
         ) {
             Text(
                 label,
-                color = GainBoyColors.Text,
+                color = palette.text,
                 fontFamily = FontFamily.Monospace,
                 fontSize = if (compact) 10.sp else 11.sp
             )
             Text(
                 formatPeakDbfs(peak),
-                color = GainBoyColors.Olive,
+                color = palette.olive,
                 fontFamily = FontFamily.Monospace,
                 fontSize = if (compact) 9.sp else 10.sp,
                 textAlign = TextAlign.End
@@ -169,12 +172,12 @@ private fun StereoMeterRow(
             while (index < StereoMeterScale.SEGMENT_COUNT) {
                 val color = if (index < filled) {
                     when (StereoMeterScale.zoneForSegment(index)) {
-                        MeterZone.SAFE -> GainBoyColors.Olive
-                        MeterZone.WARNING -> GainBoyColors.Amber
-                        MeterZone.CLIPPING -> GainBoyColors.Play
+                        MeterZone.SAFE -> palette.olive
+                        MeterZone.WARNING -> palette.amber
+                        MeterZone.CLIPPING -> palette.play
                     }
                 } else {
-                    GainBoyColors.Outline
+                    palette.outline
                 }
                 drawRoundRect(
                     color = color,

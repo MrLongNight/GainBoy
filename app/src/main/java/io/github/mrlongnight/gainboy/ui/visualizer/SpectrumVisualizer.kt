@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.mrlongnight.gainboy.dsp.math.FftEngine
 import io.github.mrlongnight.gainboy.dsp.model.DspMetering
-import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
+import io.github.mrlongnight.gainboy.ui.theme.currentGainBoyPalette
 import kotlinx.coroutines.isActive
 import kotlin.math.max
 import kotlin.math.log10
@@ -23,6 +23,7 @@ fun SpectrumVisualizer(
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
+    val palette = currentGainBoyPalette()
     val peakHold = remember { FloatArray(64) }
     val framePulse = remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
@@ -44,13 +45,13 @@ fun SpectrumVisualizer(
             val filled = VisualizerUtils.dbToSegments(db, 12)
             val hold = peakHold[index]
             peakHold[index] = if (filled > hold) filled.toFloat() else max(0f, hold - 0.12f)
-            val color = if (index < FftEngine.SUB_BASS_DISPLAY_BINS) GainBoyColors.Olive else GainBoyColors.Olive.copy(alpha = 0.82f)
+            val color = if (index < FftEngine.SUB_BASS_DISPLAY_BINS) palette.olive else palette.olive.copy(alpha = 0.82f)
             VisualizerUtils.run {
                 drawSegments(index * barWidth, top, barWidth, barHeight, 12, filled, color)
             }
             val peakY = top + barHeight - (peakHold[index] / 12f) * barHeight
             drawLine(
-                color = GainBoyColors.Amber,
+                color = palette.amber,
                 start = androidx.compose.ui.geometry.Offset(index * barWidth, peakY),
                 end = androidx.compose.ui.geometry.Offset((index + 1) * barWidth - 2f, peakY),
                 strokeWidth = 2f

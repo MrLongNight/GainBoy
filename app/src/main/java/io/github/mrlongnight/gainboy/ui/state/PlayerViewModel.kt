@@ -315,7 +315,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         refreshUiPollingState()
         meteringController.setForeground(foreground)
     }
-
     private fun refreshUiPollingState(isPlaying: Boolean = controller?.isPlaying == true) {
         uiPollingActive.value = uiForeground || isPlaying
     }

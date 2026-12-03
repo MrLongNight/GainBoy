@@ -35,7 +35,10 @@ import io.github.mrlongnight.gainboy.ui.state.PlayerUiState
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
 import io.github.mrlongnight.gainboy.ui.state.WaveformState
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
+import io.github.mrlongnight.gainboy.ui.theme.currentGainBoyPalette
+import io.github.mrlongnight.gainboy.ui.theme.isRetroGbc
 import io.github.mrlongnight.gainboy.ui.visualizer.OutputMeters
+import io.github.mrlongnight.gainboy.ui.visualizer.RetroMetering
 import java.util.Locale
 
 @Composable
@@ -128,11 +131,19 @@ fun PlayerNowPlaying(
                 }
             }
 
-            OutputMeters(
-                meteringProvider = viewModel::readMeteringSnapshot,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-                compact = true
-            )
+            if (isRetroGbc()) {
+                RetroMetering(
+                    meteringProvider = viewModel::readMeteringSnapshot,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                    compact = true
+                )
+            } else {
+                OutputMeters(
+                    meteringProvider = viewModel::readMeteringSnapshot,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                    compact = true
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
@@ -161,6 +172,7 @@ private fun WaveformStrip(
     positionMs: Long,
     onSeek: (Long) -> Unit
 ) {
+    val palette = currentGainBoyPalette()
     val progress = if (durationMs > 0L) {
         (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
     } else 0f
@@ -193,7 +205,7 @@ private fun WaveformStrip(
         val bars = waveform.bars
         if (bars.isEmpty()) {
             drawLine(
-                color = GainBoyColors.Outline,
+                color = palette.outline,
                 start = androidx.compose.ui.geometry.Offset(0f, size.height / 2f),
                 end = androidx.compose.ui.geometry.Offset(size.width, size.height / 2f),
                 strokeWidth = 2.dp.toPx(),
@@ -206,9 +218,9 @@ private fun WaveformStrip(
                 val height = (size.height * 0.9f * amplitude).coerceAtLeast(3.dp.toPx())
                 val x = (index + 0.5f) * slot
                 val color = if ((index + 0.5f) / bars.size <= progress) {
-                    GainBoyColors.Olive
+                    palette.olive
                 } else {
-                    GainBoyColors.Outline
+                    palette.outline
                 }
                 drawLine(
                     color = color,
@@ -220,7 +232,7 @@ private fun WaveformStrip(
             }
             val cursorX = size.width * progress
             drawLine(
-                color = GainBoyColors.Play,
+                color = palette.play,
                 start = androidx.compose.ui.geometry.Offset(cursorX, 0f),
                 end = androidx.compose.ui.geometry.Offset(cursorX, size.height),
                 strokeWidth = 2.dp.toPx()

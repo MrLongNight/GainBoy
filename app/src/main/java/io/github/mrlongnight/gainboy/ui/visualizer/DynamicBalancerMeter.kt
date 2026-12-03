@@ -13,18 +13,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import io.github.mrlongnight.gainboy.dsp.model.DspMetering
-import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
+import io.github.mrlongnight.gainboy.ui.theme.currentGainBoyPalette
 import kotlinx.coroutines.isActive
 import kotlin.math.abs
 
 @Composable
 fun DynamicBalancerMeter(meteringProvider: () -> DspMetering, modifier: Modifier = Modifier) {
+    val palette = currentGainBoyPalette()
     val framePulse = remember { mutableIntStateOf(0) }
-    val textPaint = remember {
+    val textPaint = remember(palette.text) {
         TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
+            color = palette.text.toArgb()
             textSize = 11f
             typeface = Typeface.create("sans-serif-monospace", Typeface.BOLD)
         }
@@ -40,7 +42,7 @@ fun DynamicBalancerMeter(meteringProvider: () -> DspMetering, modifier: Modifier
         val columnWidth = size.width / 5f
         val maxHeight = size.height * 0.34f
         drawLine(
-            GainBoyColors.Muted,
+            palette.muted,
             androidx.compose.ui.geometry.Offset(0f, baseline),
             androidx.compose.ui.geometry.Offset(size.width, baseline),
             1f
@@ -50,7 +52,7 @@ fun DynamicBalancerMeter(meteringProvider: () -> DspMetering, modifier: Modifier
             val gain = meter.balancerGainsDb.getOrElse(index) { 0f }.coerceIn(-12f, 12f)
             val height = abs(gain) / 12f * maxHeight
             val x = index * columnWidth + columnWidth * 0.28f
-            val color = if (gain >= 0f) GainBoyColors.Olive else GainBoyColors.Amber
+            val color = if (gain >= 0f) palette.olive else palette.amber
             val y = if (gain >= 0f) baseline - height else baseline
             drawRect(
                 color,
@@ -61,7 +63,7 @@ fun DynamicBalancerMeter(meteringProvider: () -> DspMetering, modifier: Modifier
             drawContext.canvas.nativeCanvas.drawText(name, x - 2f, size.height - 4f, textPaint)
             if (meter.bandKillFreeze.getOrElse(index) { false }) {
                 drawRect(
-                    GainBoyColors.Amber,
+                    palette.amber,
                     androidx.compose.ui.geometry.Offset(x, 2f),
                     androidx.compose.ui.geometry.Size(columnWidth * 0.44f, 3f)
                 )
@@ -71,13 +73,13 @@ fun DynamicBalancerMeter(meteringProvider: () -> DspMetering, modifier: Modifier
         val canvas = drawContext.canvas.nativeCanvas
         if (meter.breakFreeze) {
             drawRect(
-                GainBoyColors.Amber,
+                palette.amber,
                 androidx.compose.ui.geometry.Offset(4f, 3f),
                 androidx.compose.ui.geometry.Size(100f, 19f)
             )
-            textPaint.color = android.graphics.Color.BLACK
+            textPaint.color = palette.background.toArgb()
             canvas.drawText("BREAK FREEZE", 8f, 17f, textPaint)
-            textPaint.color = android.graphics.Color.WHITE
+            textPaint.color = palette.text.toArgb()
         }
         var kill = false
         var i = 0
@@ -87,11 +89,11 @@ fun DynamicBalancerMeter(meteringProvider: () -> DspMetering, modifier: Modifier
         }
         if (kill) {
             drawRect(
-                GainBoyColors.Play,
+                palette.play,
                 androidx.compose.ui.geometry.Offset(112f, 3f),
                 androidx.compose.ui.geometry.Size(82f, 19f)
             )
-            textPaint.color = android.graphics.Color.WHITE
+            textPaint.color = palette.text.toArgb()
             canvas.drawText("KILL HOLD", 117f, 17f, textPaint)
         }
     }

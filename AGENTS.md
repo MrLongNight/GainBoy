@@ -128,6 +128,7 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 
 ### UI-Steuerungen (`ui/controls/`)
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/CommonControls.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/RetroControls.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/AppearanceSettingsPanel.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/DynamicBalancerPanel.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/LookaheadLimiterPanel.kt`
@@ -170,6 +171,7 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 ### UI-Visualizer (`ui/visualizer/`)
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/DynamicBalancerMeter.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/OutputMeters.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/RetroMetering.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/SpectrumVisualizer.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/StereoMeterScale.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/VisualizerUtils.kt`
@@ -207,6 +209,7 @@ Tests mirror the source package structure. Die folgenden Testdateien bilden die 
 - `app/src/test/java/io/github/mrlongnight/gainboy/service/DspEngineBridgeTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/systemboost/SystemBoostPolicyTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/PlayerUiArchitectureAuditTest.kt`
+- `app/src/test/java/io/github/mrlongnight/gainboy/ui/controls/RetroControlsTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/theme/GainBoyThemeTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/state/PendingAnalysisBannerPolicyTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/state/SavedQueueRestorePolicyTest.kt`
