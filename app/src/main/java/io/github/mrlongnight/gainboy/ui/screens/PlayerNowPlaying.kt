@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,6 +52,7 @@ fun PlayerNowPlaying(
     viewModel: PlayerViewModel,
     modifier: Modifier = Modifier
 ) {
+    val retro = isRetroGbc()
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(0.dp),
@@ -86,14 +88,14 @@ fun PlayerNowPlaying(
                                         )
                                     )
                                 }
-                            }.padding(if (isRetroGbc()) 8.dp else 0.dp)
+                            }.padding(if (retro) 8.dp else 0.dp)
                     ) {
                         if (bitmap != null) {
                             Image(
                                 bitmap = bitmap.asImageBitmap(),
                                 contentDescription = "Album-Cover",
                                 contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxWidth().height(coverSize)
+                                modifier = Modifier.fillMaxSize()
                             )
                         } else {
                             Surface(
