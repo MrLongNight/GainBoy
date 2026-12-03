@@ -19,7 +19,7 @@
 - [x] 21. Android-freie PendingAnalysisPolicy mit Fingerprint-/Cache-Regel, Fehler-Marker-Semantik und JVM-Tests; Worker nutzt sie.
 - [x] 22. Settings zeigt WorkManager-Status, Fortschritt, Start/Abbruch, Hintergrund-Hinweis und Akku-Optimierungs-Einstellungen.
 - [x] 23. Pending-Analyse-Banner erscheint nach Permission/Library-Load und ContentObserver-Reload; Später blendet bis Count-Änderung/App-Neustart aus.
-- [x] 24. Experimenteller System-Boost mit globalem LoudnessEnhancer, Foreground-Service, Kopfhörer-Policy, Preferences und JVM-Test; Session-Weg B bleibt offen.
+- [x] 24. Experimenteller System-Boost (Weg A) mit globalem LoudnessEnhancer, registriertem specialUse-Foreground-Service, Kopfhörer-Policy, Preferences und JVM-/Manifest-Test; Session-Weg B bleibt offen.
 - [ ] 25. Release-Shrinking, Versionscode, optionales Signing, Cache-Migration und ProGuard-Regeln prüfen.
 - [ ] 26. Dependency-Updates einzeln und nur mit sicher bekannten Versionen durchführen; SDK-Anhebung nur bei gesicherter Play-Anforderung.
 - [ ] 27. Unreferenzierte RackScreen-, MasterControlsPanel-, MiniPlayerBar- und WaveformDeck-Dateien samt Tests entfernen.

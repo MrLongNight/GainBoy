@@ -89,6 +89,26 @@ class ReleaseArchitectureAuditTest {
         assertTrue("Permission refresh must be tied to the resumed lifecycle", activity.contains("repeatOnLifecycle(Lifecycle.State.RESUMED)"))
     }
 
+    @Test
+    fun systemBoostForegroundServiceDeclaresSpecialUseAndItsManifestSubtype() {
+        val root = projectRoot()
+        val manifest = File(root, "app/src/main/AndroidManifest.xml").readText()
+        val service = File(
+            root,
+            "app/src/main/java/io/github/mrlongnight/gainboy/systemboost/SystemBoostService.kt"
+        ).readText()
+
+        assertTrue("The system boost service must be registered as a non-exported special-use FGS",
+            manifest.contains("android:name=\".systemboost.SystemBoostService\"") &&
+                manifest.contains("android:exported=\"false\"") &&
+                manifest.contains("android:foregroundServiceType=\"specialUse\""))
+        assertTrue("Special-use FGS permission and reviewable subtype must be declared",
+            manifest.contains("FOREGROUND_SERVICE_SPECIAL_USE") &&
+                manifest.contains("android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"))
+        assertTrue("The service must start with the matching Android special-use type",
+            service.contains("ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE"))
+    }
+
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
         while (!File(current, "settings.gradle.kts").isFile && current.parentFile != null) {
