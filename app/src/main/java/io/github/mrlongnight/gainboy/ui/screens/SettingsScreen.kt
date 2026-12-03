@@ -1,5 +1,6 @@
 package io.github.mrlongnight.gainboy.ui.screens
 
+import io.github.mrlongnight.gainboy.BuildConfig
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -117,6 +118,10 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
         }
         Text(
             "Der Ausgangslimiter schützt vor digitalen Spitzen. Die automatische Pegelanpassung arbeitet während der Wiedergabe.",
+            color = GainBoyColors.Muted
+        )
+        Text(
+            "Version ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}",
             color = GainBoyColors.Muted
         )
     }

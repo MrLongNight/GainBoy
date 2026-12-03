@@ -40,6 +40,29 @@ class ReleaseArchitectureAuditTest {
     }
 
     @Test
+    fun appApksAreNamedAndSettingsDisplayTheSameVersion() {
+        val root = projectRoot()
+        val build = File(root, "app/build.gradle.kts").readText()
+        val settings = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/SettingsScreen.kt").readText()
+        val workflow = File(root, ".github/workflows/android.yml").readText()
+
+        assertTrue("Build variants must expose BuildConfig version values",
+            build.contains("buildConfig = true") &&
+                build.contains("versionName = \"0.1.0\"") &&
+                build.contains("versionCode = System.getenv(\"GITHUB_RUN_NUMBER\")"))
+        assertTrue("Debug and release APKs must be copied with version name and code in their filename",
+            build.contains("SingleArtifact.APK") &&
+                build.contains("GainBoy-v") &&
+                build.contains("VersionedApk"))
+        assertTrue("Settings must display the installed version and build code",
+            settings.contains("BuildConfig.VERSION_NAME") &&
+                settings.contains("BuildConfig.VERSION_CODE"))
+        assertTrue("CI must publish the versioned debug and release APKs",
+            workflow.contains("outputs/versioned-apk/debug/GainBoy-*.apk") &&
+                workflow.contains("outputs/versioned-apk/release/GainBoy-*.apk"))
+    }
+
+    @Test
     fun audioAndNotificationPermissionsUseResultAndResumedLifecycle() {
         val root = projectRoot()
         val manifest = File(root, "app/src/main/AndroidManifest.xml").readText()

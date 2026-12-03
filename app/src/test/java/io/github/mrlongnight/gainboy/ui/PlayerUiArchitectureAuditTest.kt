@@ -16,10 +16,13 @@ class PlayerUiArchitectureAuditTest {
         assertTrue("The two main destinations are PLAYER and SETTINGS",
             appRoot.contains("PlayerTab.PLAYER") && appRoot.contains("PlayerTab.SETTINGS") &&
                 state.contains("enum class PlayerTab { PLAYER, SETTINGS }"))
-        assertTrue("Navigation exposes Music and Settings, not Rack",
-            appRoot.contains("Text(\"MUSIK\")") &&
+        assertTrue("Settings is a top-right action and the bottom navigation is removed",
+            appRoot.contains("topBar =") &&
+                appRoot.contains("TextButton(") &&
                 appRoot.contains("Text(\"EINSTELLUNGEN\")") &&
-                !appRoot.contains("Text(\"RACK\")"))
+                appRoot.contains("Arrangement.End") &&
+                !appRoot.contains("NavigationBar") &&
+                !appRoot.contains("Text(\"MUSIK\")"))
         assertTrue("The Settings destination renders the actual SettingsScreen",
             appRoot.contains("SettingsScreen(state, viewModel)") &&
                 appRoot.contains("PlayerScreen(state, viewModel)"))
@@ -69,9 +72,13 @@ class PlayerUiArchitectureAuditTest {
                 !player.contains("DATEIEN / SET WÄHLEN"))
         assertTrue("The player no longer shows app branding or a library heading",
             !player.contains("Text(\"GAINBOY\")") && !library.contains("Text(\"BIBLIOTHEK\")"))
-        assertTrue("Album artwork fills the card width without a fixed-width side gutter",
+        assertTrue("Album artwork is full-bleed with no parent side gutters or extra vertical padding",
             nowPlaying.contains("Modifier.fillMaxWidth().aspectRatio(1f)") &&
                 nowPlaying.contains("ContentScale.Crop") &&
+                nowPlaying.contains("RoundedCornerShape(0.dp)") &&
+                nowPlaying.contains("vertical = 6.dp") &&
+                !player.contains("padding(horizontal = 16.dp)") &&
+                library.contains("Modifier.fillMaxWidth().padding(horizontal = 16.dp)") &&
                 !nowPlaying.contains("BoxWithConstraints") &&
                 !nowPlaying.contains("coerceAtMost(360.dp)"))
         assertTrue("Library rows load matching mini covers lazily and cache decoded artwork",
@@ -141,6 +148,9 @@ class PlayerUiArchitectureAuditTest {
         assertTrue("Advanced DSP remains behind a persisted global opt-in",
             settings.contains("ERWEITERT (EXPERIMENTELL)") &&
                 settings.contains("advancedDspEnabled = enabled"))
+        assertTrue("The installed app version and build number are visible in Settings",
+            settings.contains("BuildConfig.VERSION_NAME") &&
+                settings.contains("BuildConfig.VERSION_CODE"))
     }
 
     @Test

@@ -55,7 +55,7 @@ fun AudioLibraryPanel(
     val artworkRepository = remember { AudioArtworkRepository() }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item(key = "player-header") { headerContent() }
         if (state.loading) {
@@ -67,7 +67,7 @@ fun AudioLibraryPanel(
         items(state.tracks, key = { it.uri.toString() }) { track ->
             val isCurrentTrack = track.uri.toString() == currentTrackUri
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = if (isCurrentTrack) GainBoyColors.Outline else GainBoyColors.Card
                 )

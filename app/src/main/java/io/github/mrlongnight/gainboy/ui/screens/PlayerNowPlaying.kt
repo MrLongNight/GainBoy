@@ -6,10 +6,10 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -46,12 +46,10 @@ fun PlayerNowPlaying(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(0.dp),
         colors = CardDefaults.cardColors(containerColor = GainBoyColors.Card)
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             val bitmap = artwork.bitmap
             if (bitmap != null) {
                 Image(
@@ -72,9 +70,9 @@ fun PlayerNowPlaying(
             }
 
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -88,44 +86,47 @@ fun PlayerNowPlaying(
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(formatPlayerTime(state.positionMs), color = GainBoyColors.Olive)
-                Spacer(Modifier.weight(1f))
-                Text(formatPlayerTime(state.durationMs), color = GainBoyColors.Muted)
-            }
-            WaveformStrip(
-                waveform = waveform,
-                durationMs = state.durationMs,
-                positionMs = state.positionMs,
-                onSeek = viewModel::seekTo
-            )
-            if (waveform.loading) Text("Wellenform wird analysiert …", color = GainBoyColors.Muted)
-            waveform.error?.let { Text(it, color = GainBoyColors.Amber) }
+                    Text(formatPlayerTime(state.positionMs), color = GainBoyColors.Olive)
+                    Spacer(Modifier.weight(1f))
+                    Text(formatPlayerTime(state.durationMs), color = GainBoyColors.Muted)
+                }
 
-            OutputMeters(
-                meteringProvider = viewModel::readMeteringSnapshot,
-                modifier = Modifier.fillMaxWidth(),
-                compact = true
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TactileChip("PREV", onClick = viewModel::previous)
-                TactileChip("−30s", onClick = viewModel::skipBack30Seconds)
-                TactileChip(
-                    if (state.isPlaying) "PAUSE" else "PLAY",
-                    active = true,
-                    play = state.isPlaying,
-                    onClick = viewModel::playPause
+                WaveformStrip(
+                    waveform = waveform,
+                    durationMs = state.durationMs,
+                    positionMs = state.positionMs,
+                    onSeek = viewModel::seekTo
                 )
-                TactileChip("+30s", onClick = viewModel::skipForward30Seconds)
-                TactileChip("NEXT", onClick = viewModel::next)
+                if (waveform.loading) {
+                    Text("Wellenform wird analysiert …", color = GainBoyColors.Muted)
+                }
+                waveform.error?.let { Text(it, color = GainBoyColors.Amber) }
+
+                OutputMeters(
+                    meteringProvider = viewModel::readMeteringSnapshot,
+                    modifier = Modifier.fillMaxWidth(),
+                    compact = true
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TactileChip("PREV", onClick = viewModel::previous)
+                    TactileChip("−30s", onClick = viewModel::skipBack30Seconds)
+                    TactileChip(
+                        if (state.isPlaying) "PAUSE" else "PLAY",
+                        active = true,
+                        play = state.isPlaying,
+                        onClick = viewModel::playPause
+                    )
+                    TactileChip("+30s", onClick = viewModel::skipForward30Seconds)
+                    TactileChip("NEXT", onClick = viewModel::next)
+                }
             }
         }
     }
-}
 }
 
 @Composable

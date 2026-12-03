@@ -1,3 +1,5 @@
+import com.android.build.api.artifact.SingleArtifact
+import org.gradle.api.tasks.Copy
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -51,7 +53,29 @@ android {
         }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val output = variant.outputs.single()
+        val versionName = output.versionName.get()
+        val versionCode = output.versionCode.get()
+        val variantSuffix = variant.name.replaceFirstChar { it.uppercase() }
+        val copyVersionedApk = tasks.register<Copy>("copy${variantSuffix}VersionedApk") {
+            from(variant.artifacts.get(SingleArtifact.APK)) {
+                include("*.apk")
+            }
+            into(layout.buildDirectory.dir("outputs/versioned-apk/${variant.name}"))
+            rename { "GainBoy-v${versionName}-${versionCode}-${variant.name}.apk" }
+        }
+        tasks.matching { it.name == "assemble${variantSuffix}" }.configureEach {
+            finalizedBy(copyVersionedApk)
+        }
+    }
 }
 kotlin {
     compilerOptions {
