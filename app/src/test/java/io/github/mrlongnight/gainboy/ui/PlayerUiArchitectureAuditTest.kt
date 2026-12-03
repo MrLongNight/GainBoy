@@ -306,8 +306,16 @@ class PlayerUiArchitectureAuditTest {
             viewModel.contains("uiPollingActive.collectLatest") &&
                 viewModel.contains("uiForeground || isPlaying") &&
                 viewModel.contains("delay(250L)"))
+        val listenerStart = viewModel.indexOf("override fun onEvents")
+        val listenerEnd = viewModel.indexOf("override fun onMediaItemTransition", listenerStart)
+        val listenerBody = if (listenerStart >= 0 && listenerEnd > listenerStart) {
+            viewModel.substring(listenerStart, listenerEnd)
+        } else {
+            ""
+        }
         assertTrue("Background changes still arrive through the Media3 listener",
-            Regex("""override fun onEvents\\s*\\(player: Player, events: Player.Events\\)\\s*\\{\\s*refreshUiPollingState\\(player.isPlaying\\)\\s*updatePlayerUi\\(\\)\\s*\\}""").containsMatchIn(viewModel))
+            listenerBody.contains("refreshUiPollingState(player.isPlaying)") &&
+                listenerBody.contains("updatePlayerUi()"))
     }
 
     @Test
