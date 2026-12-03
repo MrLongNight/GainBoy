@@ -30,7 +30,7 @@ data class SystemBoostUiState(
 class SystemBoostController(
     context: Context,
     private val repository: DspPreferencesRepository,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     playerState: StateFlow<PlayerUiState>
 ) {
     private val appContext = context.applicationContext
