@@ -1,58 +1,79 @@
-# GainBoy Engineering Rules
-## Maintainability guidance
-- Aim for roughly 300 lines or fewer per Kotlin source file. This is a guideline, not a reason to split cohesive code artificially.
-- More than 400 lines is a hard failure; document a structural reason before retaining an oversized file. Split files before reaching the hard limit.
-- Everything under dsp/ is platform-independent Kotlin: no Android, Media3, Compose, or UI imports. The named exceptions are dsp/CustomDspAudioProcessor.kt (Media3 BaseAudioProcessor and minimum audio types) and dsp/SetAudioAnalyzer.kt (Android MediaExtractor/MediaCodec for sampled set decoding). Keep all other dsp/ code platform-independent.
-- Every processBlock() implementation is zero-allocation: no object/array creation, boxing, collection operations that allocate, locks, logging, or I/O. Allocate filter state, delay lines, and scratch buffers in configure().
-- Keep slow uiState separate from high-frequency meteringState. Screens and navigation must not collect/read raw metering values; visualizer composables may collect the bounded `StereoRmsEvents` Unit signal with `collectAsStateWithLifecycle()`, read its sequence-guarded atomic RMS/peak snapshot on the collector thread, and read immutable scalar state only inside Canvas/draw. Other detailed telemetry remains behind provider lambdas and is read only in Canvas/draw.
-- Never expose the audio thread's mutable double-buffer snapshot directly to a UI frame. Copy through the metering seqlock into preallocated UI-owned buffers before publishing to meteringState.
-- Preserve 1:1 naming correspondence between DSP stages, their UI controls/visualizers where applicable, and matching pure-JVM tests.
-- Update this routing map in the same commit whenever a file is added, moved, or removed.
-## Audio-path rules
-- Configure and preallocate filter state, delay lines, and scratch buffers outside audio callbacks.
-- In `CustomDspAudioProcessor`, preallocate Media3's reusable output buffer during flush, cap each `queueInput()` output to `BLOCK_FRAMES`, and leave unconsumed input bytes for the next call; the 10 ms limiter tail must fit the same buffer.
-- No Compose, Android, Media3 UI, disk, network, or logging calls from DSP math/stages.
-- Prefer immutable settings snapshots and atomic handoff to the audio thread.
-- Master bypass must preserve the exact input samples when bypass semantics require bit-identical output.
-## Codebase routing map
-| Responsibility | Exact source files |
-|---|---|
-| Android application entry | app/src/main/java/io/github/mrlongnight/gainboy/ui/MainActivity.kt |
-| DSP settings, auto-level contracts and immutable cross-thread snapshots | app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspSettings.kt (data contracts, advancedDspEnabled opt-in and freezeForHandoff) |
-| DSP metering snapshot and stereo RMS/peak event stream | app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspMetering.kt; app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/StereoRmsEvents.kt (atomic sequence-guarded RMS/peak snapshot plus bounded Unit signal, 25 ms); app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/MeteringTapStage.kt (preallocated 25 ms RMS/peak aggregation) |
-| Factory and custom presets model | app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspPresets.kt |
-| PCM conversion helpers | app/src/main/java/io/github/mrlongnight/gainboy/dsp/PcmCodec.kt (P2) |
-| DSP math | app/src/main/java/io/github/mrlongnight/gainboy/dsp/math/BiquadFilter.kt (P1a); app/src/main/java/io/github/mrlongnight/gainboy/dsp/math/FftEngine.kt (P1b) |
-| DSP stage contract | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/DspStage.kt (P1a) |
-| Static EQ stage and controls | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/StaticEqStage.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/StaticEqPanel.kt (P1a/P4a) |
-| Lookahead limiter and controls | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/LookaheadLimiterStage.kt (4x cubic inter-sample peak estimation); app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/LookaheadLimiterPanel.kt (P1a/P4a) |
-| Dynamic Balancer stage and controls | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/DynamicBalancerStage.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/DynamicBalancerPanel.kt (P1b/P4b) |
-| Sidechain AGC stage and controls | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/SidechainAgcStage.kt (relative DJ-break freeze from 1.5 dB drop with 30 s reference release; absolute silence gate); app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/SidechainAgcPanel.kt (P1b/P4b) |
-| Full-band automatic loudness leveling | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/AutoLevelStage.kt (6 dB relative DJ-break freeze with 30 s programme-reference release); app/src/test/java/io/github/mrlongnight/gainboy/dsp/AutoLevelStageTest.kt (stereo-linked RMS gain and break-pumping regression) |
-| Metering tap stage | app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/MeteringTapStage.kt (P1a/P1b) |
-| DSP chain/orchestration | app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt (default Auto-Loudness → Lookahead Limiter; Static EQ, Dynamic Balancer and Sidechain AGC lazily configured only after advancedDspEnabled opt-in) |
-| Media3 DSP adapter | app/src/main/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessor.kt (preallocated single-lease direct output-buffer pool; P2; only DSP platform-import exception) |
-| Playback service and engine bridge | app/src/main/java/io/github/mrlongnight/gainboy/service/PlaybackService.kt; app/src/main/java/io/github/mrlongnight/gainboy/service/DspEngineBridge.kt (P2) |
-| Preferences and serialization | app/src/main/java/io/github/mrlongnight/gainboy/data/DspPreferenceKeys.kt (including the saved queue index); app/src/main/java/io/github/mrlongnight/gainboy/data/DspPresetSerializer.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/DspPreferencesRepository.kt (P3; verbatim DSP settings persistence, last URI queue and selected index) |
-| Room analysis cache | app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisDatabase.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisEntities.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisCacheRepository.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/AudioSourceFingerprint.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/MediaStoreAudioFingerprintReader.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/WaveformPeakCodec.kt; app/src/test/java/io/github/mrlongnight/gainboy/data/WaveformPeakCodecTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/data/AudioSourceFingerprintTest.kt (source-version invalidation); app/src/test/java/io/github/mrlongnight/gainboy/GainBoyArchitectureAuditTest.kt (Room usage in waveform and analysis paths) (persistent waveform and loudness cache) |
-| Calibration tone generation | app/src/main/java/io/github/mrlongnight/gainboy/data/CalibrationTonePlan.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/CalibrationToneFile.kt (nine fixed PCM references, three levels × three frequencies); app/src/test/java/io/github/mrlongnight/gainboy/data/CalibrationTonePlanTest.kt |
-| Audio library, artwork and waveform sampling | app/src/main/java/io/github/mrlongnight/gainboy/data/AudioLibraryRepository.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/AudioArtworkRepository.kt (embedded album art via MediaMetadataRetriever); app/src/main/java/io/github/mrlongnight/gainboy/data/AudioWaveformRepository.kt; app/src/main/java/io/github/mrlongnight/gainboy/data/AudioWaveformWindowPlanner.kt (local library and sampled waveform peaks) |
-| Player UI and metering state | app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerUiState.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt (P3/P6; delegates Media3 state and transport); app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerQueueController.kt (P3; imports multiple URIs, restores saved queue once unless a user-selected queue wins, persists selected queue index) |
-| Player feature controllers | app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerMeteringController.kt (foreground-only 60 FPS metering); app/src/main/java/io/github/mrlongnight/gainboy/ui/state/CalibrationController.kt (developer tone playback settings and 50 ms gain report); app/src/main/java/io/github/mrlongnight/gainboy/ui/state/AudioLibraryController.kt (MediaStore ContentObserver with debounced reload); app/src/main/java/io/github/mrlongnight/gainboy/ui/state/WaveformController.kt (waveform and album-art lifecycle); app/src/main/java/io/github/mrlongnight/gainboy/ui/state/MediaItemFactory.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SavedQueueRestorePolicy.kt (library, waveform and initial saved-queue restoration) |
-| Media3 player UI mapping | app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerUiStateMapper.kt (maps Media3 track, full queue and selected queue index into slow UI state; no metering data) |
-| Set-analysis lifecycle and failure handling | app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisController.kt (automatic trim overlay kept separate from persisted user pre-gain); app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisWorker.kt (WorkManager decode, persistent non-analyzable marker); app/src/test/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisTrackPolicyTest.kt (cancels stale work and skips known unsupported tracks) |
-| Theme | app/src/main/java/io/github/mrlongnight/gainboy/ui/theme/Color.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/theme/Type.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/theme/Theme.kt (P4a) |
-| Shared controls and preset bar | app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/CommonControls.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/PresetBar.kt (P4a) |
-| EQ and limiter controls | app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/StaticEqPanel.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/LookaheadLimiterPanel.kt (P4a) |
-| Dynamics controls | app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/DynamicBalancerPanel.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/SidechainAgcPanel.kt (P4b) |
-| Player, settings and app navigation | app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/PlayerScreen.kt (MUSIK: MediaStore plus OpenMultipleDocuments); app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/PlayerNowPlaying.kt (artwork, waveform, five-button transport); app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/SettingsScreen.kt (EINSTELLUNGEN: factory/custom presets and master bypass, SPEC/5-BND/OUT live visualizer, Auto-Loudness, limiter, calibration and opt-in advanced DSP controls); app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/LiveVisualizerHeader.kt (shared Settings visualizer selector and meter display); app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/AppRoot.kt (MUSIK/EINSTELLUNGEN navigation) |
-| Audio browser | app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/AudioLibraryPanel.kt (all MediaStore tracks, persistent per-track hiding) |
-| Live visualizers | app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/VisualizerUtils.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/SpectrumVisualizer.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/DynamicBalancerMeter.kt; app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/OutputMeters.kt (24-segment stereo RMS/peak meter, short-term LUFS, AGC gain and right-to-left limiter-GR bar; detailed snapshots read only inside Canvas); app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/StereoMeterScale.kt; app/src/test/java/io/github/mrlongnight/gainboy/ui/visualizer/StereoMeterScaleTest.kt (threshold and clipping-zone mapping) |
-| Set analysis | app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt; app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMath.kt; app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisResult.kt (P6; Android decoder adapter is a named platform exception) |
-| DSP tests | app/src/test/java/io/github/mrlongnight/gainboy/dsp/BiquadFilterTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/StaticEqStageTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/LookaheadLimiterStageTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/DspChainTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/FftEngineTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/DynamicBalancerStageTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/SidechainAgcStageTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessorTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/MeteringTapStageTest.kt; app/src/test/java/io/github/mrlongnight/gainboy/dsp/AutoLevelStageTest.kt (P1a/P1b/P2/P5; full-band RMS leveler) |
-| Serializer tests | app/src/test/java/io/github/mrlongnight/gainboy/data/DspPresetSerializerTest.kt (P3) |
-| Saved-queue policy tests | app/src/test/java/io/github/mrlongnight/gainboy/ui/state/SavedQueueRestorePolicyTest.kt (P3) |
-| DSP bridge tests | app/src/test/java/io/github/mrlongnight/gainboy/service/DspEngineBridgeTest.kt (P2 settings/metering handoff and attach/update consistency) |
-| Architecture audit | app/src/test/java/io/github/mrlongnight/gainboy/GainBoyArchitectureAuditTest.kt (P6 source-boundary, realtime-path, lifecycle and build checks); app/src/test/java/io/github/mrlongnight/gainboy/ReleaseArchitectureAuditTest.kt (release source, Media3 buffer and runtime permission contracts); app/src/test/java/io/github/mrlongnight/gainboy/StereoRmsEventArchitectureTest.kt (atomic stereo meter event contract); app/src/test/java/io/github/mrlongnight/gainboy/ui/PlayerUiArchitectureAuditTest.kt (P2 navigation, library and now-playing contracts) |
-| Set-analysis tests | app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMathTest.kt (P6) |
-| Audio waveform planner tests | app/src/test/java/io/github/mrlongnight/gainboy/data/AudioWaveformWindowPlannerTest.kt |
+# GainBoy Engineering Guide
+
+## Produktkontext
+- GainBoy ist ein werbefreier Android-Player mit Echtzeit-DSP für lokale DJ-Sets (House/Techno, typischerweise 1–3 Stunden).
+- Das Zielgerät hat einen sehr leisen Lineout; Ziel ist ein fester Gain pro Set aus gespeicherter Analyse.
+- Der Limiter dient ausschließlich als Peak-Schutz; im Default findet keine Klangformung statt.
+- Kein Netzwerkzugriff und keine Analytics.
+
+## Verbindliche Audio- und DSP-Regeln
+- Alles unter `dsp/` ist plattformunabhängiges Kotlin ohne Android-, Media3- oder Compose-Abhängigkeiten.
+- Die einzigen Ausnahmen sind `CustomDspAudioProcessor` (Media3-`BaseAudioProcessor` und minimale Audio-Typen) und `SetAudioAnalyzer` (Android-`MediaExtractor`/`MediaCodec` für die Set-Decodierung).
+- Jede `processBlock()`-Implementierung ist zero-allocation: keine Objekt-/Array-Erzeugung, Boxing, Collection-Operationen mit Allokationen, Locks, Logs oder I/O.
+- Filterzustände, Delay-Lines und Scratch-Buffer werden außerhalb der Audio-Callbacks in `configure()` angelegt und vorallokiert.
+- Master-Bypass muss bei aktiviertem Bypass bit-identische Eingangssamples ausgeben.
+- Settings werden als unveränderliche Snapshots vorbereitet und atomar an den Audio-Thread übergeben; `processBlock()` bleibt lock-frei.
+- `CustomDspAudioProcessor`: den wiederverwendbaren Media3-Output-Buffer während `flush()` vorallokieren; pro `queueInput()` höchstens `BLOCK_FRAMES` ausgeben; nicht konsumierte Input-Bytes für den nächsten Aufruf stehen lassen; der 10-ms-Limiter-Tail muss in denselben Buffer passen.
+
+## Metering-Trennung
+- Langsamer UI-Zustand bleibt getrennt von hochfrequentem `meteringState`.
+- Screens und Navigation dürfen rohe Metering-Werte weder lesen noch sammeln.
+- Visualizer sammeln ausschließlich das begrenzte `StereoRmsEvents`-Unit-Signal mit `collectAsStateWithLifecycle()`.
+- Der Visualizer liest den sequenzgesicherten atomaren RMS/Peak-Snapshot auf dem Collector-Thread; unveränderliche Skalarwerte werden erst in Canvas/Draw gelesen.
+- Andere detaillierte Telemetrie bleibt hinter Provider-Lambdas und wird ausschließlich in Canvas/Draw gelesen.
+- Der veränderliche Double-Buffer-Snapshot des Audio-Threads wird nie direkt an einen UI-Frame gegeben.
+- Vor der Veröffentlichung in `meteringState` wird über das Metering-Seqlock in vorallokierte, UI-eigene Buffer kopiert.
+
+## Workflow
+- Build und JVM-Tests: `./gradlew assembleDebug assembleRelease testDebugUnitTest` (JDK 17).
+- Wenn Ausführen/Kompilieren nicht möglich ist, ist GitHub Actions „Android CI“ die einzige Verifikation.
+- Nie auf den CI-Lauf des eigenen Commits warten oder pollen; vor dem nächsten Punkt den CI-Lauf des vorherigen Commits prüfen. Fehlgeschlagene Läufe anhand der Logs beheben.
+- Commit-Präfixe: `feat:`, `fix:`, `chore:`.
+
+## Code-Stil
+- Lesbarkeit vor Zeilenzahl; eine Anweisung pro Zeile und explizite Imports.
+- Maximal 120 Zeichen pro Zeile; keine Verdichtung, nur um Zeilenlimits einzuhalten.
+- Richtwert etwa 300 Zeilen pro Datei; mehr als 400 Zeilen sind unzulässig.
+
+## Persistenz
+- Neue Felder in `DspSettings` erhalten immer abwärtskompatible Defaults.
+- JSON-Decodierung verwendet `ignoreUnknownKeys`.
+- Die Cache-Datenbank darf destruktiv migrieren; DataStore niemals.
+
+## Tests
+- Jede Logikänderung erhält einen passenden Pure-JVM-Test; kein Robolectric.
+- Tests spiegeln die Namen der DSP-Stages und UI-Controls wider.
+- Tests verwenden keine unnötig engen Toleranzen für numerische DSP-Ergebnisse.
+
+## Bewusste Entscheidungen
+- Audio-Offload bleibt deaktiviert.
+- Float-Output bleibt bis zum erfolgreichen Gerätetest deaktiviert.
+- Der Limiter ist immer die letzte DSP-Stufe.
+- Advanced-DSP (EQ, Dynamic Balancer, Sidechain AGC) bleibt opt-in und standardmäßig aus.
+
+## Nicht-Ziele
+- Keine Werbung, kein Netzwerk und keine Analytics.
+- Keine Live-Lautheitsregelung; der Gain kommt aus der gespeicherten Analyse.
+
+## Design
+- Dunkles Fundament.
+- Akzente in Oliv, Magenta und Amber; konkrete Werte stehen in `ui/theme/Color.kt`.
+- Monospace-Schrift mit tabellarischen Ziffern für Zahlenwerte.
+- Keine Retro-Verkleidung.
+
+## Routing Map (Verzeichnisebene)
+- `dsp/math/`: plattformunabhängige Filter-, FFT- und weitere DSP-Mathematik.
+- `dsp/stages/`: vorallokierte DSP-Stages einschließlich Limiter, EQ, Dynamics und Metering.
+- `dsp/model/`: DSP-Settings, Presets, Metering-Snapshots und Thread-Handoff-Verträge.
+- `dsp/DspChain.kt`: Reihenfolge, Konfiguration und Echtzeit-Orchestrierung der DSP-Stages.
+- `dsp/CustomDspAudioProcessor.kt`: Media3-Adapter und begrenzte PCM-Buffer-Verwaltung.
+- Analyse: `dsp/SetAudioAnalyzer.kt`, `dsp/SetAnalysisMath.kt` und `dsp/SetAnalysisResult.kt` dekodieren und bewerten lokale Sets.
+- `data/`: Preferences/DataStore, Preset-Serialisierung, Room-Analyse-Cache, Library, Fingerprints und Artwork/Waveform-Daten.
+- `service/`: Media3-Playback-Service und Audio-Engine-Bridge.
+- `worker/`: persistente Hintergrund- und Set-Analyse-Worker.
+- `ui/state/`: ViewModels, Player-Zustand und Lifecycle-/Feature-Controller.
+- `ui/screens/`: Player-, Settings- und App-Navigationsoberflächen.
+- `ui/controls/`: wiederverwendbare DSP-Regler und Preset-Steuerungen.
+- `ui/visualizer/`: Canvas-basierte Visualizer und Audio-Meter.
+- Tests mirror the source package structure: Pure-JVM- und Architekturtests liegen unter `app/src/test/` in den entsprechenden Paketverzeichnissen.
+- Diese Map wird nur angepasst, wenn ein Verzeichnis, eine Stage oder eine Verantwortung hinzukommt oder wegfällt, nicht bei jeder Dateiänderung.

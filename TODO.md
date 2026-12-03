@@ -1,0 +1,31 @@
+# GainBoy – TODO
+
+- [ ] 5. GainBoy-Specs_ToDo.md nach dem Commit von AGENTS.md und TODO.md löschen (falls im Repository vorhanden).
+- [ ] 6. Formatabhängigen Configure-Aufruf und allokationsfreien Seek-Flush in der DSP-Kette umsetzen und testen.
+- [ ] 7. Wake-Lock für den PlaybackService konfigurieren und WAKE_LOCK deklarieren.
+- [ ] 8. POST_NOTIFICATIONS per Activity-Result-API anfordern; Ablehnung darf Playback/Analyse nicht blockieren.
+- [ ] 9. DSP-Settings-Initial-Load und distinctUntilChanged gegen veraltete Emissionen absichern.
+- [ ] 10. Player-UI-Polling auf Vordergrund oder laufende Wiedergabe begrenzen.
+- [ ] 11. DspEngineBridge-Settings/Chain-Handoff synchronisieren; processBlock lock-frei lassen.
+- [ ] 12. Main-Looper-Posts durch ContextCompat.getMainExecutor(application) ersetzen.
+- [ ] 13. Vollständige BS.1770-4-Analyse mit konstantem Speicher, Histogramm-Gating und JVM-Tests implementieren.
+- [ ] 14. Integrated LUFS, Max-Peak und Dauer als Rohwerte im Room-Cache speichern; Cache-Schema migrieren.
+- [ ] 15. Statischen Trim aus Ziel-Lautheit, Peak-Ceiling und aktuellen Settings berechnen; Settings-UI und Tests ergänzen.
+- [ ] 16. Live-AutoLevel-Aufruf entfernen; AGC-Metering als statischen Trim anzeigen; unreferenzierte Stage/Tests löschen.
+- [ ] 17. AutomaticTrimState auf Trackwechsel-Cache-Lookup und geglättetes automaticTrimDb umstellen.
+- [ ] 18. Auto-Analyse beim Wiedergabestart entfernen; nur Cache-Lookup beim Trackwechsel und Statusanzeige behalten.
+- [ ] 19. Factory-Preset „DJ-Set Max“ mit den vorgegebenen Limiter- und Loudness-Werten ergänzen.
+- [ ] 20. Sequenziellen Foreground-Batch-Worker mit sofortiger Cache-Persistenz und Cancellation umsetzen.
+- [ ] 21. PendingAnalysisPolicy als Pure-Funktion samt JVM-Test implementieren und gemeinsam verwenden.
+- [ ] 22. Set-Analyse-Status, Start/Abbruch, Fortschritt und Akku-Optimierungs-Link in Settings ergänzen.
+- [ ] 23. Dezentes Banner für ausstehende Analysen beim App-Start und nach Library-Reload ergänzen.
+- [ ] 24. Experimentellen System-Boost isoliert implementieren; bei Unsicherheit nur Weg A samt Service umsetzen.
+- [ ] 25. Release-Shrinking, Versionscode, optionales Signing, Cache-Migration und ProGuard-Regeln prüfen.
+- [ ] 26. Dependency-Updates einzeln und nur mit sicher bekannten Versionen durchführen; SDK-Anhebung nur bei gesicherter Play-Anforderung.
+- [ ] 27. Unreferenzierte RackScreen-, MasterControlsPanel-, MiniPlayerBar- und WaveformDeck-Dateien samt Tests entfernen.
+- [ ] 28. PcmCodec, PlaybackService, DspEngineBridge, CustomDspAudioProcessor und PlayerViewModel ohne Verhaltensänderung formatieren.
+- [ ] 29. Im übermittelten Auftrag nicht spezifiziert.
+- [ ] 30. Im übermittelten Auftrag nicht spezifiziert.
+- [ ] 31. Im übermittelten Auftrag nicht spezifiziert.
+
+- [ ] Geräte-Test: Hintergrund-Playback, Seek ohne Knacksen, Kopfhörer-Abziehen pausiert.
