@@ -18,6 +18,21 @@ class GainBoyArchitectureAuditTest {
     }
 
     @Test
+    fun media3AdapterAndSetAnalyzerStayBelowTheirDedicatedLineLimits() {
+        val root = projectRoot()
+        val requiredFiles = mapOf(
+            "app/src/main/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessor.kt" to 250,
+            "app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt" to 250
+        )
+        val oversized = requiredFiles.mapNotNull { (path, limit) ->
+            val count = File(root, path).readLines().size
+            if (count >= limit) "$path ($count lines; required below $limit)" else null
+        }
+
+        assertTrue("Files with dedicated line limits were oversized: " + oversized, oversized.isEmpty())
+    }
+
+    @Test
     fun pureDspMathAndStagesDoNotImportPlatformLibraries() {
         val root = projectRoot()
         val packages = listOf(

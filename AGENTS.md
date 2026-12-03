@@ -13,7 +13,7 @@
 - Filterzustände, Delay-Lines und Scratch-Buffer werden außerhalb der Audio-Callbacks in `configure()` angelegt und vorallokiert.
 - Master-Bypass muss bei aktiviertem Bypass bit-identische Eingangssamples ausgeben.
 - Settings werden als unveränderliche Snapshots vorbereitet und atomar an den Audio-Thread übergeben; `processBlock()` bleibt lock-frei.
-- `CustomDspAudioProcessor`: den wiederverwendbaren Media3-Output-Buffer während `flush()` vorallokieren; pro `queueInput()` höchstens `BLOCK_FRAMES` ausgeben; nicht konsumierte Input-Bytes für den nächsten Aufruf stehen lassen; der 10-ms-Limiter-Tail muss in denselben Buffer passen.
+- `CustomDspAudioProcessor`: den wiederverwendbaren Media3-Output-Buffer während `flush()` vorallokieren; pro `queueInput()` höchstens `BLOCK_FRAMES` ausgeben; nicht konsumierte Input-Bytes für den nächsten Aufruf stehen lassen; der 10-ms-Limiter-Tail muss in denselben Buffer passen. Beide Adapterdateien `CustomDspAudioProcessor.kt` und `SetAudioAnalyzer.kt` bleiben jeweils unter 250 Zeilen; größere Hilfslogik wird in plattformunabhängige Top-Level-Dateien ausgelagert.
 
 ## Metering-Trennung
 - Langsamer UI-Zustand bleibt getrennt von hochfrequentem `meteringState`.

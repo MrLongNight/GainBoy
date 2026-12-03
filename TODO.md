@@ -1,14 +1,14 @@
 # GainBoy – TODO
 
 - [x] 5. GainBoy-Specs_ToDo.md nach dem Commit von AGENTS.md und TODO.md gelöscht; AGENTS.md enthält jetzt eine dateigenaue Routing Map aller 109 Kotlin-Quell- und Testdateien mit Architekturtest gegen fehlende Einträge.
-- [x] 6. Formatabhängiges Configure, allokationsfreier Seek-Flush und JVM-Tests; wiederverwendbarer Output-Buffer-Pool in eigene Datei ausgelagert, CustomDspAudioProcessor bleibt unter 250 Zeilen.
+- [x] 6. Formatabhängiges Configure, allokationsfreier Seek-Flush und JVM-Tests; wiederverwendbarer Output-Buffer-Pool in eigene Datei ausgelagert, CustomDspAudioProcessor bleibt unter 250 Zeilen; eigene Architekturprüfung erzwingt die jeweilige 250-Zeilen-Grenze.
 - [x] 7. Bereits umgesetzt: setWakeMode(C.WAKE_MODE_LOCAL) und WAKE_LOCK sind konfiguriert.
 - [x] 8. Activity-Result-Abfrage vor Analyse; Ablehnung lässt Wiedergabe und Analyse weiterlaufen.
 - [x] 9. Bereits umgesetzt: DataStore wird nur per first() initial gelesen; kein weiterer Writer; alle abgeleiteten Flows sind distinctUntilChanged.
 - [x] 10. Bereits umgesetzt: 250-ms-Polling nur bei uiForeground || isPlaying; Player.Listener aktualisiert event-getrieben.
 - [x] 11. Bereits umgesetzt: setSettings/attachChain sind @Synchronized; processBlock bleibt lock-frei; JVM-Test vorhanden.
 - [x] 12. Bereits umgesetzt: MediaController-Callback nutzt ContextCompat.getMainExecutor(application); Handler in AudioLibraryController bleibt für ContentObserver.
-- [x] 13. Vollanalyse: sequenzieller Decode, K-Gewichtung, 400-ms/75%-Blöcke, Histogramm-Gates, Peak und JVM-Tests; Progress-Callback separat getestet, SetAudioAnalyzer unter 250 Zeilen.
+- [x] 13. Vollanalyse: sequenzieller Decode, K-Gewichtung, 400-ms/75%-Blöcke, Histogramm-Gates, Peak und JVM-Tests; Progress-Callback separat getestet, SetAudioAnalyzer unter 250 Zeilen; eigene Architekturprüfung erzwingt die jeweilige 250-Zeilen-Grenze.
 - [x] 14. Raw integrated LUFS, Max-Peak, Dauer und Anwendbarkeit in Worker/Room gespeichert; Cache-Schema v3 mit destruktivem Fallback.
 - [x] 15. Statischen Trim aus Rohwerten und aktuellen Settings berechnet; Ziel-Lautheit/allowedLimiterGrDb, UI und JVM-Tests ergänzt.
 - [x] 16. Live-Auto-Level entfernt; Metering zeigt automaticTrimDb; AutoLevelStage und JVM-Test gelöscht; Legacy-Settings bleiben erhalten.
