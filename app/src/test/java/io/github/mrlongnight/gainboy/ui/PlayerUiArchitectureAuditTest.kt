@@ -96,7 +96,7 @@ class PlayerUiArchitectureAuditTest {
         val viewModel = source(root, "ui/state/PlayerViewModel.kt")
 
         assertTrue("A completed analysis is applied automatically",
-            Regex("""if\\s*\\(result\\s*!=\\s*null\\)\\s*\\{\\s*applyAutomaticAnalysisTrim\\(result\\)\\s*\\}""").containsMatchIn(viewModel) &&
+            Regex("""if\s*\(result\s*!=\s*null\)\s*\{\s*applyAutomaticAnalysisTrim\(result\)\s*\}""").containsMatchIn(viewModel) &&
                 viewModel.contains("private fun applyAutomaticAnalysisTrim"))
         assertTrue("Automatic trim is a bounded engine-only overlay over persisted user pre-gain",
             viewModel.contains("automaticTrimState.apply(trackUri, result.recommendedTrimDb)") &&
@@ -306,7 +306,7 @@ class PlayerUiArchitectureAuditTest {
             viewModel.contains("uiForeground || controller?.isPlaying == true") &&
                 viewModel.contains("delay(250L)"))
         assertTrue("Background changes still arrive through the Media3 listener",
-            Regex("""override fun onEvents\\s*\\(player: Player, events: Player.Events\\)\\s*\\{\\s*updatePlayerUi\\(\\)\\s*\\}""").containsMatchIn(viewModel))
+            Regex("""override fun onEvents\s*\(player: Player, events: Player.Events\)\s*\{\s*updatePlayerUi\(\)\s*\}""").containsMatchIn(viewModel))
     }
 
     @Test
