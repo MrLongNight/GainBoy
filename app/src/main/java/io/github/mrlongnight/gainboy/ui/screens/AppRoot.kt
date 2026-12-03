@@ -46,49 +46,54 @@ fun AppRoot(viewModel: PlayerViewModel) {
     }
 
     Box(Modifier.fillMaxSize()) {
-    Scaffold(
-        containerColor = GainBoyColors.Background,
-        topBar = {
-            Row(
-                modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(
-                    onClick = {
-                        viewModel.setActiveTab(
-                            if (showingSettings) PlayerTab.PLAYER else PlayerTab.SETTINGS
+        Scaffold(
+            containerColor = GainBoyColors.Background,
+            topBar = {
+                Row(
+                    modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = {
+                            viewModel.setActiveTab(
+                                if (showingSettings) PlayerTab.PLAYER else PlayerTab.SETTINGS
+                            )
+                        }
+                    ) {
+                        Icon(
+                            imageVector = if (showingSettings) {
+                                Icons.Filled.ArrowBack
+                            } else {
+                                Icons.Filled.Settings
+                            },
+                            contentDescription = null,
+                            tint = GainBoyColors.Olive
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (showingSettings) "ZURÜCK" else "EINSTELLUNGEN",
+                            color = GainBoyColors.Olive
                         )
                     }
-                ) {
-                    Icon(
-                        imageVector = if (showingSettings) Icons.Filled.ArrowBack else Icons.Filled.Settings,
-                        contentDescription = null,
-                        tint = GainBoyColors.Olive
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        if (showingSettings) "ZURÜCK" else "EINSTELLUNGEN",
-                        color = GainBoyColors.Olive
-                    )
+                }
+            }
+        ) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                if (showingSettings) {
+                    SettingsScreen(state, viewModel)
+                } else {
+                    PlayerScreen(state, viewModel)
                 }
             }
         }
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            if (showingSettings) {
-                SettingsScreen(state, viewModel)
-            } else {
-                PlayerScreen(state, viewModel)
-            }
+        if (bootAnimationVisible && appearance.bootAnimationEnabled) {
+            GainBoyBootAnimation(
+                bootSoundEnabled = appearance.bootSoundEnabled,
+                onChime = { GainBoyBootChime.playIfAllowed(context) },
+                onGameIntroSound = { GainBoyBootChime.playGameIntroIfAllowed(context) },
+                onFinished = { bootAnimationVisible = false }
+            )
         }
-    }
-    if (bootAnimationVisible && appearance.bootAnimationEnabled) {
-        GainBoyBootAnimation(
-            bootSoundEnabled = appearance.bootSoundEnabled,
-            onChime = { GainBoyBootChime.playIfAllowed(context) },
-            onFinished = { bootAnimationVisible = false }
-        )
-    }
     }
 }

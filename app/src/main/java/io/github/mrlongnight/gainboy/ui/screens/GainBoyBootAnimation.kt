@@ -69,6 +69,7 @@ internal object GainBoyBootAnimationTiming {
 fun GainBoyBootAnimation(
     bootSoundEnabled: Boolean,
     onChime: suspend () -> Unit,
+    onGameIntroSound: suspend () -> Unit,
     onFinished: () -> Unit
 ) {
     val backgroundAlpha = remember { Animatable(0f) }
@@ -117,10 +118,13 @@ fun GainBoyBootAnimation(
         delay(GainBoyBootAnimationTiming.HOLD_MS)
         logoScreenAlpha.animateTo(0f, tween(GainBoyBootAnimationTiming.EXIT_MS.toInt()))
         showGameIntro = true
-        introProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(GainBoyBootAnimationTiming.GAME_INTRO_DURATION_MS.toInt())
-        )
+        coroutineScope {
+            if (bootSoundEnabled) launch { onGameIntroSound() }
+            introProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(GainBoyBootAnimationTiming.GAME_INTRO_DURATION_MS.toInt())
+            )
+        }
         if (!finished) {
             finished = true
             onFinished()
@@ -203,20 +207,29 @@ private fun GameBoyGameIntro(progress: Float) {
     val fadeOut = ((1f - progress) / 0.045f).coerceIn(0f, 1f)
     val alpha = minOf(fadeIn, fadeOut)
     val blinkOn = (progress * 24f).toInt() % 2 == 0
-    val screen = Color(0xFF0F380F)
-    val dark = Color(0xFF306230)
-    val mid = Color(0xFF8BAC0F)
-    val light = Color(0xFF9BBC0F)
+    val accents = listOf(
+        Color(0xFF42E2C2),
+        Color(0xFFFF72AE),
+        Color(0xFFFFD166),
+        Color(0xFF75A7FF),
+        Color(0xFFB99BFF)
+    )
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer { this.alpha = alpha }
-            .background(screen)
+            .background(Color(0xFF10172E))
             .padding(18.dp)
-            .border(4.dp, mid)
+            .border(4.dp, Color(0xFF42E2C2))
             .padding(5.dp)
-            .border(2.dp, dark),
+            .border(2.dp, Color(0xFFFF72AE))
+            .padding(5.dp)
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF263D79), Color(0xFF17254D), Color(0xFF111C3C))
+                )
+            ),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -228,7 +241,7 @@ private fun GameBoyGameIntro(progress: Float) {
         ) {
             Text(
                 text = "GAINBOY",
-                color = light,
+                color = Color(0xFFFFFFFF),
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Black,
                 fontSize = 34.sp,
@@ -237,7 +250,7 @@ private fun GameBoyGameIntro(progress: Float) {
             )
             Text(
                 text = "COLOR AUDIO SYSTEM",
-                color = mid,
+                color = accents[2],
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 fontSize = 11.sp,
@@ -261,7 +274,7 @@ private fun GameBoyGameIntro(progress: Float) {
                         .let { (it * 7f).toInt() / 7f }
                     val barHeight = size.height * steppedHeight
                     drawRect(
-                        color = if (index % 4 == 0) light else mid,
+                        color = accents[index % accents.size],
                         topLeft = Offset(index * slot + (slot - barWidth) / 2f, size.height - barHeight),
                         size = Size(barWidth, barHeight)
                     )
@@ -277,14 +290,14 @@ private fun GameBoyGameIntro(progress: Float) {
                 ) {
                     Text(
                         "AUDIO ENGINE",
-                        color = light,
+                        color = accents[0],
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.sp
                     )
                     Text(
                         if (progress < 0.78f) "INITIALIZING" else "READY",
-                        color = mid,
+                        color = Color.White,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp
                     )
@@ -294,9 +307,9 @@ private fun GameBoyGameIntro(progress: Float) {
                         .fillMaxWidth()
                         .height(12.dp)
                 ) {
-                    drawRect(color = dark, size = size)
+                    drawRect(color = Color(0xFF0B1530), size = size)
                     drawRect(
-                        color = light,
+                        brush = Brush.horizontalGradient(accents),
                         size = Size(size.width * progress.coerceIn(0f, 1f), size.height)
                     )
                 }
@@ -304,7 +317,7 @@ private fun GameBoyGameIntro(progress: Float) {
             Spacer(Modifier.height(4.dp))
             Text(
                 text = if (blinkOn) "SYSTEM READY" else " ",
-                color = light,
+                color = accents[1],
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
@@ -312,7 +325,7 @@ private fun GameBoyGameIntro(progress: Float) {
             )
             Text(
                 text = "TAP TO SKIP",
-                color = dark,
+                color = accents[2],
                 fontFamily = FontFamily.Monospace,
                 fontSize = 9.sp,
                 letterSpacing = 1.sp

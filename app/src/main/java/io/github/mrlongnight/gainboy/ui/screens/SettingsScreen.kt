@@ -81,7 +81,7 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
 
         SettingsSection(
             title = "STARTSEQUENZ",
-            summary = "Game-Boy-inspirierte Animation und originaler 8-Bit-Startsound",
+            summary = "Farbige Game-Boy-Color-Animation mit Startmelodie und Deep-House-Intro",
             initiallyExpanded = true
         ) {
             Row(
@@ -104,8 +104,8 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("8-Bit-Startsound", color = GainBoyColors.Text)
-                    Text("Originale Retro-Puls-Melodie beim Start", color = GainBoyColors.Muted)
+                    Text("Startsound & Deep-House-Track", color = GainBoyColors.Text)
+                    Text("8-Bit-Logo-Fanfare plus Deep-House-/Techno-Soundtrack", color = GainBoyColors.Muted)
                 }
                 Switch(
                     checked = appearance.bootSoundEnabled,
