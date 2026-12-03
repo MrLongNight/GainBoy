@@ -39,12 +39,13 @@ internal class SetAnalysisController(
             job = null
             return
         }
+        val requestUriKey = uri.toString()
 
         job = scope.launch {
             try {
                 val fingerprint = MediaStoreAudioFingerprintReader.read(appContext, uri)
                 val cachedEntry = audioCache.loudnessEntry(uri)
-                if (!isCurrentRequest(requestGeneration, uriKey)) return@launch
+                if (!isCurrentRequest(requestGeneration, requestUriKey)) return@launch
                 if (
                     fingerprint == null ||
                     cachedEntry == null ||
