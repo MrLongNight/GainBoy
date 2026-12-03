@@ -179,7 +179,7 @@ Es werden keine vollständigen PCM-Dateien oder Audio-Rohdaten als Analyse-Cache
 - Audio-Callbacks müssen ohne Heap-Allokationen, Locks, Logging, Blocking oder I/O laufen; bestehende Architekturtests prüfen bekannte verbotene Quellmuster.
 - Die Musterprüfungen sind statische Gates und kein formaler Beweis für null JVM-Allokationen.
 - Tests liegen unter `app/src/test/java` und spiegeln die Paketstruktur; Architektur-Audits sichern zusätzlich Quellgrenzen und Routing Map.
-- `AGENTS.md` enthält die vollständige dateigenaue Routing Map. Jede Kotlin-Datei-Neuanlage, Verschiebung oder Löschung erfordert eine Aktualisierung im selben Commit.
+- `docs/SOURCE_ROUTING_MAP.md` enthält die vollständige dateigenaue Routing Map. Der Architekturtest prüft ihre Vollständigkeit; jede Kotlin-Datei-Neuanlage, Verschiebung oder Löschung erfordert eine Aktualisierung im selben Commit.
 
 ## Verifikation und Release
 
