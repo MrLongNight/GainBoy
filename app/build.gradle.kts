@@ -23,7 +23,7 @@ val releaseSigningConfigured = listOf(
 
 android {
     namespace = "io.github.mrlongnight.gainboy"
-    compileSdk = 35
+    compileSdk = 36
     signingConfigs {
         if (releaseSigningConfigured) {
             create("release") {
@@ -37,7 +37,7 @@ android {
     defaultConfig {
         applicationId = "io.github.mrlongnight.gainboy"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
