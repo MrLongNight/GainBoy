@@ -20,9 +20,9 @@ object GainBoyBootChime {
     private const val STREAM_CHUNK_SAMPLES = 2_048
     private const val ORIGINAL_BOOT_FIRST_TONE_HZ = 1_048.576
     private const val ORIGINAL_BOOT_SECOND_TONE_HZ = 2_080.5
-    private const val ORIGINAL_BOOT_TONE_SWITCH_MS = 150L
-    private const val ORIGINAL_BOOT_ENVELOPE_STEP_MS = 46.875
-    private const val ORIGINAL_BOOT_DURATION_MS = 750L
+    private const val ORIGINAL_BOOT_TONE_SWITCH_MS = 165L
+    private const val ORIGINAL_BOOT_ENVELOPE_STEP_MS = 51.25
+    private const val ORIGINAL_BOOT_DURATION_MS = 820L
 
     suspend fun playIfAllowed(context: Context) = withContext(Dispatchers.IO) {
         playSamplesIfAllowed(context, createSamples())
