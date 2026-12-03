@@ -11,11 +11,18 @@ import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.sin
 
-/** Small synthesized startup cue. It yields to mute state and any active music playback. */
+/** Original synthesized 8-bit startup fanfare; yields to mute state and active music playback. */
 object GainBoyBootChime {
-    private const val SAMPLE_RATE = 22_050
-    private const val FIRST_TONE_HZ = 660.0
-    private const val SECOND_TONE_HZ = 990.0
+    internal const val SAMPLE_RATE = 22_050
+    private const val NOTE_DURATION_MS = 105
+    private const val NOTE_GAP_MS = 14
+    private const val AMPLITUDE = 0.17
+
+    private val STARTUP_MELODY_HZ = intArrayOf(
+        523, 659, 784, 1_047,
+        784, 659, 880, 784,
+        659, 587, 784, 1_047
+    )
 
     suspend fun playIfAllowed(context: Context) = withContext(Dispatchers.IO) {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
@@ -34,8 +41,8 @@ object GainBoyBootChime {
             AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build()
                 )
                 .setAudioFormat(
@@ -51,9 +58,9 @@ object GainBoyBootChime {
         }.getOrNull() ?: return@withContext
 
         try {
-            if (track.write(samples, 0, samples.size) > 0) {
+            if (track.write(samples, 0, samples.size) == samples.size) {
                 track.play()
-                delay(360L)
+                delay(samples.size * 1_000L / SAMPLE_RATE + 60L)
             }
         } finally {
             if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
@@ -63,19 +70,29 @@ object GainBoyBootChime {
         }
     }
 
+    internal fun melodyFrequenciesForTest(): IntArray = STARTUP_MELODY_HZ.copyOf()
+
     internal fun createSamples(): ShortArray {
-        val firstToneSamples = SAMPLE_RATE / 9
-        val totalSamples = firstToneSamples + SAMPLE_RATE / 5
-        return ShortArray(totalSamples) { index ->
-            val isFirstTone = index < firstToneSamples
-            val frequency = if (isFirstTone) FIRST_TONE_HZ else SECOND_TONE_HZ
-            val toneIndex = if (isFirstTone) index else index - firstToneSamples
-            val toneLength = if (isFirstTone) firstToneSamples else totalSamples - firstToneSamples
-            val attack = (toneIndex / (SAMPLE_RATE * 0.006)).coerceIn(0.0, 1.0)
-            val release = ((toneLength - toneIndex) / (SAMPLE_RATE * 0.025)).coerceIn(0.0, 1.0)
-            val envelope = minOf(attack, release)
-            val sample = sin(2.0 * PI * frequency * toneIndex / SAMPLE_RATE) * envelope * 0.20
-            (sample * Short.MAX_VALUE).toInt().toShort()
+        val noteSamples = SAMPLE_RATE * NOTE_DURATION_MS / 1_000
+        val gapSamples = SAMPLE_RATE * NOTE_GAP_MS / 1_000
+        val samplesPerNote = noteSamples + gapSamples
+        return ShortArray(samplesPerNote * STARTUP_MELODY_HZ.size) { index ->
+            val noteIndex = index / samplesPerNote
+            val notePosition = index % samplesPerNote
+            if (notePosition >= noteSamples) {
+                0
+            } else {
+                val frequency = STARTUP_MELODY_HZ[noteIndex]
+                val attack = (notePosition / (SAMPLE_RATE * 0.004)).coerceIn(0.0, 1.0)
+                val release = ((noteSamples - notePosition) / (SAMPLE_RATE * 0.018))
+                    .coerceIn(0.0, 1.0)
+                val envelope = minOf(attack, release)
+                val phase = (notePosition * frequency.toDouble() / SAMPLE_RATE) % 1.0
+                val pulseWave = if (phase < 0.25) 1.0 else -1.0 / 3.0
+                val softEdge = sin(2.0 * PI * phase) * 0.08
+                val sample = (pulseWave + softEdge) * envelope * AMPLITUDE
+                (sample * Short.MAX_VALUE).toInt().toShort()
+            }
         }
     }
 }

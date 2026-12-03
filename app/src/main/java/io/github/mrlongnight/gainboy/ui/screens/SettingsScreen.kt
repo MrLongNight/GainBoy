@@ -77,6 +77,13 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
             summary = "Modernes Design oder Game Boy Color Retro mit eigener Farbpalette"
         ) {
             AppearanceSettingsPanel(viewModel.uiAppearanceController)
+        }
+
+        SettingsSection(
+            title = "STARTSEQUENZ",
+            summary = "Game-Boy-inspirierte Animation und originaler 8-Bit-Startsound",
+            initiallyExpanded = true
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -84,7 +91,7 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
             ) {
                 Column(Modifier.weight(1f)) {
                     Text("Start-Animation", color = GainBoyColors.Text)
-                    Text("Retro-Boot-Sequenz beim App-Start", color = GainBoyColors.Muted)
+                    Text("Logo-Intro plus 6,5-Sekunden-Game-Startbildschirm", color = GainBoyColors.Muted)
                 }
                 Switch(
                     checked = appearance.bootAnimationEnabled,
@@ -97,8 +104,8 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Boot-Sound", color = GainBoyColors.Text)
-                    Text("Kurzer 8-Bit-Chime beim Logo-Einrasten", color = GainBoyColors.Muted)
+                    Text("8-Bit-Startsound", color = GainBoyColors.Text)
+                    Text("Originale Retro-Puls-Melodie beim Start", color = GainBoyColors.Muted)
                 }
                 Switch(
                     checked = appearance.bootSoundEnabled,

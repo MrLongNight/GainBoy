@@ -5,7 +5,7 @@ import org.junit.Test
 
 class GainBoyBootAnimationTest {
     @Test
-    fun bootSequenceKeepsTheSpecifiedTwoPointTwoSecondTiming() {
+    fun logoBootSequenceKeepsItsTwoPointTwoSecondTiming() {
         val timeline = GainBoyBootAnimationTiming.POWER_ON_MS +
             GainBoyBootAnimationTiming.LOGO_START_OFFSET_MS +
             GainBoyBootAnimationTiming.LOGO_REVEAL_MS +
@@ -13,7 +13,13 @@ class GainBoyBootAnimationTest {
             GainBoyBootAnimationTiming.HOLD_MS +
             GainBoyBootAnimationTiming.EXIT_MS
 
-        assertEquals(GainBoyBootAnimationTiming.TOTAL_DURATION_MS, timeline)
+        assertEquals(GainBoyBootAnimationTiming.LOGO_PHASE_DURATION_MS, timeline)
+    }
+
+    @Test
+    fun gameBoyInspiredTitleSequenceAddsSixPointFiveSeconds() {
+        assertEquals(6_500L, GainBoyBootAnimationTiming.GAME_INTRO_DURATION_MS)
+        assertEquals(8_700L, GainBoyBootAnimationTiming.TOTAL_DURATION_MS)
     }
 
     @Test

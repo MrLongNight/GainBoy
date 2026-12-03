@@ -2,11 +2,19 @@ package io.github.mrlongnight.gainboy.ui.screens
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -22,15 +30,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
@@ -38,6 +49,8 @@ import io.github.mrlongnight.gainboy.ui.theme.isRetroGbc
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.sin
 
 internal object GainBoyBootAnimationTiming {
     const val POWER_ON_MS = 300L
@@ -47,7 +60,9 @@ internal object GainBoyBootAnimationTiming {
     const val SETTLE_MS = 200L
     const val HOLD_MS = 500L
     const val EXIT_MS = 200L
-    const val TOTAL_DURATION_MS = 2_200L
+    const val LOGO_PHASE_DURATION_MS = 2_200L
+    const val GAME_INTRO_DURATION_MS = 6_500L
+    const val TOTAL_DURATION_MS = LOGO_PHASE_DURATION_MS + GAME_INTRO_DURATION_MS
 }
 
 @Composable
@@ -60,9 +75,11 @@ fun GainBoyBootAnimation(
     val subtitleAlpha = remember { Animatable(0f) }
     val logoReveal = remember { Animatable(0f) }
     val settledAlpha = remember { Animatable(0f) }
-    val screenAlpha = remember { Animatable(1f) }
+    val logoScreenAlpha = remember { Animatable(1f) }
     val ledAlpha = remember { Animatable(0f) }
+    val introProgress = remember { Animatable(0f) }
     val interactionSource = remember { MutableInteractionSource() }
+    var showGameIntro by remember { mutableStateOf(false) }
     var finished by remember { mutableStateOf(false) }
     val rainbow = remember {
         Brush.horizontalGradient(
@@ -84,6 +101,7 @@ fun GainBoyBootAnimation(
     LaunchedEffect(Unit) {
         backgroundAlpha.animateTo(1f, tween(GainBoyBootAnimationTiming.POWER_ON_MS.toInt()))
         coroutineScope {
+            if (bootSoundEnabled) launch { onChime() }
             launch {
                 ledAlpha.animateTo(1f, tween(90))
                 delay(120)
@@ -96,9 +114,13 @@ fun GainBoyBootAnimation(
             logoReveal.animateTo(1f, tween(GainBoyBootAnimationTiming.LOGO_REVEAL_MS.toInt()))
         }
         settledAlpha.animateTo(1f, tween(GainBoyBootAnimationTiming.SETTLE_MS.toInt()))
-        if (bootSoundEnabled) launch { onChime() }
         delay(GainBoyBootAnimationTiming.HOLD_MS)
-        screenAlpha.animateTo(0f, tween(GainBoyBootAnimationTiming.EXIT_MS.toInt()))
+        logoScreenAlpha.animateTo(0f, tween(GainBoyBootAnimationTiming.EXIT_MS.toInt()))
+        showGameIntro = true
+        introProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(GainBoyBootAnimationTiming.GAME_INTRO_DURATION_MS.toInt())
+        )
         if (!finished) {
             finished = true
             onFinished()
@@ -108,7 +130,6 @@ fun GainBoyBootAnimation(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = screenAlpha.value }
             .background(backgroundColor)
             .clickable(interactionSource = interactionSource, indication = null) {
                 if (!finished) {
@@ -118,49 +139,184 @@ fun GainBoyBootAnimation(
             },
         contentAlignment = Alignment.Center
     ) {
-        val logoStyle = TextStyle(
-            fontFamily = FontFamily.SansSerif,
-            fontWeight = FontWeight.Black,
-            fontStyle = FontStyle.Italic,
-            fontSize = 48.sp,
-            letterSpacing = (-2).sp
-        )
-        Box(
-            modifier = Modifier
-                .clipToBounds()
-                .drawWithContent {
-                    clipRect(right = size.width * logoReveal.value) {
-                        this@drawWithContent.drawContent()
-                    }
+        if (showGameIntro) {
+            GameBoyGameIntro(progress = introProgress.value)
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = logoScreenAlpha.value },
+                contentAlignment = Alignment.Center
+            ) {
+                val logoStyle = TextStyle(
+                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = FontWeight.Black,
+                    fontStyle = FontStyle.Italic,
+                    fontSize = 48.sp,
+                    letterSpacing = (-2).sp
+                )
+                Box(
+                    modifier = Modifier
+                        .clipToBounds()
+                        .drawWithContent {
+                            clipRect(right = size.width * logoReveal.value) {
+                                this@drawWithContent.drawContent()
+                            }
+                        }
+                ) {
+                    Text("GAINBOY", style = logoStyle.copy(brush = rainbow))
+                    Text(
+                        "GAINBOY",
+                        style = logoStyle.copy(color = Color(0xFF1E5BB8)),
+                        modifier = Modifier.graphicsLayer { alpha = settledAlpha.value }
+                    )
                 }
+                Text(
+                    text = "SMART AUDIO BOOST",
+                    color = Color(0xFF2B2B2B),
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    letterSpacing = 2.sp,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 112.dp)
+                        .graphicsLayer { alpha = subtitleAlpha.value }
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 30.dp, end = 30.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFE53935))
+                        .graphicsLayer { alpha = ledAlpha.value }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameBoyGameIntro(progress: Float) {
+    val fadeIn = (progress / 0.035f).coerceIn(0f, 1f)
+    val fadeOut = ((1f - progress) / 0.045f).coerceIn(0f, 1f)
+    val alpha = minOf(fadeIn, fadeOut)
+    val blinkOn = (progress * 24f).toInt() % 2 == 0
+    val screen = Color(0xFF0F380F)
+    val dark = Color(0xFF306230)
+    val mid = Color(0xFF8BAC0F)
+    val light = Color(0xFF9BBC0F)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { this.alpha = alpha }
+            .background(screen)
+            .padding(18.dp)
+            .border(4.dp, mid)
+            .padding(5.dp)
+            .border(2.dp, dark),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text("GAINBOY", style = logoStyle.copy(brush = rainbow))
             Text(
-                "GAINBOY",
-                style = logoStyle.copy(color = Color(0xFF1E5BB8)),
-                modifier = Modifier.graphicsLayer { alpha = settledAlpha.value }
+                text = "GAINBOY",
+                color = light,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Black,
+                fontSize = 34.sp,
+                letterSpacing = 4.sp,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "COLOR AUDIO SYSTEM",
+                color = mid,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                letterSpacing = 2.sp,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(3.dp))
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(96.dp)
+            ) {
+                val count = 25
+                val slot = size.width / count
+                val barWidth = slot * 0.62f
+                for (index in 0 until count) {
+                    val wave = (
+                        (sin(progress.toDouble() * 2.0 * PI * 2.2 + index * 0.68) + 1.0) * 0.5
+                    ).toFloat()
+                    val steppedHeight = (0.18f + wave * 0.82f)
+                        .let { (it * 7f).toInt() / 7f }
+                    val barHeight = size.height * steppedHeight
+                    drawRect(
+                        color = if (index % 4 == 0) light else mid,
+                        topLeft = Offset(index * slot + (slot - barWidth) / 2f, size.height - barHeight),
+                        size = Size(barWidth, barHeight)
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "AUDIO ENGINE",
+                        color = light,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp
+                    )
+                    Text(
+                        if (progress < 0.78f) "INITIALIZING" else "READY",
+                        color = mid,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp
+                    )
+                }
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(12.dp)
+                ) {
+                    drawRect(color = dark, size = size)
+                    drawRect(
+                        color = light,
+                        size = Size(size.width * progress.coerceIn(0f, 1f), size.height)
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = if (blinkOn) "SYSTEM READY" else " ",
+                color = light,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                letterSpacing = 2.sp
+            )
+            Text(
+                text = "TAP TO SKIP",
+                color = dark,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.sp,
+                letterSpacing = 1.sp
             )
         }
-        Text(
-            text = "SMART AUDIO BOOST",
-            color = Color(0xFF2B2B2B),
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
-            fontSize = 11.sp,
-            letterSpacing = 2.sp,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 112.dp)
-                .graphicsLayer { alpha = subtitleAlpha.value }
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 30.dp, end = 30.dp)
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(Color(0xFFE53935))
-                .graphicsLayer { alpha = ledAlpha.value }
-        )
     }
 }
