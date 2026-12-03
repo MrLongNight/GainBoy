@@ -11,6 +11,7 @@ class PlayerUiArchitectureAuditTest {
         val appRoot = source(root, "ui/screens/AppRoot.kt")
         val state = source(root, "ui/state/PlayerUiState.kt")
         val settings = source(root, "ui/screens/SettingsScreen.kt")
+        val visualizer = source(root, "ui/screens/LiveVisualizerHeader.kt")
 
         assertTrue("The two main destinations are PLAYER and SETTINGS",
             appRoot.contains("PlayerTab.PLAYER") && appRoot.contains("PlayerTab.SETTINGS") &&
@@ -29,6 +30,11 @@ class PlayerUiArchitectureAuditTest {
                 settings.contains("LookaheadLimiterPanel(state, viewModel)") &&
                 settings.contains("TESTTON-KALIBRIERUNG STARTEN") &&
                 settings.contains("ERWEITERT (EXPERIMENTELL)"))
+        assertTrue("The Settings live visualizer is implemented in its dedicated active component",
+            visualizer.contains("fun LiveVisualizerHeader(viewModel: PlayerViewModel)") &&
+                visualizer.contains("SpectrumVisualizer") &&
+                visualizer.contains("DynamicBalancerMeter") &&
+                visualizer.contains("OutputMeters"))
     }
 
     @Test
@@ -104,36 +110,33 @@ class PlayerUiArchitectureAuditTest {
     }
 
     @Test
-    fun rackKeepsAutoLevelCalibrationAndAdvancedOptInReachable() {
-        val root = projectRoot()
-        val rack = source(root, "ui/screens/RackScreen.kt")
-        val master = source(root, "ui/screens/MasterControlsPanel.kt")
+    fun settingsKeepAutoLevelCalibrationAndAdvancedOptInReachable() {
+        val settings = source(projectRoot(), "ui/screens/SettingsScreen.kt")
 
-        assertTrue("The Rack includes the master loudness and calibration controls",
-            rack.contains("MasterControlsPanel(state, viewModel)"))
         assertTrue("Auto-Loudness and max boost remain directly adjustable",
-            master.contains("AUTO-LOUDNESS") && master.contains("maxBoostDb"))
+            settings.contains("AUTO-LOUDNESS") && settings.contains("maxBoostDb"))
         assertTrue("The nine-tone calibration remains startable and stoppable",
-            master.contains("TESTTON-KALIBRIERUNG STARTEN") &&
-                master.contains("viewModel.playCalibrationTone()") &&
-                master.contains("viewModel.stopCalibrationTone()"))
+            settings.contains("TESTTON-KALIBRIERUNG STARTEN") &&
+                settings.contains("viewModel.playCalibrationTone()") &&
+                settings.contains("viewModel.stopCalibrationTone()"))
         assertTrue("Advanced DSP remains behind a persisted global opt-in",
-            master.contains("ERWEITERT (EXPERIMENTELL)") &&
-                master.contains("advancedDspEnabled = enabled"))
+            settings.contains("ERWEITERT (EXPERIMENTELL)") &&
+                settings.contains("advancedDspEnabled = enabled"))
     }
 
     @Test
-    fun rackDynamicsExposeAllBreakFreezeAgcAndPresetParameters() {
+    fun settingsDynamicsExposeAllBreakFreezeAgcAndPresetParameters() {
         val root = projectRoot()
-        val rack = source(root, "ui/screens/RackScreen.kt")
+        val settings = source(root, "ui/screens/SettingsScreen.kt")
         val balancer = source(root, "ui/controls/DynamicBalancerPanel.kt")
         val agc = source(root, "ui/controls/SidechainAgcPanel.kt")
         val presetBar = source(root, "ui/controls/PresetBar.kt")
         val viewModel = source(root, "ui/state/PlayerViewModel.kt")
 
-        assertTrue("Rack connects both dynamics panels to their section selectors",
-            rack.contains("RackSection.BAL -> DynamicBalancerPanel(state, viewModel)") &&
-                rack.contains("RackSection.AGC -> SidechainAgcPanel(state, viewModel)"))
+        assertTrue("Settings compose both dynamics panels behind the advanced opt-in",
+            settings.contains("if (settings.advancedDspEnabled)") &&
+                settings.contains("DynamicBalancerPanel(state, viewModel)") &&
+                settings.contains("SidechainAgcPanel(state, viewModel)"))
         assertTrue("The balancer exposes five target bands and its complete time/freeze controls",
             balancer.contains("BAND_NAMES = listOf(\"SUB\", \"LOW\", \"LOW-MID\", \"HIGH-MID\", \"HIGH\")") &&
                 balancer.contains("targetDb") && balancer.contains("strength") &&
@@ -215,23 +218,19 @@ class PlayerUiArchitectureAuditTest {
     }
 
     @Test
-    fun outputMeterUsesTheSharedStereoRmsMeterOnPlayerAndRack() {
+    fun outputMeterUsesTheSharedStereoRmsMeterOnPlayerAndSettings() {
         val root = projectRoot()
         val meter = source(root, "ui/visualizer/OutputMeters.kt")
         val deck = source(root, "ui/screens/PlayerNowPlaying.kt")
         val settings = source(root, "ui/screens/SettingsScreen.kt")
-        val rack = source(root, "ui/screens/RackScreen.kt")
-        val legacyDeck = source(root, "ui/screens/WaveformDeck.kt")
 
         assertTrue("The output meter consumes the shared stereo RMS event stream",
             meter.contains("StereoRmsEvents.flow") &&
                 meter.contains("collectAsStateWithLifecycle") &&
                 meter.contains("StereoRmsEvents.readLatest()"))
-        assertTrue("Every output-meter screen supplies its provider for Canvas-only reads",
+        assertTrue("Every active output-meter screen supplies its provider for Canvas-only reads",
             deck.contains("meteringProvider = viewModel::readMeteringSnapshot") &&
-                settings.contains("meteringProvider = viewModel::readMeteringSnapshot") &&
-                rack.contains("OutputMeters(viewModel::readMeteringSnapshot") &&
-                legacyDeck.contains("OutputMeters(meteringProvider = meteringProvider"))
+                settings.contains("meteringProvider = viewModel::readMeteringSnapshot"))
         assertTrue("The output meter displays independent left and right RMS rows",
             meter.contains("label = \"L\"") && meter.contains("label = \"R\""))
     }

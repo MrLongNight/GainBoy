@@ -89,7 +89,7 @@ class GainBoyArchitectureAuditTest {
             assertTrue(relative + " must read metering inside Canvas", canvases.isNotEmpty() && canvases.any { it.contains("meteringProvider()") })
         }
 
-        val screens = listOf("AppRoot.kt", "PlayerScreen.kt", "SettingsScreen.kt", "RackScreen.kt")
+        val screens = listOf("AppRoot.kt", "PlayerScreen.kt", "SettingsScreen.kt")
         screens.forEach { name ->
             val source = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/" + name).readText()
             assertTrue(name + " must not read meteringState directly", !source.contains("meteringState.value"))
