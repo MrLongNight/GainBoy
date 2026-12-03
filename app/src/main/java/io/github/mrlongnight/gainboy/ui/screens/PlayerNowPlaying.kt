@@ -6,13 +6,14 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mrlongnight.gainboy.ui.controls.TactileChip
@@ -49,81 +51,104 @@ fun PlayerNowPlaying(
         shape = RoundedCornerShape(0.dp),
         colors = CardDefaults.cardColors(containerColor = GainBoyColors.Card)
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            val bitmap = artwork.bitmap
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap.asImageBitmap(),
-                    contentDescription = "Album-Cover",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f)
-                )
-            } else {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                    color = GainBoyColors.Background
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp)
+            ) {
+                val coverSize = minOf(maxWidth * 0.38f, 144.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text("♫", color = GainBoyColors.Olive, fontSize = 76.sp)
+                    val bitmap = artwork.bitmap
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = "Album-Cover",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(coverSize)
+                        )
+                    } else {
+                        Surface(
+                            modifier = Modifier.size(coverSize),
+                            shape = RoundedCornerShape(0.dp),
+                            color = GainBoyColors.Background
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text("♫", color = GainBoyColors.Olive, fontSize = 56.sp)
+                            }
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                state.trackTitle,
+                                color = GainBoyColors.Text,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (state.trackArtist.isNotBlank()) {
+                                Text(
+                                    state.trackArtist,
+                                    color = GainBoyColors.Muted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(formatPlayerTime(state.positionMs), color = GainBoyColors.Olive)
+                            Spacer(Modifier.weight(1f))
+                            Text(formatPlayerTime(state.durationMs), color = GainBoyColors.Muted)
+                        }
+
+                        WaveformStrip(
+                            waveform = waveform,
+                            durationMs = state.durationMs,
+                            positionMs = state.positionMs,
+                            onSeek = viewModel::seekTo
+                        )
+                        if (waveform.loading) {
+                            Text("Wellenform wird analysiert …", color = GainBoyColors.Muted)
+                        }
+                        waveform.error?.let { Text(it, color = GainBoyColors.Amber) }
                     }
                 }
             }
 
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            OutputMeters(
+                meteringProvider = viewModel::readMeteringSnapshot,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                compact = true
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Text(state.trackTitle, color = GainBoyColors.Text, maxLines = 1)
-                    if (state.trackArtist.isNotBlank()) {
-                        Text(state.trackArtist, color = GainBoyColors.Muted, maxLines = 1)
-                    }
-                }
-
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(formatPlayerTime(state.positionMs), color = GainBoyColors.Olive)
-                    Spacer(Modifier.weight(1f))
-                    Text(formatPlayerTime(state.durationMs), color = GainBoyColors.Muted)
-                }
-
-                WaveformStrip(
-                    waveform = waveform,
-                    durationMs = state.durationMs,
-                    positionMs = state.positionMs,
-                    onSeek = viewModel::seekTo
+                TactileChip("PREV", onClick = viewModel::previous)
+                TactileChip("−30s", onClick = viewModel::skipBack30Seconds)
+                TactileChip(
+                    if (state.isPlaying) "PAUSE" else "PLAY",
+                    active = true,
+                    play = state.isPlaying,
+                    onClick = viewModel::playPause
                 )
-                if (waveform.loading) {
-                    Text("Wellenform wird analysiert …", color = GainBoyColors.Muted)
-                }
-                waveform.error?.let { Text(it, color = GainBoyColors.Amber) }
-
-                OutputMeters(
-                    meteringProvider = viewModel::readMeteringSnapshot,
-                    modifier = Modifier.fillMaxWidth(),
-                    compact = true
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TactileChip("PREV", onClick = viewModel::previous)
-                    TactileChip("−30s", onClick = viewModel::skipBack30Seconds)
-                    TactileChip(
-                        if (state.isPlaying) "PAUSE" else "PLAY",
-                        active = true,
-                        play = state.isPlaying,
-                        onClick = viewModel::playPause
-                    )
-                    TactileChip("+30s", onClick = viewModel::skipForward30Seconds)
-                    TactileChip("NEXT", onClick = viewModel::next)
-                }
+                TactileChip("+30s", onClick = viewModel::skipForward30Seconds)
+                TactileChip("NEXT", onClick = viewModel::next)
             }
         }
     }
@@ -141,7 +166,7 @@ private fun WaveformStrip(
     } else 0f
     Canvas(
         modifier = Modifier.fillMaxWidth()
-            .height(76.dp)
+            .height(58.dp)
             .pointerInput(durationMs) {
                 detectTapGestures { offset ->
                     if (durationMs > 0L && size.width > 0) {

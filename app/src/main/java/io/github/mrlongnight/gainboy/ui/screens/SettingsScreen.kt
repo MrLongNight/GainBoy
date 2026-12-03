@@ -2,38 +2,48 @@ package io.github.mrlongnight.gainboy.ui.screens
 
 import android.content.Intent
 import android.provider.Settings
-
-import io.github.mrlongnight.gainboy.BuildConfig
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BorderStroke
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.mrlongnight.gainboy.BuildConfig
 import io.github.mrlongnight.gainboy.ui.controls.DspModuleCard
+import io.github.mrlongnight.gainboy.ui.controls.DynamicBalancerPanel
 import io.github.mrlongnight.gainboy.ui.controls.LookaheadLimiterPanel
 import io.github.mrlongnight.gainboy.ui.controls.PresetBar
 import io.github.mrlongnight.gainboy.ui.controls.PrecisionSlider
-import io.github.mrlongnight.gainboy.ui.controls.TactileChip
-import io.github.mrlongnight.gainboy.ui.controls.StaticEqPanel
-import io.github.mrlongnight.gainboy.ui.controls.DynamicBalancerPanel
 import io.github.mrlongnight.gainboy.ui.controls.SidechainAgcPanel
+import io.github.mrlongnight.gainboy.ui.controls.StaticEqPanel
+import io.github.mrlongnight.gainboy.ui.controls.TactileChip
 import io.github.mrlongnight.gainboy.ui.state.PlayerUiState
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
@@ -47,57 +57,118 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
     val context = LocalContext.current
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("EINSTELLUNGEN", color = GainBoyColors.Olive)
-        PresetBar(state, viewModel)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("SET-ANALYSE", color = GainBoyColors.Olive)
+        SettingsSection(
+            title = "PRESETS & MASTER DSP",
+            summary = "Klangprofil wählen und Master-Verarbeitung schalten",
+            initiallyExpanded = true
+        ) {
+            PresetBar(state, viewModel)
+        }
+
+        SettingsSection(
+            title = "SET-LOUDNESS & LIMITER",
+            summary = "Ziel-Lautheit, maximale Begrenzung und Peak-Schutz",
+            initiallyExpanded = true
+        ) {
             Text(
-                when {
-                    batchState.isRunning && batchState.total == 0 -> "Analyse wird vorbereitet"
-                    !batchState.hasWork -> "Noch keine Batch-Analyse gestartet"
-                    batchState.total == 0 -> "Alle Sets analysiert"
-                    else -> "${batchState.completed} von ${batchState.total} Sets analysiert"
-                },
-                color = GainBoyColors.Text
+                "Ein fester Gain pro Set wird aus den gespeicherten Analysewerten berechnet.",
+                color = GainBoyColors.Muted
             )
-            if (batchState.total > 0) {
-                Text(batchState.currentTitle, color = GainBoyColors.Muted)
+            PrecisionSlider(
+                label = "Ziel-Lautheit",
+                value = settings.targetLufs,
+                valueRange = -14f..-6f,
+                unit = "LUFS",
+                defaultValue = -8f
+            ) { targetLufs ->
+                viewModel.updateDspSettings(settings.copy(targetLufs = targetLufs))
+            }
+            PrecisionSlider(
+                label = "Max. Limiter-Reduktion (0 = nie begrenzen)",
+                value = settings.allowedLimiterGrDb,
+                valueRange = 0f..6f,
+                unit = "dB",
+                defaultValue = 1f
+            ) { allowedLimiterGrDb ->
+                viewModel.updateDspSettings(settings.copy(allowedLimiterGrDb = allowedLimiterGrDb))
+            }
+            LookaheadLimiterPanel(state, viewModel)
+        }
+
+        SettingsSection(
+            title = "ANALYSE & ANZEIGE",
+            summary = "Set-Batches, Live-Meter, Visualizer und Wellenform"
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("SET-ANALYSE", color = GainBoyColors.Olive)
                 Text(
-                    "${batchState.completed}/${batchState.total} · ${batchState.percent}%",
-                    color = GainBoyColors.Muted
+                    when {
+                        batchState.isRunning && batchState.total == 0 -> "Analyse wird vorbereitet"
+                        !batchState.hasWork -> "Noch keine Batch-Analyse gestartet"
+                        batchState.total == 0 -> "Alle Sets analysiert"
+                        else -> "${batchState.completed} von ${batchState.total} Sets analysiert"
+                    },
+                    color = GainBoyColors.Text
                 )
-                LinearProgressIndicator(
-                    progress = batchState.percent / 100f,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            Button(
-                onClick = { viewModel.batchAnalysisController.start() },
-                enabled = !batchState.isRunning
-            ) {
-                Text("Analyse starten")
-            }
-            if (batchState.isRunning) {
-                Text("Läuft im Hintergrund weiter", color = GainBoyColors.Muted)
-                OutlinedButton(onClick = { viewModel.batchAnalysisController.cancel() }) {
-                    Text("Abbrechen")
+                if (batchState.total > 0) {
+                    Text(batchState.currentTitle, color = GainBoyColors.Muted)
+                    Text(
+                        "${batchState.completed}/${batchState.total} · ${batchState.percent}%",
+                        color = GainBoyColors.Muted
+                    )
+                    LinearProgressIndicator(
+                        progress = batchState.percent / 100f,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Button(
+                    onClick = { viewModel.batchAnalysisController.start() },
+                    enabled = !batchState.isRunning
+                ) {
+                    Text("Analyse starten")
+                }
+                if (batchState.isRunning) {
+                    Text("Läuft im Hintergrund weiter", color = GainBoyColors.Muted)
+                    OutlinedButton(onClick = { viewModel.batchAnalysisController.cancel() }) {
+                        Text("Abbrechen")
+                    }
+                }
+                TextButton(
+                    onClick = {
+                        context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                    }
+                ) {
+                    Text("Akku-Optimierung")
                 }
             }
-            TextButton(
-                onClick = {
-                    context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                }
-            ) {
-                Text("Akku-Optimierung")
+
+            LiveVisualizerHeader(viewModel)
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("WELLENFORM", color = GainBoyColors.Olive)
+                Text(
+                    "Sichtbarer Bereich: ${state.waveformWindowDurationMs / 1_000L} Sekunden",
+                    color = GainBoyColors.Text
+                )
+                Slider(
+                    value = (state.waveformWindowDurationMs / 1_000L).toFloat().coerceIn(10f, 120f),
+                    onValueChange = { viewModel.updateWaveformWindowDuration((it / 5f).toInt() * 5) },
+                    valueRange = 10f..120f,
+                    steps = 21
+                )
+                Text("10 s = Detailansicht · 120 s = größerer Überblick", color = GainBoyColors.Muted)
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("SYSTEM-BOOST (EXPERIMENTELL)", color = GainBoyColors.Olive)
+
+        SettingsSection(
+            title = "SYSTEM-BOOST",
+            summary = "Geräteweiter Kopfhörer-Boost (experimentell)"
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -121,45 +192,11 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                 color = GainBoyColors.Muted
             )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("SET-LOUDNESS", color = GainBoyColors.Olive)
-            Text(
-                "Ein fester Gain pro Set wird aus den gespeicherten Analysewerten berechnet.",
-                color = GainBoyColors.Muted
-            )
-            PrecisionSlider(
-                label = "Ziel-Lautheit",
-                value = settings.targetLufs,
-                valueRange = -14f..-6f,
-                unit = "LUFS",
-                defaultValue = -8f
-            ) { targetLufs ->
-                viewModel.updateDspSettings(settings.copy(targetLufs = targetLufs))
-            }
-            PrecisionSlider(
-                label = "Max. Limiter-Reduktion (0 = nie begrenzen)",
-                value = settings.allowedLimiterGrDb,
-                valueRange = 0f..6f,
-                unit = "dB",
-                defaultValue = 1f
-            ) { allowedLimiterGrDb ->
-                viewModel.updateDspSettings(settings.copy(allowedLimiterGrDb = allowedLimiterGrDb))
-            }
-        }
-        LiveVisualizerHeader(viewModel)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("WELLENFORM", color = GainBoyColors.Olive)
-            Text("Sichtbarer Bereich: ${state.waveformWindowDurationMs / 1_000L} Sekunden", color = GainBoyColors.Text)
-            Slider(
-                value = (state.waveformWindowDurationMs / 1_000L).toFloat().coerceIn(10f, 120f),
-                onValueChange = { viewModel.updateWaveformWindowDuration((it / 5f).toInt() * 5) },
-                valueRange = 10f..120f,
-                steps = 21
-            )
-            Text("10 s = Detailansicht · 120 s = größerer Überblick", color = GainBoyColors.Muted)
-        }
-        LookaheadLimiterPanel(state, viewModel)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+
+        SettingsSection(
+            title = "KALIBRIERUNG & ERWEITERTE DSP",
+            summary = "Referenzton und optionale Klangbearbeitung"
+        ) {
             Text("TESTTON", color = GainBoyColors.Olive)
             Text(
                 "Neun Referenztöne: −24, −18 und −12 dBFS jeweils bei 100 Hz, 1 kHz und 10 kHz. " +
@@ -185,31 +222,77 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                     "in gainboy-calibration-log.txt und im Logcat unter GainBoyCalibration protokolliert.",
                 color = GainBoyColors.Muted
             )
-        }
-        DspModuleCard(
-            title = "ERWEITERT (EXPERIMENTELL)",
-            enabled = settings.advancedDspEnabled,
-            onEnabledChange = { enabled ->
-                viewModel.updateDspSettings(settings.copy(advancedDspEnabled = enabled))
+            DspModuleCard(
+                title = "ERWEITERT (EXPERIMENTELL)",
+                enabled = settings.advancedDspEnabled,
+                onEnabledChange = { enabled ->
+                    viewModel.updateDspSettings(settings.copy(advancedDspEnabled = enabled))
+                }
+            ) {
+                Text(
+                    "Aktiviert optionale Klangbearbeitung. Standardmäßig bleiben diese Module vollständig inaktiv.",
+                    color = GainBoyColors.Muted
+                )
             }
-        ) {
-            Text(
-                "Aktiviert optionale Klangbearbeitung. Standardmäßig bleiben diese Module vollständig inaktiv.",
-                color = GainBoyColors.Muted
-            )
+            if (settings.advancedDspEnabled) {
+                StaticEqPanel(state, viewModel)
+                DynamicBalancerPanel(state, viewModel)
+                SidechainAgcPanel(state, viewModel)
+            }
         }
-        if (settings.advancedDspEnabled) {
-            StaticEqPanel(state, viewModel)
-            DynamicBalancerPanel(state, viewModel)
-            SidechainAgcPanel(state, viewModel)
-        }
-        Text(
-            "Der Gain bleibt pro Set statisch; der Ausgangslimiter schützt vor digitalen Spitzen.",
-            color = GainBoyColors.Muted
-        )
+
         Text(
             "Version ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}",
             color = GainBoyColors.Muted
         )
+    }
+}
+
+@Composable
+private fun SettingsSection(
+    title: String,
+    summary: String,
+    initiallyExpanded: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    var expanded by rememberSaveable(title) { mutableStateOf(initiallyExpanded) }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, GainBoyColors.Outline),
+        colors = CardDefaults.cardColors(containerColor = GainBoyColors.Card)
+    ) {
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = if (expanded) "Bereich einklappen" else "Bereich ausklappen"
+                    ) { expanded = !expanded }
+                    .heightIn(min = 68.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(title, color = GainBoyColors.Olive)
+                    Text(summary, color = GainBoyColors.Muted)
+                }
+                Text(
+                    if (expanded) "−" else "+",
+                    color = GainBoyColors.Olive,
+                    fontSize = 22.sp
+                )
+            }
+            if (expanded) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    content = content
+                )
+            }
+        }
     }
 }

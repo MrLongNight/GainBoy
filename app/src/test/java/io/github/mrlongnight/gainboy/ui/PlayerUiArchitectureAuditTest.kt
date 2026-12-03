@@ -44,6 +44,23 @@ class PlayerUiArchitectureAuditTest {
     }
 
     @Test
+    fun settingsAreGroupedIntoExpandableSections() {
+        val settings = source(projectRoot(), "ui/screens/SettingsScreen.kt")
+
+        assertTrue("Settings expose distinct groups for presets, loudness, analysis, system boost and calibration",
+            settings.contains("PRESETS & MASTER DSP") &&
+                settings.contains("SET-LOUDNESS & LIMITER") &&
+                settings.contains("ANALYSE & ANZEIGE") &&
+                settings.contains("SYSTEM-BOOST") &&
+                settings.contains("KALIBRIERUNG & ERWEITERTE DSP"))
+        assertTrue("Settings groups can be expanded and collapsed with an accessible action",
+            settings.contains("rememberSaveable(title)") &&
+                settings.contains("onClickLabel = if (expanded)") &&
+                settings.contains("Bereich ausklappen") &&
+                settings.contains("Bereich einklappen"))
+    }
+
+    @Test
     fun settingsPersistAndApplyTheVisibleWaveformWindow() {
         val root = projectRoot()
         val settings = source(root, "ui/screens/SettingsScreen.kt")
@@ -75,15 +92,16 @@ class PlayerUiArchitectureAuditTest {
                 !player.contains("DATEIEN / SET WÄHLEN"))
         assertTrue("The player no longer shows app branding or a library heading",
             !player.contains("Text(\"GAINBOY\")") && !library.contains("Text(\"BIBLIOTHEK\")"))
-        assertTrue("Album artwork is full-bleed with no parent side gutters or extra vertical padding",
-            nowPlaying.contains("Modifier.fillMaxWidth().aspectRatio(1f)") &&
+        assertTrue("Album artwork uses a capped adaptive side-by-side layout to reduce unused vertical space",
+            nowPlaying.contains("BoxWithConstraints") &&
+                nowPlaying.contains("maxWidth * 0.38f") &&
+                nowPlaying.contains("144.dp") &&
+                nowPlaying.contains("Modifier.size(coverSize)") &&
                 nowPlaying.contains("ContentScale.Crop") &&
                 nowPlaying.contains("RoundedCornerShape(0.dp)") &&
-                nowPlaying.contains("vertical = 6.dp") &&
+                !nowPlaying.contains("Modifier.fillMaxWidth().aspectRatio(1f)") &&
                 !player.contains("padding(horizontal = 16.dp)") &&
-                library.contains("Modifier.fillMaxWidth().padding(horizontal = 16.dp)") &&
-                !nowPlaying.contains("BoxWithConstraints") &&
-                !nowPlaying.contains("coerceAtMost(360.dp)"))
+                library.contains("Modifier.fillMaxWidth().padding(horizontal = 16.dp)"))
         assertTrue("Library rows load matching mini covers lazily and cache decoded artwork",
             library.contains("LibraryTrackArtwork(track, artworkRepository)") &&
                 library.contains("produceState<Bitmap?>") &&
