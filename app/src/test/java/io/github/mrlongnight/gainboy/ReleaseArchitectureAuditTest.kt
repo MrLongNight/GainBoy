@@ -80,12 +80,12 @@ class ReleaseArchitectureAuditTest {
                 activity.contains("notificationPermissionLauncher.launch") &&
                 activity.contains("Build.VERSION_CODES.TIRAMISU") &&
                 activity.contains("onNotificationPermissionRequestResolved"))
-        val viewModel = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt").readText()
         val policy = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisController.kt").readText()
-        assertTrue("Analysis waits for the permission result, not for a grant",
-            viewModel.contains("notificationPermissionResolved") &&
-                viewModel.contains("SetAnalysisTrackPolicy.mayStartAnalysis") &&
-                policy.contains("isPlaying && notificationPermissionResolved"))
+        assertTrue("Cache lookup runs on track changes and does not depend on playback or notification permission",
+            policy.contains("SetAnalysisTrackPolicy.shouldLookupCache(uriKey, observedUriKey)") &&
+                !policy.contains("isPlaying") &&
+                !policy.contains("notificationPermissionResolved") &&
+                !policy.contains("SetAudioAnalyzer().analyze"))
         assertTrue("Permission refresh must be tied to the resumed lifecycle", activity.contains("repeatOnLifecycle(Lifecycle.State.RESUMED)"))
     }
 

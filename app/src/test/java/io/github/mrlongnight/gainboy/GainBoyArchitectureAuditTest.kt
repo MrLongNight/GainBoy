@@ -144,8 +144,12 @@ class GainBoyArchitectureAuditTest {
         )
         val analysisController = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisController.kt").readText()
         assertTrue(
-            "Analysis is gated until the permission result, regardless of grant or denial",
-            analysisController.contains("isPlaying && notificationPermissionResolved")
+            "Current-track analysis is a fingerprint-matched cache lookup, independent of playback and notification permission",
+            analysisController.contains("SetAnalysisTrackPolicy.shouldLookupCache(uriKey, observedUriKey)") &&
+                !analysisController.contains("isPlaying") &&
+                !analysisController.contains("notificationPermissionResolved") &&
+                !analysisController.contains("SetAnalysisWorker") &&
+                !analysisController.contains("enqueueUniqueWork")
         )
         assertTrue("Playback wake mode and wake-lock permission must be configured",
             service.contains("setWakeMode(C.WAKE_MODE_LOCAL)") && manifest.contains("android.permission.WAKE_LOCK"))
@@ -183,35 +187,59 @@ class GainBoyArchitectureAuditTest {
         val root = projectRoot()
         val viewModel = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt").readText()
         val screen = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/PlayerScreen.kt").readText()
-        assertTrue("PlayerViewModel must own the cancellable analyzer controller", viewModel.contains("SetAnalysisController(application, viewModelScope)"))
-        assertTrue("Track changes must be forwarded to the analysis controller", viewModel.contains("setAnalysisController.onTrackChanged("))
-        assertTrue("Analysis auto-start receives the actual playing state", viewModel.contains("player.isPlaying"))
-        assertTrue("Manual set-analysis UI and ViewModel action must be removed", !screen.contains("SET ANALYSIEREN") && !viewModel.contains("fun analyzeCurrentSet()"))
-        assertTrue("Analysis results must apply trim automatically", Regex("""if\s*\(result\s*!=\s*null\)\s*\{\s*applyAutomaticAnalysisTrim\(result\)\s*\}""").containsMatchIn(viewModel))
-        assertTrue("Automatic trim is an engine-only overlay over persisted user settings", viewModel.contains("automaticTrimState.applyAnalysis(") && viewModel.contains("engineSettings(_uiState.value.dspSettings)"))
-        assertTrue("Automatic trim resets when the active track changes", viewModel.contains("automaticTrimState.resetForTrack(uriKey)"))
-        assertTrue("Automatic trim is not persisted into the user's base pre-gain", !viewModel.contains("repository.saveDspSettingsDebounced(updated)"))
-        assertTrue("Player UI must not expose a manual trim action", !screen.contains("viewModel::applyAnalysisTrim"))
+        val analysisController = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisController.kt").readText()
+
+        assertTrue("PlayerViewModel must own the current-track cache controller",
+            viewModel.contains("SetAnalysisController(application, viewModelScope)"))
+        assertTrue("Track changes must be forwarded to the cache controller",
+            viewModel.contains("setAnalysisController.onTrackChanged("))
+        assertTrue("The controller only looks up matching cached analysis and never auto-starts decoding",
+            analysisController.contains("SetAnalysisTrackPolicy.shouldLookupCache(uriKey, observedUriKey)") &&
+                analysisController.contains("audioCache.loudnessEntry(uri)") &&
+                !analysisController.contains("SetAudioAnalyzer().analyze"))
+        assertTrue("Manual set-analysis UI and ViewModel action must be removed",
+            !screen.contains("SET ANALYSIEREN") && !viewModel.contains("fun analyzeCurrentSet()"))
+        assertTrue("Cached results apply the static trim automatically",
+            viewModel.contains("result?.let(::applyAutomaticAnalysisTrim)") &&
+                viewModel.contains("private fun applyAutomaticAnalysisTrim(result: SetAnalysisResult): Float"))
+        assertTrue("Automatic trim is derived from cached raw analysis and current settings",
+            viewModel.contains("automaticTrimState.applyAnalysis(trackUri, result, _uiState.value.dspSettings)") &&
+                viewModel.contains("settings.copy(automaticTrimDb = automaticTrimState.trimDb)"))
+        assertTrue("Automatic trim resets when the active track changes",
+            viewModel.contains("automaticTrimState.resetForTrack(uriKey)"))
+        assertTrue("Automatic trim is not persisted into the user's base pre-gain",
+            !viewModel.contains("repository.saveDspSettingsDebounced(updated)"))
+        assertTrue("Player UI must not expose a manual trim action",
+            !screen.contains("viewModel::applyAnalysisTrim"))
     }
 
-
-
     @Test
-    fun analysisRunsInWorkManagerAndPersistsNonAnalyzableFailures() {
+    fun batchAnalysisRunsInForegroundWorkManagerAndPersistsNonAnalyzableFailures() {
         val root = projectRoot()
-        val worker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisWorker.kt").readText()
+        val worker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWorker.kt").readText()
         val controller = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisController.kt").readText()
+        val batchController = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisBatchController.kt").readText()
         val gradle = File(root, "app/build.gradle.kts").readText()
 
-        assertTrue("Analysis decoding must run inside a CoroutineWorker", worker.contains("CoroutineWorker"))
-        assertTrue("Worker must preserve cancellation instead of recording it as a file error", worker.contains("catch (cancelled: CancellationException)"))
-        assertTrue("Corrupt/unsupported media exceptions must be contained in the worker", worker.contains("catch (failure: Exception)"))
-        assertTrue("Failed source URIs must be marked persistently", worker.contains("AnalysisFailureStore.markNotAnalyzable"))
-        assertTrue("A decode failure must complete with an explicit non-analyzable result", worker.contains("KEY_ANALYZABLE to false"))
-        assertTrue("Controller must enqueue unique WorkManager jobs", controller.contains("enqueueUniqueWork"))
-        assertTrue("Controller must observe worker completion through Flow", controller.contains("getWorkInfoByIdFlow"))
+        assertTrue("Batch decoding must run inside a CoroutineWorker", worker.contains("CoroutineWorker"))
+        assertTrue("Batch worker must preserve cancellation instead of recording it as a file error",
+            worker.contains("catch (cancelled: CancellationException)"))
+        assertTrue("Corrupt/unsupported media exceptions must be contained per track",
+            worker.contains("catch (failure: Exception)"))
+        assertTrue("Failed source URIs must be marked persistently",
+            worker.contains("AnalysisFailureStore.markNotAnalyzable") &&
+                worker.contains("cache.saveFailure(item.track.uri, item.fingerprint, reason)"))
+        assertTrue("Every successful track result is persisted immediately",
+            worker.contains("cache.saveLoudness(item.track.uri, item.fingerprint, result)"))
+        assertTrue("Batch work is unique and keeps an already-running request",
+            worker.contains("enqueueUniqueWork") && worker.contains("ExistingWorkPolicy.KEEP"))
+        assertTrue("Settings observe batch state through the unique-work Flow",
+            batchController.contains("getWorkInfosForUniqueWorkFlow"))
         assertTrue("App must include WorkManager", gradle.contains("libs.androidx.work.runtime.ktx"))
-        assertTrue("Controller must not decode media in the ViewModel scope", !controller.contains("SetAudioAnalyzer().analyze"))
+        assertTrue("The current-track controller must only read cache and never decode or enqueue",
+            controller.contains("audioCache.loudnessEntry(uri)") &&
+                !controller.contains("SetAudioAnalyzer().analyze") &&
+                !controller.contains("enqueueUniqueWork"))
     }
 
     @Test
@@ -292,7 +320,7 @@ class GainBoyArchitectureAuditTest {
     fun roomCachesWaveformAndLoudnessOnlyForMatchingMediaStoreFingerprints() {
         val root = projectRoot()
         val waveform = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioWaveformRepository.kt").readText()
-        val worker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisWorker.kt").readText()
+        val worker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWorker.kt").readText()
         val controller = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisController.kt").readText()
         val cache = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisCacheRepository.kt").readText()
         val entity = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisEntities.kt").readText()
@@ -310,25 +338,23 @@ class GainBoyArchitectureAuditTest {
             database.contains("version = 3") &&
                 database.contains(".fallbackToDestructiveMigration()") &&
                 !database.contains("addMigrations("))
-        assertTrue("Worker must cache raw loudness, peak, duration and non-analyzable failures",
-            worker.contains("KEY_INTEGRATED_LUFS") &&
-                worker.contains("KEY_MAX_PEAK_DBFS") &&
-                worker.contains("KEY_DURATION_MS") &&
-                worker.contains("cache.saveLoudness(uri, sourceFingerprint, result)") &&
-                worker.contains("cache.saveFailure(uri, sourceFingerprint, reason)"))
-        assertTrue("Analysis controller must consult Room before scheduling WorkManager",
-            controller.indexOf("audioCache.loudnessEntry(uri)") < controller.indexOf("enqueueUniqueWork") &&
-                controller.contains("audioCache.resultFrom(cachedEntry)"))
+        assertTrue("Batch worker must cache each raw loudness result and non-analyzable failure",
+            worker.contains("cache.saveLoudness(item.track.uri, item.fingerprint, result)") &&
+                worker.contains("cache.saveFailure(item.track.uri, item.fingerprint, reason)"))
+        assertTrue("Analysis controller must return only a fingerprint-matched Room cache result",
+            controller.contains("audioCache.loudnessEntry(uri)") &&
+                controller.contains("audioCache.resultFrom(cachedEntry)") &&
+                !controller.contains("enqueueUniqueWork"))
         assertTrue("A broken Room database must not abort waveform or worker analysis",
             waveform.contains("AudioAnalysisCacheRepository(context)") &&
                 waveform.contains("catch (_: Exception)") &&
                 worker.contains("AudioAnalysisCacheRepository(applicationContext)") &&
-                worker.contains("cache != null"))
+                worker.contains("catch (_: Exception)"))
         assertTrue("Analysis controller must construct Room lazily inside its guarded request",
             controller.contains("private val audioCache by lazy"))
         assertTrue("Both analysis paths must read the source fingerprint",
             waveform.contains("MediaStoreAudioFingerprintReader.read(context, uri)") &&
-                worker.contains("MediaStoreAudioFingerprintReader.read(applicationContext, uri)"))
+                worker.contains("MediaStoreAudioFingerprintReader.read(applicationContext, track.uri)"))
     }
 
     private fun projectRoot(): File {

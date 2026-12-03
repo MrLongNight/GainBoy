@@ -27,10 +27,12 @@ class PlayerUiArchitectureAuditTest {
         assertTrue("The Settings destination renders the actual SettingsScreen",
             appRoot.contains("SettingsScreen(state, viewModel)") &&
                 appRoot.contains("PlayerScreen(state, viewModel)"))
-        assertTrue("Settings expose presets/master bypass, Auto-Loudness, limiter, calibration and advanced DSP controls",
+        assertTrue("Settings expose presets, batch/set loudness controls, limiter, calibration and advanced DSP",
             settings.contains("PresetBar(state, viewModel)") &&
+                settings.contains("SET-ANALYSE") &&
+                settings.contains("Ziel-Lautheit") &&
+                settings.contains("Max. Limiter-Reduktion") &&
                 settings.contains("LiveVisualizerHeader(viewModel)") &&
-                settings.contains("AUTO-LOUDNESS") &&
                 settings.contains("LookaheadLimiterPanel(state, viewModel)") &&
                 settings.contains("TESTTON-KALIBRIERUNG STARTEN") &&
                 settings.contains("ERWEITERT (EXPERIMENTELL)"))
@@ -110,38 +112,44 @@ class PlayerUiArchitectureAuditTest {
     }
 
     @Test
-    fun setAnalysisAutomaticallyAppliesTrimAndNeverShowsManualApplyAction() {
+    fun setAnalysisUsesCachedMeasurementsAndAutomaticallyAppliesStaticTrim() {
         val root = projectRoot()
         val player = source(root, "ui/screens/PlayerScreen.kt")
         val viewModel = source(root, "ui/state/PlayerViewModel.kt")
+        val controller = source(root, "ui/state/SetAnalysisController.kt")
 
-        assertTrue("A completed analysis is applied automatically",
-            Regex("""if\s*\(result\s*!=\s*null\)\s*\{\s*applyAutomaticAnalysisTrim\(result\)\s*\}""").containsMatchIn(viewModel) &&
-                viewModel.contains("private fun applyAutomaticAnalysisTrim"))
-        assertTrue("Automatic trim is a bounded engine-only overlay over persisted user pre-gain",
-            viewModel.contains("automaticTrimState.apply(trackUri, result.recommendedTrimDb)") &&
-                viewModel.contains("engineSettings(_uiState.value.dspSettings)"))
+        assertTrue("A cached analysis result is applied automatically",
+            viewModel.contains("result?.let(::applyAutomaticAnalysisTrim)") &&
+                viewModel.contains("private fun applyAutomaticAnalysisTrim(result: SetAnalysisResult): Float"))
+        assertTrue("Static trim is calculated from cached raw values and current settings",
+            viewModel.contains("automaticTrimState.applyAnalysis(trackUri, result, _uiState.value.dspSettings)") &&
+                controller.contains("calculateStaticTrimDb"))
         assertTrue("The previous track's automatic trim is removed when the active track changes",
             viewModel.contains("automaticTrimState.resetForTrack(uriKey)") &&
-                viewModel.contains("engineSettings(_uiState.value.dspSettings)"))
-        assertTrue("Analysis trim remains automatic but its measurements and applied-gain notice are hidden",
-            Regex("""if\s*\(result\s*!=\s*null\)\s*\{\s*applyAutomaticAnalysisTrim\(result\)\s*\}""").containsMatchIn(viewModel) &&
+                viewModel.contains("settings.copy(automaticTrimDb = automaticTrimState.trimDb)"))
+        assertTrue("The player shows the formatted cache status without a manual apply action",
+            player.contains("state.analysisStatus") &&
                 !player.contains("analysisResult") &&
-                !player.contains("AUTO-GAIN") &&
-                !player.contains("LUFS") &&
                 !player.contains("applyAnalysisTrim"))
-        assertTrue("Successful analysis messages are hidden while progress and failures remain available",
-            player.contains("takeUnless") &&
-                player.contains("Analyse abgeschlossen") &&
-                player.contains("Analyse aus Cache"))
+        assertTrue("The status reports integrated LUFS, peak, static gain or not analysed",
+            controller.contains("Analysiert (") &&
+                controller.contains("LUFS") &&
+                controller.contains("Peak ") &&
+                controller.contains("Gain ") &&
+                controller.contains("Nicht analysiert"))
+        assertTrue("Current-track lookup does not automatically start decoding",
+            controller.contains("shouldLookupCache(uriKey, observedUriKey)") &&
+                !controller.contains("SetAudioAnalyzer().analyze"))
     }
 
     @Test
     fun settingsKeepAutoLevelCalibrationAndAdvancedOptInReachable() {
         val settings = source(projectRoot(), "ui/screens/SettingsScreen.kt")
 
-        assertTrue("Auto-Loudness and max boost remain directly adjustable",
-            settings.contains("AUTO-LOUDNESS") && settings.contains("maxBoostDb"))
+        assertTrue("Live Auto-Loudness controls are removed; static set target and limiter budget remain adjustable",
+            !settings.contains("AUTO-LOUDNESS") &&
+                settings.contains("Ziel-Lautheit") &&
+                settings.contains("Max. Limiter-Reduktion"))
         assertTrue("The nine-tone calibration remains startable and stoppable",
             settings.contains("TESTTON-KALIBRIERUNG STARTEN") &&
                 settings.contains("viewModel.playCalibrationTone()") &&
