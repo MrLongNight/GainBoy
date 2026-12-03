@@ -1,3 +1,4 @@
 <resources>
     <color name="gainboy_icon_background">#CFCBC3</color>
+    <color name="gainboy_boot_background">#F2F3EA</color>
 </resources>

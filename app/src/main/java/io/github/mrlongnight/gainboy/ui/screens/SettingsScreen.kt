@@ -56,6 +56,7 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
     val settings = state.dspSettings
     val batchState by viewModel.batchAnalysisController.state.collectAsState()
     val systemBoostState by viewModel.systemBoostController.state.collectAsState()
+    val appearance by viewModel.uiAppearanceController.settings.collectAsState()
     val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableStateOf(SettingsTab.DISPLAY) }
 
@@ -76,6 +77,34 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
             summary = "Modernes Design oder Game Boy Color Retro mit eigener Farbpalette"
         ) {
             AppearanceSettingsPanel(viewModel.uiAppearanceController)
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Start-Animation", color = GainBoyColors.Text)
+                    Text("Retro-Boot-Sequenz beim App-Start", color = GainBoyColors.Muted)
+                }
+                Switch(
+                    checked = appearance.bootAnimationEnabled,
+                    onCheckedChange = viewModel.uiAppearanceController::setBootAnimationEnabled
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Boot-Sound", color = GainBoyColors.Text)
+                    Text("Kurzer 8-Bit-Chime beim Logo-Einrasten", color = GainBoyColors.Muted)
+                }
+                Switch(
+                    checked = appearance.bootSoundEnabled,
+                    onCheckedChange = viewModel.uiAppearanceController::setBootSoundEnabled
+                )
+            }
         }
 
         }
