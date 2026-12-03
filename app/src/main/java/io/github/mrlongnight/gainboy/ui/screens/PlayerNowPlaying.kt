@@ -76,7 +76,7 @@ fun PlayerNowPlaying(
                         modifier = Modifier.size(coverSize)
                             .background(GainBoyColors.Background)
                             .drawBehind {
-                                if (isRetroGbc()) {
+                                if (retro) {
                                     val frame = 5.dp.toPx()
                                     drawRect(GainBoyColors.Outline)
                                     drawRect(

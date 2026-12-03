@@ -30,11 +30,11 @@ internal fun GainBoyPaletteTokens.toGainBoyPalette() = GainBoyPalette(
     shadow = Color(shadow)
 )
 
-private val DefaultPalette = resolvePaletteTokens(UiStyle.MODERN, ColorVariant.DARK)
+private val DefaultPalette = resolvePaletteTokens(UiStyle.RETRO_GBC, ColorVariant.GBC_TEAL)
     .toGainBoyPalette()
 
 val LocalGainBoyPalette = staticCompositionLocalOf { DefaultPalette }
-val LocalGainBoyUiStyle = staticCompositionLocalOf { UiStyle.MODERN }
+val LocalGainBoyUiStyle = staticCompositionLocalOf { UiStyle.RETRO_GBC }
 
 object GainBoyColors {
     val Background: Color

@@ -56,7 +56,8 @@
 - Keine Live-Lautheitsregelung; der Gain kommt aus der gespeicherten Analyse.
 
 ## Design
-- Dunkles Fundament.
+- Standard für Neuinstallationen: `RETRO_GBC` mit `GBC_TEAL`; gespeicherte Nutzer-Auswahl hat Vorrang.
+- Game-Boy-Color-Look mit klaren LCD-Flächen, eckigen Rahmen und horizontalen Segment-Levelmetern.
 - Akzente in Oliv, Magenta und Amber; konkrete Werte stehen in `ui/theme/Color.kt`.
 - Monospace-Schrift mit tabellarischen Ziffern für Zahlenwerte.
 - Keine Retro-Verkleidung.
