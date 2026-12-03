@@ -1,0 +1,235 @@
+package io.github.mrlongnight.gainboy.dsp
+
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.log10
+import kotlin.math.max
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.tan
+
+/**
+ * Streaming BS.1770-4 loudness meter.
+ *
+ * PCM is supplied interleaved. The only retained audio history is one 400-ms energy window;
+ * block energies are accumulated in a fixed-size histogram.
+ */
+class LoudnessAccumulator(
+    private val sampleRate: Int,
+    val channelCount: Int
+) {
+    private val applicable = channelCount in 1..2
+    private val filters = if (applicable) {
+        arrayOf(ChannelFilter(sampleRate), ChannelFilter(sampleRate))
+    } else {
+        emptyArray()
+    }
+    private val blockFrames = (sampleRate * BLOCK_SECONDS).roundToInt().coerceAtLeast(1)
+    private val hopFrames = (sampleRate * HOP_SECONDS).roundToInt().coerceAtLeast(1)
+    private val energyWindow = if (applicable) DoubleArray(blockFrames) else DoubleArray(0)
+    private val histogramCounts = LongArray(HISTOGRAM_BINS)
+    private val histogramEnergy = DoubleArray(HISTOGRAM_BINS)
+
+    private var sampleCount = 0L
+    private var frameCount = 0L
+    private var channelIndex = 0
+    private var pendingLeftPower = 0.0
+    private var energyWriteIndex = 0
+    private var rollingEnergy = 0.0
+    private var maximumPeak = 0.0
+
+    init {
+        require(sampleRate > 0) { "Sample rate must be positive" }
+        require(channelCount > 0) { "Channel count must be positive" }
+    }
+
+    fun add(sample: Float) {
+        sampleCount++
+        val value = if (sample.isFinite()) sample.toDouble() else 0.0
+        maximumPeak = max(maximumPeak, abs(value))
+
+        if (!applicable) {
+            channelIndex++
+            if (channelIndex == channelCount) {
+                channelIndex = 0
+                frameCount++
+            }
+            return
+        }
+
+        if (channelCount == 1) {
+            val left = filters[0].process(value)
+            val right = filters[1].process(value)
+            recordFrameEnergy(left * left + right * right)
+            return
+        }
+
+        if (channelIndex == 0) {
+            val left = filters[0].process(value)
+            pendingLeftPower = left * left
+            channelIndex = 1
+        } else {
+            val right = filters[1].process(value)
+            recordFrameEnergy(pendingLeftPower + right * right)
+            channelIndex = 0
+        }
+    }
+
+    fun result(): Result {
+        val peakDbfs = (20.0 * log10(max(maximumPeak, MIN_PEAK))).toFloat()
+        if (!applicable) {
+            return Result(
+                integratedLufs = null,
+                maxPeakDbfs = peakDbfs,
+                samplesAnalyzed = sampleCount,
+                framesAnalyzed = frameCount,
+                applicable = false
+            )
+        }
+
+        var absoluteCount = 0L
+        var absoluteEnergy = 0.0
+        var bin = 0
+        while (bin < HISTOGRAM_BINS) {
+            absoluteCount += histogramCounts[bin]
+            absoluteEnergy += histogramEnergy[bin]
+            bin++
+        }
+        if (absoluteCount == 0L) {
+            return Result(null, peakDbfs, sampleCount, frameCount, true)
+        }
+
+        val preliminaryLufs = SetAnalysisMath.loudnessFromMeanSquare(absoluteEnergy / absoluteCount)
+        val relativeGateLufs = max(ABSOLUTE_GATE_LUFS, preliminaryLufs - RELATIVE_GATE_LU)
+        var gatedCount = 0L
+        var gatedEnergy = 0.0
+        bin = 0
+        while (bin < HISTOGRAM_BINS) {
+            val binCenter = MIN_HISTOGRAM_LUFS + (bin + 0.5) * HISTOGRAM_BIN_WIDTH
+            if (binCenter >= relativeGateLufs) {
+                gatedCount += histogramCounts[bin]
+                gatedEnergy += histogramEnergy[bin]
+            }
+            bin++
+        }
+
+        val integrated = if (gatedCount > 0L) {
+            SetAnalysisMath.loudnessFromMeanSquare(gatedEnergy / gatedCount).toFloat()
+        } else {
+            null
+        }
+        return Result(integrated, peakDbfs, sampleCount, frameCount, true)
+    }
+
+    private fun recordFrameEnergy(frameEnergy: Double) {
+        frameCount++
+        val oldEnergy = energyWindow[energyWriteIndex]
+        energyWindow[energyWriteIndex] = frameEnergy
+        rollingEnergy += frameEnergy - oldEnergy
+        energyWriteIndex++
+        if (energyWriteIndex == blockFrames) energyWriteIndex = 0
+
+        if (
+            frameCount >= blockFrames &&
+            (frameCount - blockFrames) % hopFrames == 0L
+        ) {
+            recordBlock(max(0.0, rollingEnergy / blockFrames))
+        }
+    }
+
+    private fun recordBlock(meanSquare: Double) {
+        val loudness = SetAnalysisMath.loudnessFromMeanSquare(meanSquare)
+        if (!loudness.isFinite() || loudness < ABSOLUTE_GATE_LUFS) return
+        val index = floor((loudness - MIN_HISTOGRAM_LUFS) / HISTOGRAM_BIN_WIDTH)
+            .toInt()
+            .coerceIn(0, HISTOGRAM_BINS - 1)
+        histogramCounts[index]++
+        histogramEnergy[index] += meanSquare
+    }
+
+    data class Result(
+        val integratedLufs: Float?,
+        val maxPeakDbfs: Float,
+        val samplesAnalyzed: Long,
+        val framesAnalyzed: Long,
+        val applicable: Boolean
+    )
+
+    private class ChannelFilter(sampleRate: Int) {
+        private val highShelf = Biquad.highShelf(sampleRate)
+        private val rlbHighPass = Biquad.rlbHighPass(sampleRate)
+
+        fun process(sample: Double): Double = rlbHighPass.process(highShelf.process(sample))
+    }
+
+    private class Biquad(
+        private val b0: Double,
+        private val b1: Double,
+        private val b2: Double,
+        private val a1: Double,
+        private val a2: Double
+    ) {
+        private var state1 = 0.0
+        private var state2 = 0.0
+
+        fun process(input: Double): Double {
+            val output = b0 * input + state1
+            val nextState1 = b1 * input - a1 * output + state2
+            val nextState2 = b2 * input - a2 * output
+            state1 = if (abs(nextState1) < DENORMAL_LIMIT) 0.0 else nextState1
+            state2 = if (abs(nextState2) < DENORMAL_LIMIT) 0.0 else nextState2
+            if (output.isFinite()) return output
+            reset()
+            return 0.0
+        }
+
+        private fun reset() {
+            state1 = 0.0
+            state2 = 0.0
+        }
+
+        companion object {
+            fun highShelf(sampleRate: Int): Biquad {
+                val k = tan(PI * HIGH_SHELF_FREQUENCY / sampleRate)
+                val vh = 10.0.pow(HIGH_SHELF_GAIN_DB / 20.0)
+                val vb = vh.pow(HIGH_SHELF_B)
+                val a0 = 1.0 + k / HIGH_SHELF_Q + k * k
+                val b0 = (vh + vb * k / HIGH_SHELF_Q + k * k) / a0
+                val b1 = 2.0 * (k * k - vh) / a0
+                val b2 = (vh - vb * k / HIGH_SHELF_Q + k * k) / a0
+                val a1 = 2.0 * (k * k - 1.0) / a0
+                val a2 = (1.0 - k / HIGH_SHELF_Q + k * k) / a0
+                return Biquad(b0, b1, b2, a1, a2)
+            }
+
+            fun rlbHighPass(sampleRate: Int): Biquad {
+                val k = tan(PI * RLB_FREQUENCY / sampleRate)
+                val a0 = 1.0 + k / RLB_Q + k * k
+                val b0 = 1.0 / a0
+                val b1 = -2.0 / a0
+                val b2 = 1.0 / a0
+                val a1 = 2.0 * (k * k - 1.0) / a0
+                val a2 = (1.0 - k / RLB_Q + k * k) / a0
+                return Biquad(b0, b1, b2, a1, a2)
+            }
+        }
+    }
+
+    private companion object {
+        const val BLOCK_SECONDS = 0.4
+        const val HOP_SECONDS = 0.1
+        const val HISTOGRAM_BIN_WIDTH = 0.1
+        const val MIN_HISTOGRAM_LUFS = -70.0
+        const val HISTOGRAM_BINS = 800
+        const val ABSOLUTE_GATE_LUFS = -70.0
+        const val RELATIVE_GATE_LU = 10.0
+        const val MIN_PEAK = 1e-6
+        const val DENORMAL_LIMIT = 1e-30
+        const val HIGH_SHELF_FREQUENCY = 1_681.974450955533
+        const val HIGH_SHELF_GAIN_DB = 3.999843853973347
+        const val HIGH_SHELF_Q = 0.7071752369554196
+        const val HIGH_SHELF_B = 0.4996667741545416
+        const val RLB_FREQUENCY = 38.13547087602444
+        const val RLB_Q = 0.5003270373238773
+    }
+}

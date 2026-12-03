@@ -8,7 +8,7 @@
 - [x] 10. Bereits umgesetzt: 250-ms-Polling nur bei uiForeground || isPlaying; Player.Listener aktualisiert event-getrieben.
 - [x] 11. Bereits umgesetzt: setSettings/attachChain sind @Synchronized; processBlock bleibt lock-frei; JVM-Test vorhanden.
 - [x] 12. Bereits umgesetzt: MediaController-Callback nutzt ContextCompat.getMainExecutor(application); Handler in AudioLibraryController bleibt für ContentObserver.
-- [ ] 13. Vollständige BS.1770-4-Analyse mit konstantem Speicher, Histogramm-Gating und JVM-Tests implementieren.
+- [x] 13. Vollanalyse implementiert: sequenzieller Decode, K-Gewichtung, 400-ms/75%-Blöcke, Histogramm-Gates, Peak und JVM-Tests.
 - [ ] 14. Integrated LUFS, Max-Peak und Dauer als Rohwerte im Room-Cache speichern; Cache-Schema migrieren.
 - [ ] 15. Statischen Trim aus Ziel-Lautheit, Peak-Ceiling und aktuellen Settings berechnen; Settings-UI und Tests ergänzen.
 - [ ] 16. Live-AutoLevel-Aufruf entfernen; AGC-Metering als statischen Trim anzeigen; unreferenzierte Stage/Tests löschen.

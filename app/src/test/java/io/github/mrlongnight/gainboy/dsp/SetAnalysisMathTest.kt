@@ -1,90 +1,93 @@
 package io.github.mrlongnight.gainboy.dsp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
 import kotlin.math.sin
 
 class SetAnalysisMathTest {
-    @Test fun halfScaleSineReportsRmsPeakHeadroomAndTrim() {
-        val accumulator = SetAnalysisAccumulator()
-        repeat(48000) { index ->
-            accumulator.add((0.5 * sin(2.0 * PI * 1000.0 * index / 48000.0)).toFloat())
-        }
-        val result = accumulator.result(windowsAnalyzed = 3, sampledSeconds = 3f)
-        assertEquals(-9.03f, result.rmsDbfs, 0.08f)
-        assertEquals(-6.02f, result.peakDbfs, 0.02f)
-        assertEquals(6.02f, result.headroomDb, 0.02f)
-        assertEquals(-4.28f, result.recommendedTrimDb, 0.1f)
-        assertEquals(48000L, result.samplesAnalyzed)
-    }
+    @Test
+    fun oneKilohertzMinusTwentyDbfsStereoToneMeasuresApproximatelyMinusTwentyThreeLufs() {
+        val sampleRate = 48_000
+        val accumulator = LoudnessAccumulator(sampleRate, 2)
+        addSine(accumulator, sampleRate, seconds = 4, peakAmplitude = 0.1f)
 
-    @Test fun silenceHasSafeFloorAndCappedBoost() {
-        val accumulator = SetAnalysisAccumulator()
-        repeat(100) { accumulator.add(0f) }
-        val result = accumulator.result(1, 0.01f)
-        assertEquals(-120f, result.rmsDbfs, 0f)
-        assertEquals(12f, result.recommendedTrimDb, 0f)
-    }
+        val result = accumulator.result()
 
-    @Test fun nonFiniteSamplesAreIgnoredAndTrimIsBounded() {
-        val accumulator = SetAnalysisAccumulator()
-        accumulator.add(Float.NaN)
-        accumulator.add(Float.POSITIVE_INFINITY)
-        repeat(32) { accumulator.add(1.5f) }
-        val result = accumulator.result(1, 0.01f)
-        assertTrue(result.recommendedTrimDb in -12f..12f)
-        assertEquals(32L, result.samplesAnalyzed)
+        assertTrue(result.applicable)
+        assertNotNull(result.integratedLufs)
+        assertEquals(-23.0f, result.integratedLufs!!, 0.3f)
     }
 
     @Test
-    fun recommendedBoostNeverPushesAHotTransientAboveMinusOneDbfs() {
-        val accumulator = SetAnalysisAccumulator()
-        repeat(9_999) { accumulator.add(0.01f) }
-        accumulator.add(0.99f)
+    fun sixtySecondsOfLoudAudioFollowedBySilenceKeepsTheSameIntegratedLoudness() {
+        val sampleRate = 8_000
+        val loudOnly = LoudnessAccumulator(sampleRate, 2)
+        addSine(loudOnly, sampleRate, seconds = 60, peakAmplitude = 0.1f)
 
-        val result = accumulator.result(5, 40f)
+        val loudThenSilence = LoudnessAccumulator(sampleRate, 2)
+        addSine(loudThenSilence, sampleRate, seconds = 60, peakAmplitude = 0.1f)
+        addSilence(loudThenSilence, sampleRate, seconds = 60)
 
-        assertTrue("quiet average should request a loudness boost", result.estimatedLufs < -30f)
-        assertTrue("peak headroom must cap the recommended trim", result.recommendedTrimDb <= result.headroomDb - 1f + 0.001f)
-        assertTrue("the recommended trim must remain bounded", result.recommendedTrimDb in -12f..12f)
-    }
-
-    @Test fun twoHourSetUsesFiveBoundedRepresentativeWindows() {
-        val durationUs = 7_200_000_000L
-        val windows = SetAnalysisWindows.create(durationUs)
-        assertEquals(5, windows.size)
-        windows.forEach { (start, end) ->
-            assertTrue(start >= 0L)
-            assertTrue(end <= durationUs)
-            assertTrue(end - start <= SetAnalysisWindows.WINDOW_US)
-        }
-        assertTrue(windows.last().first > durationUs / 2L)
-        windows.zipWithNext().forEach { (first, second) ->
-            assertTrue("two-hour sample windows must not overlap", first.second <= second.first)
-        }
+        assertEquals(
+            loudOnly.result().integratedLufs!!,
+            loudThenSilence.result().integratedLufs!!,
+            0.1f
+        )
     }
 
     @Test
-    fun shortSetUsesFiveDistinctNonOverlappingSamples() {
-        val durationUs = 20_000_000L
-        val windows = SetAnalysisWindows.create(durationUs)
-        assertEquals(5, windows.size)
-        windows.zipWithNext().forEach { (first, second) ->
-            assertTrue("short-set sample windows must not overlap", first.second <= second.first)
+    fun twentyDecibelQuieterPassageFallsBelowTheRelativeGate() {
+        val sampleRate = 8_000
+        val loudOnly = LoudnessAccumulator(sampleRate, 2)
+        addSine(loudOnly, sampleRate, seconds = 60, peakAmplitude = 0.1f)
+
+        val loudAndQuiet = LoudnessAccumulator(sampleRate, 2)
+        addSine(loudAndQuiet, sampleRate, seconds = 60, peakAmplitude = 0.1f)
+        addSine(loudAndQuiet, sampleRate, seconds = 60, peakAmplitude = 0.01f)
+
+        assertEquals(
+            loudOnly.result().integratedLufs!!,
+            loudAndQuiet.result().integratedLufs!!,
+            0.5f
+        )
+    }
+
+    @Test
+    fun maximumSamplePeakIsMeasuredAcrossTheWholeSet() {
+        val accumulator = LoudnessAccumulator(8_000, 2)
+        repeat(8_000 * 2) {
+            accumulator.add(0f)
+            accumulator.add(0f)
         }
-        assertEquals(durationUs, windows.sumOf { it.second - it.first })
-        assertEquals(4_000_000L, windows.first().second - windows.first().first)
+        accumulator.add(0.5f)
+        accumulator.add(0f)
+
+        assertEquals(-6.0206f, accumulator.result().maxPeakDbfs, 0.01f)
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun unknownDurationCannotFallBackToFullLinearScan() {
-        SetAnalysisWindows.create(0L)
+    private fun addSine(
+        accumulator: LoudnessAccumulator,
+        sampleRate: Int,
+        seconds: Int,
+        peakAmplitude: Float
+    ) {
+        val frameCount = sampleRate * seconds
+        var frame = 0
+        while (frame < frameCount) {
+            val phase = 2.0 * PI * 1_000.0 * frame / sampleRate
+            accumulator.add((peakAmplitude * sin(phase)).toFloat())
+            accumulator.add(0f)
+            frame++
+        }
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun emptyAnalysisFailsClearly() {
-        SetAnalysisAccumulator().result(0, 0f)
+    private fun addSilence(accumulator: LoudnessAccumulator, sampleRate: Int, seconds: Int) {
+        repeat(sampleRate * seconds) {
+            accumulator.add(0f)
+            accumulator.add(0f)
+        }
     }
 }

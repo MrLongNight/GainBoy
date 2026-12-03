@@ -104,7 +104,7 @@ internal class SetAnalysisController(
                         ) {
                             val done = info.progress.getInt(SetAnalysisWorker.KEY_PROGRESS_COMPLETED, 0)
                             val total = info.progress.getInt(SetAnalysisWorker.KEY_PROGRESS_TOTAL, 0)
-                            if (done > 0 && total > 0) onState("Analyse-Fenster $done/$total", null)
+                            if (done > 0 && total == 100) onState("Analyse $done%", null)
                         }
                     }
                     .first { info -> info?.state?.isFinished == true }

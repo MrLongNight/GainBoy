@@ -44,11 +44,11 @@ class SetAnalysisWorker(
         }
         val sourceFingerprint = MediaStoreAudioFingerprintReader.read(applicationContext, uri)
         return try {
-            val result = SetAudioAnalyzer().analyze(applicationContext, uri) { completed, total ->
+            val result = SetAudioAnalyzer().analyze(applicationContext, uri) { percent, _ ->
                 setProgressAsync(
                     workDataOf(
-                        KEY_PROGRESS_COMPLETED to completed,
-                        KEY_PROGRESS_TOTAL to total
+                        KEY_PROGRESS_COMPLETED to percent,
+                        KEY_PROGRESS_TOTAL to 100
                     )
                 )
             }

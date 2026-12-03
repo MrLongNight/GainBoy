@@ -67,7 +67,7 @@
 - `dsp/model/`: DSP-Settings, Presets, Metering-Snapshots und Thread-Handoff-Verträge.
 - `dsp/DspChain.kt`: Reihenfolge, Konfiguration und Echtzeit-Orchestrierung der DSP-Stages.
 - `dsp/CustomDspAudioProcessor.kt`: Media3-Adapter und begrenzte PCM-Buffer-Verwaltung.
-- Analyse: `dsp/SetAudioAnalyzer.kt`, `dsp/SetAnalysisMath.kt` und `dsp/SetAnalysisResult.kt` dekodieren und bewerten lokale Sets.
+- Analyse: `dsp/SetAudioAnalyzer.kt` decodiert lokal sequenziell; `dsp/LoudnessAccumulator.kt` und `dsp/SetAnalysisMath.kt` berechnen BS.1770-4-Lautheit; `dsp/SetAnalysisResult.kt` enthält das Ergebnis.
 - `data/`: Preferences/DataStore, Preset-Serialisierung, Room-Analyse-Cache, Library, Fingerprints und Artwork/Waveform-Daten.
 - `service/`: Media3-Playback-Service und Audio-Engine-Bridge.
 - `worker/`: persistente Hintergrund- und Set-Analyse-Worker.
