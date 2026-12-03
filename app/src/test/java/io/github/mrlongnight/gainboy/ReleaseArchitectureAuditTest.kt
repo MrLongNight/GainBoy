@@ -8,14 +8,19 @@ import org.junit.Test
 class ReleaseArchitectureAuditTest {
     @Test
     fun media3OutputBufferIsLeasedFromAFlushPreallocatedSingleSlotPool() {
+        val root = projectRoot()
         val processor = File(
-            projectRoot(),
+            root,
             "app/src/main/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessor.kt"
+        ).readText()
+        val pool = File(
+            root,
+            "app/src/main/java/io/github/mrlongnight/gainboy/dsp/ReusableOutputBufferPool.kt"
         ).readText()
 
         assertTrue("The adapter must own a single-slot retained-buffer pool",
             processor.contains("ReusableOutputBufferPool()") &&
-                processor.contains("private class ReusableOutputBufferPool"))
+                pool.contains("internal class ReusableOutputBufferPool"))
         assertTrue("Flush must retain the direct buffer before real-time processing",
             processor.contains("outputBufferPool.retain(buffer)") &&
                 processor.contains("private fun preallocateOutputBuffer()"))
@@ -23,8 +28,8 @@ class ReleaseArchitectureAuditTest {
             processor.contains("acquireOutputBuffer(outputFrames * bytesPerFrame)") &&
                 processor.contains("acquireOutputBuffer(framesToDrain * bytesPerFrame)"))
         assertTrue("Pool lease must verify identity and capacity without growing in callbacks",
-            processor.contains("candidate === retainedBuffer") &&
-                processor.contains("requiredBytes in 0..retainedCapacityBytes"))
+            pool.contains("candidate === retainedBuffer") &&
+                pool.contains("requiredBytes in 0..retainedCapacityBytes"))
         assertTrue("Reset must release the retained reference before the next configure cycle",
             processor.contains("outputBufferPool.clear()"))
     }
