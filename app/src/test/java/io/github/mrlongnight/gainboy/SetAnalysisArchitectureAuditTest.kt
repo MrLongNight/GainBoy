@@ -1,0 +1,120 @@
+package io.github.mrlongnight.gainboy
+
+import java.io.File
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SetAnalysisArchitectureAuditTest {
+
+    @Test
+    fun setAnalyzerIsReachableFromPlayerAndTrimIsAppliedOnce() {
+        val root = projectRoot()
+        val viewModel = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt").readText()
+        val screen = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/PlayerScreen.kt").readText()
+        val analysisController = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisController.kt").readText()
+
+        assertTrue("PlayerViewModel must own the current-track cache controller",
+            viewModel.contains("SetAnalysisController(application, viewModelScope)"))
+        assertTrue("Track changes must be forwarded to the cache controller",
+            viewModel.contains("setAnalysisController.onTrackChanged("))
+        assertTrue("The controller only looks up matching cached analysis and never auto-starts decoding",
+            analysisController.contains("SetAnalysisTrackPolicy.shouldLookupCache(uriKey, observedUriKey)") &&
+                analysisController.contains("audioCache.loudnessEntry(uri)") &&
+                !analysisController.contains("SetAudioAnalyzer().analyze"))
+        assertTrue("Manual set-analysis UI and ViewModel action must be removed",
+            !screen.contains("SET ANALYSIEREN") && !viewModel.contains("fun analyzeCurrentSet()"))
+        assertTrue("Cached results apply the static trim automatically",
+            viewModel.contains("result?.let(::applyAutomaticAnalysisTrim)") &&
+                viewModel.contains("private fun applyAutomaticAnalysisTrim(result: SetAnalysisResult): Float"))
+        assertTrue("Automatic trim is derived from cached raw analysis and current settings",
+            viewModel.contains("automaticTrimState.applyAnalysis(trackUri, result, _uiState.value.dspSettings)") &&
+                viewModel.contains("settings.copy(automaticTrimDb = automaticTrimState.trimDb)"))
+        assertTrue("Automatic trim resets when the active track changes",
+            viewModel.contains("automaticTrimState.resetForTrack(uriKey)"))
+        assertTrue("Automatic trim is not persisted into the user's base pre-gain",
+            !viewModel.contains("repository.saveDspSettingsDebounced(updated)"))
+        assertTrue("Player UI must not expose a manual trim action",
+            !screen.contains("viewModel::applyAnalysisTrim"))
+    }
+
+    @Test
+    fun batchAnalysisRunsInForegroundWorkManagerAndPersistsNonAnalyzableFailures() {
+        val root = projectRoot()
+        val worker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWorker.kt").readText()
+        val controller = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisController.kt").readText()
+        val batchController = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisBatchController.kt").readText()
+        val gradle = File(root, "app/build.gradle.kts").readText()
+
+        assertTrue("Batch decoding must run inside a CoroutineWorker", worker.contains("CoroutineWorker"))
+        assertTrue("Batch worker must preserve cancellation instead of recording it as a file error",
+            worker.contains("catch (cancelled: CancellationException)"))
+        assertTrue("Corrupt/unsupported media exceptions must be contained per track",
+            worker.contains("catch (failure: Exception)"))
+        assertTrue("Failed source URIs must be marked persistently",
+            worker.contains("AnalysisFailureStore.markNotAnalyzable") &&
+                worker.contains("cache.saveFailure(item.track.uri, item.fingerprint, reason)"))
+        assertTrue("Every successful track result is persisted immediately",
+            worker.contains("cache.saveLoudness(item.track.uri, item.fingerprint, result)"))
+        assertTrue("Batch work is unique and keeps an already-running request",
+            worker.contains("enqueueUniqueWork") && worker.contains("ExistingWorkPolicy.KEEP"))
+        assertTrue("Settings observe batch state through the unique-work Flow",
+            batchController.contains("getWorkInfosForUniqueWorkFlow"))
+        assertTrue("App must include WorkManager", gradle.contains("libs.androidx.work.runtime.ktx"))
+        assertTrue("The current-track controller must only read cache and never decode or enqueue",
+            controller.contains("audioCache.loudnessEntry(uri)") &&
+                !controller.contains("SetAudioAnalyzer().analyze") &&
+                !controller.contains("enqueueUniqueWork"))
+    }
+
+    @Test
+    fun roomCachesWaveformAndLoudnessOnlyForMatchingMediaStoreFingerprints() {
+        val root = projectRoot()
+        val waveform = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioWaveformRepository.kt").readText()
+        val worker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWorker.kt").readText()
+        val controller = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisController.kt").readText()
+        val cache = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisCacheRepository.kt").readText()
+        val entity = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisEntities.kt").readText()
+        val database = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisDatabase.kt").readText()
+
+        assertTrue("Waveform generation must read and write Room cache entries",
+            (waveform.contains("cache?.waveform(uri, fingerprint, requestedBars)") ||
+                waveform.contains("cache.waveform(uri, fingerprint, requestedBars)")) &&
+                waveform.contains("cache.saveWaveform(uri, fingerprint, requestedBars, normalized)"))
+        assertTrue("Waveform cache must distinguish requested and actual peak counts",
+            entity.contains("@ColumnInfo(defaultValue = \"144\") val requestedBars: Int") &&
+                entity.contains("val barCount: Int") &&
+                cache.contains("cached.requestedBars != requestedBars"))
+        assertTrue("The cache-only Room database may discard old entries for the raw loudness schema",
+            database.contains("version = 3") &&
+                database.contains(".fallbackToDestructiveMigration()") &&
+                !database.contains("addMigrations("))
+        assertTrue("Batch worker must cache each raw loudness result and non-analyzable failure",
+            worker.contains("cache.saveLoudness(item.track.uri, item.fingerprint, result)") &&
+                worker.contains("cache.saveFailure(item.track.uri, item.fingerprint, reason)"))
+        assertTrue("Analysis controller must return only a fingerprint-matched Room cache result",
+            controller.contains("audioCache.loudnessEntry(uri)") &&
+                controller.contains("audioCache.resultFrom(cachedEntry)") &&
+                !controller.contains("enqueueUniqueWork"))
+        assertTrue("A broken Room database must not abort waveform or worker analysis",
+            waveform.contains("AudioAnalysisCacheRepository(context)") &&
+                waveform.contains("catch (_: Exception)") &&
+                worker.contains("AudioAnalysisCacheRepository(applicationContext)") &&
+                worker.contains("catch (_: Exception)"))
+        assertTrue("Analysis controller must construct Room lazily inside its guarded request",
+            controller.contains("private val audioCache by lazy"))
+        assertTrue("Both analysis paths must read the source fingerprint",
+            waveform.contains("MediaStoreAudioFingerprintReader.read(context, uri)") &&
+                worker.contains("MediaStoreAudioFingerprintReader.read(applicationContext, track.uri)"))
+    }
+
+    private fun projectRoot(): File {
+        var current = File(System.getProperty("user.dir")).canonicalFile
+        while (!File(current, "settings.gradle.kts").isFile && current.parentFile != null) {
+            current = current.parentFile
+        }
+        check(File(current, "settings.gradle.kts").isFile) {
+            "Could not locate repository settings.gradle.kts from " + System.getProperty("user.dir")
+        }
+        return current
+    }
+}
