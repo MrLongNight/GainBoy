@@ -54,7 +54,7 @@ internal class CalibrationController(context: Context, private val scope: Corout
                     masterBypass = false,
                     preGainDb = 0f,
                     outputTrimDb = 0f,
-                    autoLevel = settings.autoLevel.copy(enabled = true),
+                    automaticTrimDb = 0f,
                     limiter = settings.limiter.copy(
                         enabled = true, ceilingDbtp = -0.1f, driveDb = 0f, makeupDb = 0f
                     ),
@@ -117,7 +117,7 @@ internal class CalibrationController(context: Context, private val scope: Corout
         val file = File(appContext.cacheDir, REPORT_FILE_NAME)
         val report = buildString {
             appendLine("GainBoy 3x3 calibration")
-            appendLine("Auto-Loudness: enabled; limiter true-peak ceiling: -0.1 dBTP")
+            appendLine("Static set trim: disabled; limiter true-peak ceiling: -0.1 dBTP")
             appendLine("Gain source: DspMetering.agcGainDb; output peak source: post-limiter DspMetering")
             CalibrationTonePlan.tones.forEachIndexed { index, tone ->
                 val count = counts[index]

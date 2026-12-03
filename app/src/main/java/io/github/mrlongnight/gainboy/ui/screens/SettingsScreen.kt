@@ -29,7 +29,6 @@ import io.github.mrlongnight.gainboy.ui.visualizer.OutputMeters
 @Composable
 fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
     val settings = state.dspSettings
-    val leveler = settings.autoLevel
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -74,34 +73,12 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
             )
             Text("10 s = Detailansicht · 120 s = größerer Überblick", color = GainBoyColors.Muted)
         }
-        DspModuleCard(
-            title = "AUTO-LOUDNESS",
-            enabled = leveler.enabled,
-            onEnabledChange = {
-                viewModel.updateDspSettings(settings.copy(autoLevel = leveler.copy(enabled = it)))
-            }
-        ) {
-            Text(
-                "Gleicht leise und laute Titel über die Gesamtlautstärke an. Kein EQ, keine Klangfärbung.",
-                color = GainBoyColors.Muted
-            )
-            Text("Fester Zielwert: −15 dBFS RMS", color = GainBoyColors.Text)
-            PrecisionSlider(
-                label = "Maximale Anhebung",
-                value = leveler.maxBoostDb,
-                valueRange = 0f..18f,
-                unit = "dB",
-                defaultValue = 12f
-            ) {
-                viewModel.updateDspSettings(settings.copy(autoLevel = leveler.copy(maxBoostDb = it)))
-            }
-        }
         LookaheadLimiterPanel(state, viewModel)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("TESTTON", color = GainBoyColors.Olive)
             Text(
                 "Neun Referenztöne: −24, −18 und −12 dBFS jeweils bei 100 Hz, 1 kHz und 10 kHz. " +
-                    "Jeder Ton dauert zwei Sekunden; Auto-Loudness und Limiter (−0,1 dBTP) sind aktiv.",
+                    "Jeder Ton dauert zwei Sekunden; statischer Set-Gain ist deaktiviert, Limiter steht auf −0,1 dBTP.",
                 color = GainBoyColors.Muted
             )
             TactileChip(
@@ -119,7 +96,7 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                 compact = true
             )
             Text(
-                "Durchschnittlicher und maximaler Auto-Loudness-Gain sowie der Ausgangspeak werden pro Kombination " +
+                "Gain-Anzeige und maximaler Ausgangspeak werden pro Kombination " +
                     "in gainboy-calibration-log.txt und im Logcat unter GainBoyCalibration protokolliert.",
                 color = GainBoyColors.Muted
             )
@@ -142,7 +119,7 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
             SidechainAgcPanel(state, viewModel)
         }
         Text(
-            "Der Ausgangslimiter schützt vor digitalen Spitzen. Die automatische Pegelanpassung arbeitet während der Wiedergabe.",
+            "Der Gain bleibt pro Set statisch; der Ausgangslimiter schützt vor digitalen Spitzen.",
             color = GainBoyColors.Muted
         )
         Text(

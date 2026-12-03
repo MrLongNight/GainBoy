@@ -1,9 +1,9 @@
 # GainBoy – TODO
 
-- [ ] 5. GainBoy-Specs_ToDo.md nach dem Commit von AGENTS.md und TODO.md löschen (falls im Repository vorhanden).
+- [x] 5. GainBoy-Specs_ToDo.md nach dem Commit von AGENTS.md und TODO.md gelöscht.
 - [x] 6. Bereits umgesetzt: Formatabhängiges Configure, allokationsfreier Seek-Flush und JVM-Tests in DspChain/CustomDspAudioProcessor.
 - [x] 7. Bereits umgesetzt: setWakeMode(C.WAKE_MODE_LOCAL) und WAKE_LOCK sind konfiguriert.
-- [ ] 8. POST_NOTIFICATIONS per Activity-Result-API anfordern; Ablehnung darf Playback/Analyse nicht blockieren.
+- [x] 8. Activity-Result-Abfrage vor Analyse; Ablehnung lässt Wiedergabe und Analyse weiterlaufen.
 - [x] 9. Bereits umgesetzt: DataStore wird nur per first() initial gelesen; kein weiterer Writer; alle abgeleiteten Flows sind distinctUntilChanged.
 - [x] 10. Bereits umgesetzt: 250-ms-Polling nur bei uiForeground || isPlaying; Player.Listener aktualisiert event-getrieben.
 - [x] 11. Bereits umgesetzt: setSettings/attachChain sind @Synchronized; processBlock bleibt lock-frei; JVM-Test vorhanden.
@@ -11,7 +11,7 @@
 - [x] 13. Vollanalyse implementiert: sequenzieller Decode, K-Gewichtung, 400-ms/75%-Blöcke, Histogramm-Gates, Peak und JVM-Tests.
 - [x] 14. Raw integrated LUFS, Max-Peak, Dauer und Anwendbarkeit in Worker/Room gespeichert; Cache-Schema v3 mit destruktivem Fallback.
 - [x] 15. Statischen Trim aus Rohwerten und aktuellen Settings berechnet; Ziel-Lautheit/allowedLimiterGrDb, UI und JVM-Tests ergänzt.
-- [ ] 16. Live-AutoLevel-Aufruf entfernen; AGC-Metering als statischen Trim anzeigen; unreferenzierte Stage/Tests löschen.
+- [x] 16. Live-Auto-Level entfernt; Metering zeigt automaticTrimDb; AutoLevelStage und JVM-Test gelöscht; Legacy-Settings bleiben erhalten.
 - [ ] 17. AutomaticTrimState auf Trackwechsel-Cache-Lookup und geglättetes automaticTrimDb umstellen.
 - [ ] 18. Auto-Analyse beim Wiedergabestart entfernen; nur Cache-Lookup beim Trackwechsel und Statusanzeige behalten.
 - [ ] 19. Factory-Preset „DJ-Set Max“ mit den vorgegebenen Limiter- und Loudness-Werten ergänzen.

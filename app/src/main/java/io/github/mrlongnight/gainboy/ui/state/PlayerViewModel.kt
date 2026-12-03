@@ -169,8 +169,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         automaticTrimState = applied
         DspEngineBridge.setSettings(engineSettings(_uiState.value.dspSettings))
     }
-    private fun engineSettings(settings: DspSettings): DspSettings =
-        settings.copy(preGainDb = automaticTrimState.effectivePreGainDb(settings.preGainDb))
+    private fun engineSettings(settings: DspSettings): DspSettings = settings.copy(
+        preGainDb = automaticTrimState.effectivePreGainDb(settings.preGainDb),
+        automaticTrimDb = automaticTrimState.trimDb
+    )
     fun seekTo(positionMs: Long) {
         val duration = _uiState.value.durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE
         val target = positionMs.coerceIn(0L, duration)

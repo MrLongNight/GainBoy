@@ -188,7 +188,7 @@ class GainBoyArchitectureAuditTest {
         assertTrue("Analysis auto-start receives the actual playing state", viewModel.contains("player.isPlaying"))
         assertTrue("Manual set-analysis UI and ViewModel action must be removed", !screen.contains("SET ANALYSIEREN") && !viewModel.contains("fun analyzeCurrentSet()"))
         assertTrue("Analysis results must apply trim automatically", Regex("""if\s*\(result\s*!=\s*null\)\s*\{\s*applyAutomaticAnalysisTrim\(result\)\s*\}""").containsMatchIn(viewModel))
-        assertTrue("Automatic trim is an engine-only overlay over persisted user settings", viewModel.contains("automaticTrimState.apply(") && viewModel.contains("engineSettings(_uiState.value.dspSettings)"))
+        assertTrue("Automatic trim is an engine-only overlay over persisted user settings", viewModel.contains("automaticTrimState.applyAnalysis(") && viewModel.contains("engineSettings(_uiState.value.dspSettings)"))
         assertTrue("Automatic trim resets when the active track changes", viewModel.contains("automaticTrimState.resetForTrack(uriKey)"))
         assertTrue("Automatic trim is not persisted into the user's base pre-gain", !viewModel.contains("repository.saveDspSettingsDebounced(updated)"))
         assertTrue("Player UI must not expose a manual trim action", !screen.contains("viewModel::applyAnalysisTrim"))
@@ -225,7 +225,10 @@ class GainBoyArchitectureAuditTest {
         assertTrue("Advanced processors are nullable and lazy", chain.contains("private var staticEq: StaticEqStage? = null") && chain.contains("private var balancer: DynamicBalancerStage? = null") && chain.contains("private var agc: SidechainAgcStage? = null"))
         assertTrue("Advanced stages are created only from the opt-in settings path", chain.contains("if (frozen.advancedDspEnabled)") && chain.contains("ensureAdvancedStages()"))
         assertTrue("The real-time callback gates advanced processing with the feature flag", chain.contains("if (current.advancedDspEnabled)"))
-        assertTrue("The default path always retains Auto-Loudness and Limiter", chain.contains("autoLevel.processBlock(left, right, frameCount, current)") && chain.contains("limiter.processBlock(left, right, frameCount, current)"))
+        assertTrue("The default path has no live loudness regulation and keeps the limiter last",
+            !chain.contains("AutoLevelStage") &&
+                !chain.contains("autoLevel.processBlock(") &&
+                chain.contains("limiter.processBlock(left, right, frameCount, current)"))
         assertTrue("The repository must preserve every persisted DSP field without rewriting child enable flags",
             repository.contains("DspPresetSerializer::decodeSettings") &&
                 !repository.contains("stored.advancedDspEnabled && stored.staticEq.enabled") &&
@@ -242,10 +245,11 @@ class GainBoyArchitectureAuditTest {
         val viewModel = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt").readText()
         val settings = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/SettingsScreen.kt").readText()
 
-        assertTrue("Calibration forces Auto-Loudness and the -0.1 dBTP limiter ceiling",
-            controller.contains("autoLevel = settings.autoLevel.copy(enabled = true)") &&
+        assertTrue("Calibration disables static set trim and preserves the -0.1 dBTP limiter",
+            controller.contains("automaticTrimDb = 0f") &&
                 controller.contains("ceilingDbtp = -0.1f") &&
-                controller.contains("advancedDspEnabled = false"))
+                controller.contains("advancedDspEnabled = false") &&
+                !controller.contains("autoLevel = settings.autoLevel"))
         assertTrue("Gain and post-limiter output peak are sampled outside the DSP audio callback",
             controller.contains("SAMPLE_INTERVAL_MILLIS = 50L") &&
                 controller.contains("meter.agcGainDb") &&

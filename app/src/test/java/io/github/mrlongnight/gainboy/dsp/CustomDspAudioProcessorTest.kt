@@ -2,10 +2,8 @@ package io.github.mrlongnight.gainboy.dsp
 
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
-import io.github.mrlongnight.gainboy.dsp.model.AutoLevelSettings
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.dsp.model.LookaheadLimiterSettings
-import io.github.mrlongnight.gainboy.dsp.stages.AutoLevelStage
 import io.github.mrlongnight.gainboy.service.DspEngineBridge
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -72,7 +70,6 @@ class CustomDspAudioProcessorTest {
     @Test fun partialFloatFrameIsCarriedAcrossInputBuffers() {
         DspEngineBridge.setSettings(
             DspSettings(
-                autoLevel = AutoLevelSettings(enabled = false),
                 limiter = LookaheadLimiterSettings(enabled = false)
             )
         )
@@ -184,65 +181,48 @@ class CustomDspAudioProcessorTest {
     }
 
     @Test
-    fun sameFormatFlushPreservesAutoLevelStateAndFormatChangeResetsIt() {
-        DspEngineBridge.setSettings(
-            DspSettings(limiter = LookaheadLimiterSettings(enabled = false))
-        )
+    fun sameFormatFlushReusesLimiterBuffersAndFormatChangeReconfiguresThem() {
+        DspEngineBridge.setSettings(DspSettings(limiter = LookaheadLimiterSettings(enabled = false)))
         val processor = CustomDspAudioProcessor()
         try {
             val originalFormat = AudioProcessor.AudioFormat(48_000, 1, C.ENCODING_PCM_FLOAT)
             assertEquals(originalFormat, processor.configure(originalFormat))
             processor.flush()
-
-            repeat(180) {
-                val input = ByteBuffer.allocateDirect(1_024 * Float.SIZE_BYTES)
-                    .order(ByteOrder.nativeOrder())
-                repeat(1_024) { input.putFloat(0.6f) }
-                input.flip()
-                processor.queueInput(input)
-                val output = processor.getOutput()
-                output.position(output.limit())
-            }
-
-            val autoLevel = processorAutoLevelStage(processor)
-            val heldGainDb = autoLevel.currentGainDb
-            val envelopePower = doubleField(autoLevel, "envelopePower")
-            assertTrue("the input programme must establish a held gain", heldGainDb < -0.5f)
-            assertTrue("the programme envelope must be initialized", envelopePower > 0.0)
+            val originalDelayBuffer = processorLimiterDelayBuffer(processor)
 
             processor.flush()
 
-            assertEquals(heldGainDb, autoLevel.currentGainDb, 0f)
-            assertEquals(envelopePower, doubleField(autoLevel, "envelopePower"), 0.0)
-            assertEquals(0, intField(autoLevel, "rmsWindowFrameCount"))
+            assertSame(
+                "same-format flush must not reconfigure or allocate limiter buffers",
+                originalDelayBuffer,
+                processorLimiterDelayBuffer(processor)
+            )
 
             val changedFormat = AudioProcessor.AudioFormat(44_100, 2, C.ENCODING_PCM_16BIT)
             assertEquals(changedFormat, processor.configure(changedFormat))
             processor.flush()
 
-            assertEquals(0f, autoLevel.currentGainDb, 0f)
-            assertEquals(0.0, doubleField(autoLevel, "envelopePower"), 0.0)
-            assertEquals(0, intField(autoLevel, "rmsWindowFrameCount"))
+            assertTrue(
+                "format change must configure a new limiter buffer",
+                originalDelayBuffer !== processorLimiterDelayBuffer(processor)
+            )
         } finally {
             processor.reset()
             DspEngineBridge.setSettings(DspSettings())
         }
     }
 
-    private fun processorAutoLevelStage(processor: CustomDspAudioProcessor): AutoLevelStage {
+    private fun processorLimiterDelayBuffer(processor: CustomDspAudioProcessor): FloatArray {
         val chain = processor.javaClass.getDeclaredField("chain")
             .apply { isAccessible = true }
             .get(processor)
-        return chain.javaClass.getDeclaredField("autoLevel")
+        val limiter = chain.javaClass.getDeclaredField("limiter")
             .apply { isAccessible = true }
-            .get(chain) as AutoLevelStage
+            .get(chain)
+        return limiter.javaClass.getDeclaredField("delayL")
+            .apply { isAccessible = true }
+            .get(limiter) as FloatArray
     }
-
-    private fun doubleField(target: Any, name: String): Double =
-        target.javaClass.getDeclaredField(name).apply { isAccessible = true }.getDouble(target)
-
-    private fun intField(target: Any, name: String): Int =
-        target.javaClass.getDeclaredField(name).apply { isAccessible = true }.getInt(target)
 
     @Test fun endOfStreamDrainsLookaheadSamplesAndPreservesTheTrackTail() {
         val settings = DspSettings(

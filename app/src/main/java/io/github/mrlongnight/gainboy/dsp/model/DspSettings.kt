@@ -10,6 +10,7 @@ data class DspSettings(
     val outputTrimDb: Float = 0f,
     val targetLufs: Float = -8f,
     val allowedLimiterGrDb: Float = 1f,
+    val automaticTrimDb: Float = 0f,
     val autoLevel: AutoLevelSettings = AutoLevelSettings(),
     val staticEq: StaticEqSettings = StaticEqSettings(enabled = false),
     val dynamicBalancer: DynamicBalancerSettings = DynamicBalancerSettings(),

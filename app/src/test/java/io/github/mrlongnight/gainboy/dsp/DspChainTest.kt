@@ -1,17 +1,17 @@
 package io.github.mrlongnight.gainboy.dsp
 
-import io.github.mrlongnight.gainboy.dsp.model.AutoLevelSettings
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.dsp.model.StereoRmsEvents
-import io.github.mrlongnight.gainboy.dsp.stages.AutoLevelStage
 import io.github.mrlongnight.gainboy.dsp.model.EqBand
 import io.github.mrlongnight.gainboy.dsp.model.DynamicBalancerSettings
 import io.github.mrlongnight.gainboy.dsp.model.LookaheadLimiterSettings
 import io.github.mrlongnight.gainboy.dsp.model.SidechainAgcSettings
 import io.github.mrlongnight.gainboy.dsp.model.StaticEqSettings
+import io.github.mrlongnight.gainboy.dsp.stages.SidechainAgcStage
 import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -25,7 +25,6 @@ class DspChainTest {
             DspSettings(
                 preGainDb = -6f,
                 outputTrimDb = -3f,
-                autoLevel = AutoLevelSettings(enabled = false),
                 limiter = LookaheadLimiterSettings(enabled = false)
             )
         )
@@ -248,11 +247,11 @@ class DspChainTest {
     }
 
     @Test
-    fun flushForSeekClearsTransientStateAndMetersButKeepsAutoLevelReference() {
+    fun flushForSeekClearsAdvancedStageStateAndMeters() {
         val chain = DspChain(
             DspSettings(
                 advancedDspEnabled = true,
-                autoLevel = AutoLevelSettings(enabled = true),
+                automaticTrimDb = 2.5f,
                 staticEq = StaticEqSettings(enabled = true, subBassShelfDb = 6f),
                 dynamicBalancer = DynamicBalancerSettings(enabled = true),
                 sidechainAgc = SidechainAgcSettings(enabled = true),
@@ -269,23 +268,19 @@ class DspChainTest {
             chain.processBlock(left, right, left.size)
         }
 
-        val autoLevel = chain.javaClass.getDeclaredField("autoLevel")
-            .apply { isAccessible = true }
-            .get(chain) as AutoLevelStage
-        val heldGainDb = autoLevel.currentGainDb
-        val envelopePower = doubleField(autoLevel, "envelopePower")
-        assertTrue("the test programme must establish a held gain", heldGainDb < -0.5f)
-        assertTrue("the programme envelope must be initialized", envelopePower > 0.0)
+        val agc = advancedStage(chain, "agc") as SidechainAgcStage
+        assertTrue("the sidechain reference must be initialized", booleanField(agc, "referenceInitialized"))
         assertTrue("the limiter must have active delay", chain.lookaheadLatencySamples > 0)
         assertTrue("metering must contain the preceding programme", chain.readMeteringSnapshot().outputPeakL > 0f)
-        assertTrue("the stereo RMS event snapshot must contain the preceding programme",
-            StereoRmsEvents.readLatest().leftPeak > 0f)
+        assertEquals(2.5f, chain.readMeteringSnapshot().agcGainDb, 0f)
+        assertTrue(
+            "the stereo RMS event snapshot must contain the preceding programme",
+            StereoRmsEvents.readLatest().leftPeak > 0f
+        )
 
         chain.flushForSeek()
 
-        assertEquals(heldGainDb, autoLevel.currentGainDb, 0f)
-        assertEquals(envelopePower, doubleField(autoLevel, "envelopePower"), 0.0)
-        assertEquals(0, intField(autoLevel, "rmsWindowFrameCount"))
+        assertFalse("seek flush must reset the sidechain reference", booleanField(agc, "referenceInitialized"))
         assertEquals(0, chain.lookaheadLatencySamples)
         val clearedMeters = chain.readMeteringSnapshot()
         assertEquals(0f, clearedMeters.inputPeakL, 0f)
@@ -295,11 +290,8 @@ class DspChainTest {
         assertEquals(0f, StereoRmsEvents.readLatest().leftPeak, 0f)
     }
 
-    private fun doubleField(target: Any, name: String): Double =
-        target.javaClass.getDeclaredField(name).apply { isAccessible = true }.getDouble(target)
-
-    private fun intField(target: Any, name: String): Int =
-        target.javaClass.getDeclaredField(name).apply { isAccessible = true }.getInt(target)
+    private fun booleanField(target: Any, name: String): Boolean =
+        target.javaClass.getDeclaredField(name).apply { isAccessible = true }.getBoolean(target)
 
     private fun advancedStage(chain: DspChain, name: String): Any? =
         chain.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(chain)

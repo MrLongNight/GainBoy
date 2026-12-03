@@ -3,7 +3,6 @@ package io.github.mrlongnight.gainboy.dsp
 import io.github.mrlongnight.gainboy.dsp.model.DspMeteringSnapshot
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.dsp.model.freezeForHandoff
-import io.github.mrlongnight.gainboy.dsp.stages.AutoLevelStage
 import io.github.mrlongnight.gainboy.dsp.stages.DynamicBalancerStage
 import io.github.mrlongnight.gainboy.dsp.stages.LookaheadLimiterStage
 import io.github.mrlongnight.gainboy.dsp.stages.MeteringTapStage
@@ -19,7 +18,6 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     private val stageLifecycleLock = Any()
     private var staticEq: StaticEqStage? = null
     private var balancer: DynamicBalancerStage? = null
-    private val autoLevel = AutoLevelStage()
     private var agc: SidechainAgcStage? = null
     private val limiter = LookaheadLimiterStage()
     private val metering = MeteringTapStage()
@@ -85,7 +83,6 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
             resetStages()
             this.sampleRate = sampleRate.coerceAtLeast(8_000)
             this.channelCount = channelCount.coerceIn(1, 2)
-            autoLevel.configure(this.sampleRate, this.channelCount)
             limiter.configure(this.sampleRate, this.channelCount)
             metering.configure(this.sampleRate, this.channelCount)
             if (settings.get().advancedDspEnabled) ensureAdvancedStages()
@@ -103,11 +100,10 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
         metering.reset()
     }
 
-    /** Clears seek-sensitive state without resetting the automatic loudness programme reference. */
+    /** Clears seek-sensitive stage state without reconfiguring filters or allocating buffers. */
     fun flushForSeek() = synchronized(stageLifecycleLock) {
         staticEq?.reset()
         balancer?.reset()
-        autoLevel.flushForSeek()
         agc?.reset()
         limiter.reset()
         metering.reset()
@@ -160,7 +156,6 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
             staticEq?.processBlock(left, right, frameCount, current)
             balancer?.processBlock(left, right, frameCount, current)
         }
-        autoLevel.processBlock(left, right, frameCount, current)
         if (current.advancedDspEnabled) agc?.processBlock(left, right, frameCount, current)
 
         val startTrim = outputTrim
@@ -169,7 +164,7 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
         limiter.processBlock(left, right, frameCount, current)
 
         metering.setLimiterGainReductionDb(limiter.gainReductionDb)
-        metering.setAgcGainDb(autoLevel.currentGainDb)
+        metering.setAgcGainDb(current.automaticTrimDb)
         publishBalancerTelemetry(current.advancedDspEnabled)
         metering.processBlock(left, right, frameCount, current)
     }
@@ -218,7 +213,6 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     private fun resetStages() {
         staticEq?.reset()
         balancer?.reset()
-        autoLevel.reset()
         agc?.reset()
         limiter.reset()
         preGain = 1f
