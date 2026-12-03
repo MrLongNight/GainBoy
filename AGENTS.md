@@ -1,66 +1,51 @@
 # GainBoy Engineering Guide
 
-## Produktkontext
-- GainBoy ist ein werbefreier Android-Player mit Echtzeit-DSP für lokale DJ-Sets (House/Techno, typischerweise 1–3 Stunden).
-- Das Zielgerät hat einen sehr leisen Lineout; Ziel ist ein fester Gain pro Set aus gespeicherter Analyse.
-- Der Limiter dient ausschließlich als Peak-Schutz; im Default findet keine Klangformung statt.
-- Kein Netzwerkzugriff und keine Analytics.
+## Verbindliche Einstiegsreihenfolge
+- Vor Änderungen `README.md`, `docs/ARCHITECTURE.md` und `TODO.md` lesen; für Audio-, Playback-, Analyse- oder Release-Arbeit zusätzlich `docs/DEVICE_VALIDATION.md`.
+- Quellcode und Tests unter `app/src/` sind die Implementierungswahrheit; betroffene Dokumentation im selben Commit aktualisieren.
+- Der frühere P0–P6-Aufgabenplan ist keine aktuelle Spezifikation. Alte erledigte TODO-Schritte nicht erneut umsetzen.
+- Pro Commit eine klar abgegrenzte Änderung; keine unabhängigen Refactorings mit Feature-Arbeit vermischen.
 
-## Verbindliche Audio- und DSP-Regeln
-- Alles unter `dsp/` ist plattformunabhängiges Kotlin ohne Android-, Media3- oder Compose-Abhängigkeiten.
-- Die einzigen Ausnahmen sind `CustomDspAudioProcessor` (Media3-`BaseAudioProcessor` und minimale Audio-Typen) und `SetAudioAnalyzer` (Android-`MediaExtractor`/`MediaCodec` für die Set-Decodierung).
-- Jede `processBlock()`-Implementierung ist zero-allocation: keine Objekt-/Array-Erzeugung, Boxing, Collection-Operationen mit Allokationen, Locks, Logs oder I/O.
-- Filterzustände, Delay-Lines und Scratch-Buffer werden außerhalb der Audio-Callbacks in `configure()` angelegt und vorallokiert.
-- Master-Bypass muss bei aktiviertem Bypass bit-identische Eingangssamples ausgeben.
-- Settings werden als unveränderliche Snapshots vorbereitet und atomar an den Audio-Thread übergeben; `processBlock()` bleibt lock-frei.
-- `CustomDspAudioProcessor`: den wiederverwendbaren Media3-Output-Buffer während `flush()` vorallokieren; pro `queueInput()` höchstens `BLOCK_FRAMES` ausgeben; nicht konsumierte Input-Bytes für den nächsten Aufruf stehen lassen; der 10-ms-Limiter-Tail muss in denselben Buffer passen. Beide Adapterdateien `CustomDspAudioProcessor.kt` und `SetAudioAnalyzer.kt` bleiben jeweils unter 250 Zeilen; größere Hilfslogik wird in plattformunabhängige Top-Level-Dateien ausgelagert.
+## Build- und Qualitäts-Gates
+| Zweck | Befehl |
+|---|---|
+| Unit- und Architekturtests | `./gradlew testDebugUnitTest` |
+| Debug-Build | `./gradlew assembleDebug` |
+| Release-Build | `./gradlew assembleRelease` |
+| Android Lint | `./gradlew lintDebug` |
+| Gesamtes lokales Gate | `./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug` |
 
-## Metering-Trennung
-- Langsamer UI-Zustand bleibt getrennt von hochfrequentem `meteringState`.
-- Screens und Navigation dürfen rohe Metering-Werte weder lesen noch sammeln.
-- Visualizer sammeln ausschließlich das begrenzte `StereoRmsEvents`-Unit-Signal mit `collectAsStateWithLifecycle()`.
-- Der Visualizer liest den sequenzgesicherten atomaren RMS/Peak-Snapshot auf dem Collector-Thread; unveränderliche Skalarwerte werden erst in Canvas/Draw gelesen.
-- Andere detaillierte Telemetrie bleibt hinter Provider-Lambdas und wird ausschließlich in Canvas/Draw gelesen.
-- Der veränderliche Double-Buffer-Snapshot des Audio-Threads wird nie direkt an einen UI-Frame gegeben.
-- Vor der Veröffentlichung in `meteringState` wird über das Metering-Seqlock in vorallokierte, UI-eigene Buffer kopiert.
+- GitHub Actions `Android CI` führt Build/Tests und danach `lintDebug` aus; beide Schritte sind blockierend.
+- Vor dem nächsten Arbeitsschritt den CI-Status des vorherigen Commits einmal prüfen; laufende Jobs weder pollen noch als bestanden werten.
+- Kein Build-, Test-, Lint- oder Geräte-Gate als bestanden melden, wenn es nicht tatsächlich ausgeführt wurde.
+- Physische Geräteprüfungen sind separat; bei fehlender Hardware `NOT VERIFIED` dokumentieren, niemals aus JVM-Tests ableiten.
 
-## Workflow
-- Build und JVM-Tests: `./gradlew assembleDebug assembleRelease testDebugUnitTest` (JDK 17).
-- Wenn Ausführen/Kompilieren nicht möglich ist, ist GitHub Actions „Android CI“ die einzige Verifikation.
-- Nie auf den CI-Lauf des eigenen Commits warten oder pollen; vor dem nächsten Punkt den CI-Lauf des vorherigen Commits prüfen. Fehlgeschlagene Läufe anhand der Logs beheben.
-- Commit-Präfixe: `feat:`, `fix:`, `chore:`.
+## Audio-, DSP- und Threading-Invarianten
+- `dsp/math/` und `dsp/stages/` bleiben reines JVM-Kotlin ohne Android-/AndroidX-Abhängigkeiten.
+- Android-/Media3-Adapter-Ausnahmen im DSP-Bereich sind ausschließlich `CustomDspAudioProcessor.kt` und `SetAudioAnalyzer.kt`.
+- Der Audio-Thread und der gesamte von `processBlock()` erreichbare Aufrufpfad sind echtzeitkritisch: keine Allokationen, Arrays/Objekte, Boxing, Collection-Pipelines, Locks, Blocking, Logs oder I/O.
+- Filter, Delay-Lines, Scratch- und PCM-Buffer außerhalb der Audio-Callbacks konfigurieren und vorallokieren.
+- Settings als unveränderliche Snapshots vorbereiten und atomar veröffentlichen; keine gemeinsam veränderlichen UI-Objekte an den Audio-Thread übergeben.
+- Master-Bypass muss Eingangssamples bit-identisch ausgeben; dafür bestehende Tests erhalten und bei Änderungen erweitern.
+- DSP-Reihenfolge: Pre-Gain plus gespeicherter statischer Track-Trim, optional EQ/Dynamic-Balancer/Sidechain-AGC, Output-Trim, Lookahead-Limiter, danach Metering-Tap.
+- Der Limiter bleibt die letzte klangverändernde Stufe; der Metering-Tap danach ist nur Messung.
+- `automaticTrimDb` stammt aus der vollständigen gespeicherten Set-Analyse; keine Live-Auto-Loudness-Regelung einführen.
+- Advanced-DSP bleibt opt-in und standardmäßig deaktiviert.
+- `CustomDspAudioProcessor.kt` und `SetAudioAnalyzer.kt` bleiben jeweils unter 250 Zeilen; keine Kotlin-Datei darf 400 Zeilen überschreiten (300 als Refactoring-Richtwert).
 
-## Code-Stil
-- Lesbarkeit vor Zeilenzahl; eine Anweisung pro Zeile und explizite Imports.
-- Maximal 120 Zeichen pro Zeile; keine Verdichtung, nur um Zeilenlimits einzuhalten.
-- Richtwert etwa 300 Zeilen pro Datei; mehr als 400 Zeilen sind unzulässig.
+## Metering, Persistenz und UI
+- Langsamer Player-UI-State und hochfrequentes Metering getrennt halten; Screens/Navigation sammeln keine rohen Metering-Snapshots.
+- Stereo-RMS/Peak über `StereoRmsEvents` (begrenztes `SharedFlow<Unit>` plus immutable Scalar-Snapshot) konsumieren.
+- Detailliertes Metering nur über UI-eigene Snapshot-Kopien und Provider-Lambdas in Canvas/Draw lesen; Audio-Thread-Double-Buffer nie direkt an UI-Frames weitergeben.
+- Neue persistierte Felder erhalten abwärtskompatible Defaults; JSON bleibt mit `ignoreUnknownKeys` tolerant.
+- DataStore niemals destruktiv migrieren; destruktives Fallback ist ausschließlich für regenerierbare Room-Caches zulässig.
+- Die zwei Hauptziele sind Player und Settings; Settings werden über die Aktion oben rechts geöffnet.
+- UI-Defaults: `RETRO_GBC` plus `GBC_TEAL`; gespeicherte Nutzerwahl hat Vorrang. Theme-/Palette-Tokens liegen in `ui/theme/ThemeTokens.kt`.
+- Audio-Offload und Float-Output bleiben deaktiviert, bis die konkrete Custom-DSP-Pipeline auf Zielgeräten validiert ist.
 
-## Persistenz
-- Neue Felder in `DspSettings` erhalten immer abwärtskompatible Defaults.
-- JSON-Decodierung verwendet `ignoreUnknownKeys`.
-- Die Cache-Datenbank darf destruktiv migrieren; DataStore niemals.
-
-## Tests
-- Jede Logikänderung erhält einen passenden Pure-JVM-Test; kein Robolectric.
-- Tests spiegeln die Namen der DSP-Stages und UI-Controls wider.
-- Tests verwenden keine unnötig engen Toleranzen für numerische DSP-Ergebnisse.
-
-## Bewusste Entscheidungen
-- Audio-Offload bleibt deaktiviert.
-- Float-Output bleibt bis zum erfolgreichen Gerätetest deaktiviert.
-- Der Limiter ist immer die letzte DSP-Stufe.
-- Advanced-DSP (EQ, Dynamic Balancer, Sidechain AGC) bleibt opt-in und standardmäßig aus.
-
-## Nicht-Ziele
-- Keine Werbung, kein Netzwerk und keine Analytics.
-- Keine Live-Lautheitsregelung; der Gain kommt aus der gespeicherten Analyse.
-
-## Design
-- Standard für Neuinstallationen: `RETRO_GBC` mit `GBC_TEAL`; gespeicherte Nutzer-Auswahl hat Vorrang.
-- Game-Boy-Color-Look mit klaren LCD-Flächen, eckigen Rahmen und horizontalen Segment-Levelmetern.
-- Akzente in Oliv, Magenta und Amber; konkrete Werte stehen in `ui/theme/Color.kt`.
-- Monospace-Schrift mit tabellarischen Ziffern für Zahlenwerte.
-- Keine Retro-Verkleidung.
+## Routing Map
+- Bei jeder Kotlin-Datei-Neuanlage, Verschiebung oder Löschung diese Routing Map im selben Commit aktualisieren.
+- Der Architekturtest `routingMapListsEverySourceAndMirroredTestFile()` ist das Vollständigkeits-Gate.
 
 ## Codebase Routing Map (exakte Dateizuordnung)
 
