@@ -1,10 +1,10 @@
 package io.github.mrlongnight.gainboy.ui.state
-import android.app.Application
-import android.content.*
 import android.Manifest
+import android.app.Application
+import android.content.ComponentName
 import android.content.pm.PackageManager
-import android.os.Build
 import android.net.Uri
+import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -16,13 +16,21 @@ import androidx.media3.session.SessionToken
 import io.github.mrlongnight.gainboy.data.AudioLibraryTrack
 import io.github.mrlongnight.gainboy.data.CalibrationToneFile
 import io.github.mrlongnight.gainboy.data.DspPreferencesRepository
+import io.github.mrlongnight.gainboy.dsp.SetAnalysisResult
 import io.github.mrlongnight.gainboy.dsp.model.DspMetering
 import io.github.mrlongnight.gainboy.dsp.model.DspPreset
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.service.DspEngineBridge
 import io.github.mrlongnight.gainboy.service.PlaybackService
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 /** Coordinates slow player state, persistence, Media3 transport, and a separate foreground meter loop. */
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = DspPreferencesRepository(application)
@@ -31,39 +39,58 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     val audioLibraryState: StateFlow<AudioLibraryState> = audioLibraryController.state
     val waveformState: StateFlow<WaveformState> = waveformController.state
     val artworkState: StateFlow<ArtworkState> = waveformController.artworkState
-    val limiterLatencyUs: Long get() = DspEngineBridge.lookaheadLatencyUs()
+    val limiterLatencyUs: Long
+        get() = DspEngineBridge.lookaheadLatencyUs()
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
     private val _meteringState = MutableStateFlow<DspMetering>(DspMetering.EMPTY)
     val meteringState: StateFlow<DspMetering> = _meteringState.asStateFlow()
     private var automaticTrimState = AutomaticTrimState()
     private val setAnalysisController = SetAnalysisController(application, viewModelScope) { status, result ->
-        if (result != null) applyAutomaticAnalysisTrim(result)
+        if (result != null) {
+            applyAutomaticAnalysisTrim(result)
+        }
         _uiState.update { it.copy(analysisStatus = status, analysisResult = result) }
     }
     private var controller: MediaController? = null
-    private var cleared = false; private var uiForeground = false
+    private var cleared = false
+    private var uiForeground = false
     private var pendingItems: List<MediaItem> = emptyList()
     private var pendingStartIndex = 0
     private var pendingAutoPlay = false
     private var calibrationToneUri: String? = null
     private val calibrationController = CalibrationController(application, viewModelScope)
-    private val meteringController = PlayerMeteringController(viewModelScope) { _meteringState.value = it }
+    private val meteringController = PlayerMeteringController(viewModelScope) {
+        _meteringState.value = it
+    }
     private val mainExecutor = ContextCompat.getMainExecutor(application)
     private val controllerFuture = MediaController.Builder(
         application,
         SessionToken(application, ComponentName(application, PlaybackService::class.java))
     ).buildAsync()
-    private val queueController = PlayerQueueController(application, repository, viewModelScope) { items, index, autoPlay ->
-        queueMediaItems(items, index)
-        if (autoPlay) {
-            if (controller == null) pendingAutoPlay = true else controller?.play()
+    private val queueController = PlayerQueueController(
+        application,
+        repository,
+        viewModelScope,
+        onQueueReady = { items, index, autoPlay ->
+            queueMediaItems(items, index)
+            if (autoPlay) {
+                if (controller == null) {
+                    pendingAutoPlay = true
+                } else {
+                    controller?.play()
+                }
+            }
         }
-    }
+    )
     private val playerListener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = updatePlayerUi()
+        override fun onEvents(player: Player, events: Player.Events) {
+            updatePlayerUi()
+        }
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            if (_uiState.value.isCalibrationToneActive) return
+            if (_uiState.value.isCalibrationToneActive) {
+                return
+            }
             queueController.persistCurrentIndex(controller?.currentMediaItemIndex ?: -1)
         }
     }
@@ -71,16 +98,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         DspEngineBridge.setSettings(_uiState.value.dspSettings)
         queueController.restoreSavedQueue()
         controllerFuture.addListener({
-            if (!cleared) runCatching { controllerFuture.get() }.onSuccess { connected ->
-                controller = connected
-                connected.addListener(playerListener)
-                if (pendingItems.isNotEmpty()) {
-                    loadMediaItemsNow(pendingItems, pendingStartIndex)
-                    pendingItems = emptyList()
-                    if (pendingAutoPlay) connected.play()
-                    pendingAutoPlay = false
+            if (!cleared) {
+                runCatching { controllerFuture.get() }.onSuccess { connected ->
+                    controller = connected
+                    connected.addListener(playerListener)
+                    if (pendingItems.isNotEmpty()) {
+                        loadMediaItemsNow(pendingItems, pendingStartIndex)
+                        pendingItems = emptyList()
+                        if (pendingAutoPlay) {
+                            connected.play()
+                        }
+                        pendingAutoPlay = false
+                    }
+                    updatePlayerUi()
                 }
-                updatePlayerUi()
             }
         }, mainExecutor)
         viewModelScope.launch {
@@ -97,7 +128,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
         viewModelScope.launch {
             repository.waveformWindowSeconds.collect { seconds ->
-                _uiState.update { it.copy(waveformWindowDurationMs = seconds * 1_000L) }
+                _uiState.update {
+                    it.copy(waveformWindowDurationMs = seconds * 1_000L)
+                }
             }
         }
         viewModelScope.launch {
@@ -107,16 +140,26 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
         viewModelScope.launch {
             while (isActive) {
-                if (uiForeground || controller?.isPlaying == true) updatePlayerUi()
+                if (uiForeground || controller?.isPlaying == true) {
+                    updatePlayerUi()
+                }
                 delay(250L)
             }
         }
     }
-    fun playPause() = controller?.let { if (it.isPlaying) it.pause() else it.play() }
-    private fun applyAutomaticAnalysisTrim(result: io.github.mrlongnight.gainboy.dsp.SetAnalysisResult) {
+    fun playPause() = controller?.let { player ->
+        if (player.isPlaying) {
+            player.pause()
+        } else {
+            player.play()
+        }
+    }
+    private fun applyAutomaticAnalysisTrim(result: SetAnalysisResult) {
         val trackUri = _uiState.value.currentTrackUri ?: return
         val applied = automaticTrimState.apply(trackUri, result.recommendedTrimDb)
-        if (applied == automaticTrimState) return
+        if (applied == automaticTrimState) {
+            return
+        }
         automaticTrimState = applied
         DspEngineBridge.setSettings(engineSettings(_uiState.value.dspSettings))
     }
@@ -129,30 +172,51 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(positionMs = target) }
     }
     fun playQueueItem(index: Int) {
-        controller?.let { player -> if (index in 0 until player.mediaItemCount) {
-            player.seekToDefaultPosition(index); player.play()
-        } }
+        controller?.let { player ->
+            if (index in 0 until player.mediaItemCount) {
+                player.seekToDefaultPosition(index)
+                player.play()
+            }
+        }
     }
     fun skipBack30Seconds() = seekBy(-30_000L)
     fun skipForward30Seconds() = seekBy(30_000L)
-    fun previous() { controller?.seekToPreviousMediaItem() }
-    fun next() { controller?.seekToNextMediaItem() }
+    fun previous() {
+        controller?.seekToPreviousMediaItem()
+    }
+    fun next() {
+        controller?.seekToNextMediaItem()
+    }
     fun loadTracks(uris: List<Uri>) = queueController.loadTracks(uris)
     fun onAudioPermissionResult(granted: Boolean) {
         _uiState.update { it.copy(hasAudioPermission = granted) }
-        if (granted) audioLibraryController.refresh()
+        if (granted) {
+            audioLibraryController.refresh()
+        }
     }
     fun refreshAudioPermission() {
-        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-            Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
-        val granted = getApplication<Application>().checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        val granted = getApplication<Application>().checkSelfPermission(permission) ==
+            PackageManager.PERMISSION_GRANTED
         _uiState.update { it.copy(hasAudioPermission = granted) }
-        if (granted) audioLibraryController.refresh()
+        if (granted) {
+            audioLibraryController.refresh()
+        }
     }
     fun refreshAudioLibrary() = audioLibraryController.refresh()
-    fun hideAudioTrack(track: AudioLibraryTrack) { viewModelScope.launch { repository.hideAudioUri(track.uri.toString()) } }
+    fun hideAudioTrack(track: AudioLibraryTrack) {
+        viewModelScope.launch {
+            repository.hideAudioUri(track.uri.toString())
+        }
+    }
     fun playCalibrationTone() {
-        if (calibrationController.isRunning) return
+        if (calibrationController.isRunning) {
+            return
+        }
         _uiState.update { it.copy(isCalibrationToneActive = true) }
         calibrationController.start(
             settings = _uiState.value.dspSettings,
@@ -173,22 +237,33 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
     fun stopCalibrationTone() {
-        if (!calibrationController.isRunning && !_uiState.value.isCalibrationToneActive) return
+        if (!calibrationController.isRunning && !_uiState.value.isCalibrationToneActive) {
+            return
+        }
         finishCalibrationSession()
         controller?.clearMediaItems()
     }
     private fun finishCalibrationSession() {
         calibrationToneUri = null
         val restore = calibrationController.finish()
-        _uiState.update { it.copy(dspSettings = restore ?: it.dspSettings, isCalibrationToneActive = false) }
-        if (restore != null) DspEngineBridge.setSettings(engineSettings(restore))
+        _uiState.update {
+            it.copy(
+                dspSettings = restore ?: it.dspSettings,
+                isCalibrationToneActive = false
+            )
+        }
+        if (restore != null) {
+            DspEngineBridge.setSettings(engineSettings(restore))
+        }
     }
     fun playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int) =
         queueController.playLibraryQueue(tracks, startIndex)
     fun updateWaveformWindowDuration(seconds: Int) {
         val boundedSeconds = seconds.coerceIn(10, 120)
         _uiState.update { it.copy(waveformWindowDurationMs = boundedSeconds * 1_000L) }
-        viewModelScope.launch { repository.saveWaveformWindowSeconds(boundedSeconds) }
+        viewModelScope.launch {
+            repository.saveWaveformWindowSeconds(boundedSeconds)
+        }
     }
     fun updateDspSettings(value: DspSettings) {
         _uiState.update { it.copy(dspSettings = value) }
@@ -197,15 +272,29 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun selectPreset(preset: DspPreset) = updateDspSettings(preset.settings)
     fun saveCustomPreset(preset: DspPreset) {
-        viewModelScope.launch { repository.saveCustomPresets(_uiState.value.customPresets.filterNot { it.id == preset.id } + preset.copy(factory = false)) }
+        viewModelScope.launch {
+            repository.saveCustomPresets(
+                _uiState.value.customPresets
+                    .filterNot { it.id == preset.id } + preset.copy(factory = false)
+            )
+        }
     }
     fun deleteCustomPreset(id: String) {
-        viewModelScope.launch { repository.saveCustomPresets(_uiState.value.customPresets.filterNot { it.id == id }) }
+        viewModelScope.launch {
+            repository.saveCustomPresets(
+                _uiState.value.customPresets.filterNot { it.id == id }
+            )
+        }
     }
-    fun setActiveTab(tab: PlayerTab) = _uiState.update { it.copy(activeTab = tab) }
+    fun setActiveTab(tab: PlayerTab) {
+        _uiState.update { it.copy(activeTab = tab) }
+    }
     /** Call from Activity/Compose lifecycle; telemetry work stops completely when UI is backgrounded. */
     fun readMeteringSnapshot(): DspMetering = _meteringState.value
-    fun setUiForeground(foreground: Boolean) { uiForeground = foreground; meteringController.setForeground(foreground) }
+    fun setUiForeground(foreground: Boolean) {
+        uiForeground = foreground
+        meteringController.setForeground(foreground)
+    }
     override fun onCleared() {
         cleared = true
         queueController.clear()
@@ -228,18 +317,28 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
     private fun playSingleItem(item: MediaItem) {
-        pendingItems = listOf(item); pendingStartIndex = 0; pendingAutoPlay = true
+        pendingItems = listOf(item)
+        pendingStartIndex = 0
+        pendingAutoPlay = true
         controller?.let { player ->
-            loadMediaItemsNow(listOf(item), 0); pendingItems = emptyList(); pendingAutoPlay = false
+            loadMediaItemsNow(listOf(item), 0)
+            pendingItems = emptyList()
+            pendingAutoPlay = false
             player.play()
         }
     }
     private fun queueMediaItems(items: List<MediaItem>, startIndex: Int) {
-        pendingItems = items; pendingStartIndex = startIndex
-        if (controller != null) { loadMediaItemsNow(items, startIndex); pendingItems = emptyList() }
+        pendingItems = items
+        pendingStartIndex = startIndex
+        if (controller != null) {
+            loadMediaItemsNow(items, startIndex)
+            pendingItems = emptyList()
+        }
     }
     private fun loadMediaItemsNow(items: List<MediaItem>, startIndex: Int) {
-        controller?.setMediaItems(items, startIndex, 0L); controller?.prepare(); updatePlayerUi()
+        controller?.setMediaItems(items, startIndex, 0L)
+        controller?.prepare()
+        updatePlayerUi()
     }
     private fun updatePlayerUi() {
         val player = controller ?: return
@@ -251,12 +350,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             DspEngineBridge.setSettings(engineSettings(_uiState.value.dspSettings))
         }
         val preparingCalibration = _uiState.value.isCalibrationToneActive && calibrationToneUri == null
-        if (calibrationToneUri != null && _uiState.value.isCalibrationToneActive &&
+        if (
+            calibrationToneUri != null &&
+            _uiState.value.isCalibrationToneActive &&
             (uriKey != calibrationToneUri || player.playbackState == Player.STATE_ENDED)
         ) {
             val toneEnded = uriKey == calibrationToneUri && player.playbackState == Player.STATE_ENDED
             finishCalibrationSession()
-            if (toneEnded) player.clearMediaItems()
+            if (toneEnded) {
+                player.clearMediaItems()
+            }
         }
         val isCalibrationTrack = _uiState.value.isCalibrationToneActive &&
             (preparingCalibration || uriKey == calibrationToneUri)

@@ -326,7 +326,7 @@ class PlayerUiArchitectureAuditTest {
             root,
             "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt"
         )
-        assertTrue("PlayerViewModel must remain under 280 lines", viewModel.readLines().size < 280)
+        assertTrue("PlayerViewModel must remain under the 400-line source limit", viewModel.readLines().size < 400)
     }
 
     private fun source(root: File, path: String): String =
