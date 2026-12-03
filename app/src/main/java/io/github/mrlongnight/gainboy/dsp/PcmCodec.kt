@@ -91,7 +91,10 @@ internal object PcmCodec {
         }
     }
 
-    /** Rounds to nearest instead of truncating, which removes a constant DC/rounding bias; exact for decoded PCM16 input. */
+    /**
+     * Rounds to nearest instead of truncating to remove constant DC/rounding bias.
+     * Exact for decoded PCM16 input.
+     */
     private fun toPcm16(value: Float): Short =
         Math.round(finite(value).coerceIn(-1f, 1f) * 32768f)
             .coerceIn(-32768, 32767)
