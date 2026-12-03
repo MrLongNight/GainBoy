@@ -137,6 +137,6 @@ Audit-Basis: Repository-Tree und aktuelle Dateien auf `main` beim Commit `578886
 ## Noch offen / nicht durch Quell-Audit ersetzbar
 
 - System-Boost Weg B (sessionbasierte AudioEffect-Broadcast-Integration) ist nicht umgesetzt; Weg A mit `LoudnessEnhancer(0)` ist vorhanden.
-- Hardwaretests: Hintergrund-Playback, Seeking ohne Knacksen, Abziehen von Kopfhörern, Gain/Limiter-Verhalten, System-Boost auf konkretem Android-Gerät und herstellerspezifische Energiesparregeln.
+- Hardwaretests: Hintergrund-Playback, Seeking ohne Knacksen, Abziehen von Kopfhörern, Gain/Limiter-Verhalten, System-Boost auf konkretem Android-Gerät und herstellerspezifische Energiesparregeln. In der aktuellen Build-Umgebung sind weder `adb`, Android SDK noch ein Emulator-/Autonom-Runner installiert; dieser Teil konnte daher nicht ausgeführt werden.
 - Für Play Console muss der konkrete `specialUse`-Foreground-Service-Zweck zusätzlich in der Play Console deklariert und geprüft werden.
 

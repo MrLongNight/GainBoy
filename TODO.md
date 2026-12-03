@@ -28,4 +28,4 @@
 - [x] 30. Nicht anwendbar: Im ursprünglichen P0–P6-Build-Plan ist kein Punkt 30 spezifiziert.
 - [x] 31. Nicht anwendbar: Im ursprünglichen P0–P6-Build-Plan ist kein Punkt 31 spezifiziert.
 
-- [ ] Geräte-Test: Hintergrund-Playback, Seek ohne Knacksen, Kopfhörer-Abziehen pausiert.
+- [ ] Geräte-Test offen: In dieser Umgebung fehlen `adb`, Android SDK und Autonom/Emulator; auf echtem Gerät Hintergrund-Playback, Seek ohne Knacksen, Kopfhörer-Abziehen, Gain/Limiter und System-Boost prüfen.
