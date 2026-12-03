@@ -2,7 +2,7 @@
 
 - [ ] 5. GainBoy-Specs_ToDo.md nach dem Commit von AGENTS.md und TODO.md löschen (falls im Repository vorhanden).
 - [x] 6. Bereits umgesetzt: Formatabhängiges Configure, allokationsfreier Seek-Flush und JVM-Tests in DspChain/CustomDspAudioProcessor.
-- [ ] 7. Wake-Lock für den PlaybackService konfigurieren und WAKE_LOCK deklarieren.
+- [x] 7. Bereits umgesetzt: setWakeMode(C.WAKE_MODE_LOCAL) und WAKE_LOCK sind konfiguriert.
 - [ ] 8. POST_NOTIFICATIONS per Activity-Result-API anfordern; Ablehnung darf Playback/Analyse nicht blockieren.
 - [ ] 9. DSP-Settings-Initial-Load und distinctUntilChanged gegen veraltete Emissionen absichern.
 - [ ] 10. Player-UI-Polling auf Vordergrund oder laufende Wiedergabe begrenzen.
