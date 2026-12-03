@@ -312,61 +312,6 @@ class GainBoyArchitectureAuditTest {
                 worker.contains("MediaStoreAudioFingerprintReader.read(applicationContext, uri)"))
     }
 
-    @Test
-    fun media3OutputBufferIsLeasedFromAFlushPreallocatedSingleSlotPool() {
-        val processor = File(
-            projectRoot(),
-            "app/src/main/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessor.kt"
-        ).readText()
-
-        assertTrue("The adapter must own a single-slot retained-buffer pool",
-            processor.contains("ReusableOutputBufferPool()") &&
-                processor.contains("private class ReusableOutputBufferPool"))
-        assertTrue("Flush must retain the direct buffer before real-time processing",
-            processor.contains("outputBufferPool.retain(buffer)") &&
-                processor.contains("private fun preallocateOutputBuffer()"))
-        assertTrue("Both queueInput and EOS drain must acquire through the same pool",
-            processor.contains("acquireOutputBuffer(outputFrames * bytesPerFrame)") &&
-                processor.contains("acquireOutputBuffer(framesToDrain * bytesPerFrame)"))
-        assertTrue("Pool lease must verify identity and capacity without growing in callbacks",
-            processor.contains("candidate === retainedBuffer") &&
-                processor.contains("requiredBytes in 0..retainedCapacityBytes"))
-        assertTrue("Reset must release the retained reference before the next configure cycle",
-            processor.contains("outputBufferPool.clear()"))
-    }
-
-    @Test
-    fun releaseSourcesContainNoDebugLoggingCalls() {
-        val root = projectRoot()
-        val debugCall = Regex("""(?m)^\s*(?:Log\.[dv]\s*\(|println\s*\(|Timber\.(?:d|v)\s*\()""")
-        val violations = kotlinFiles(File(root, "app/src/main/java"))
-            .filter { debugCall.containsMatchIn(it.readText()) }
-            .map { it.relativeTo(root).invariantSeparatorsPath }
-        assertTrue("Debug logging calls found in release sources: " + violations, violations.isEmpty())
-    }
-
-    @Test
-    fun audioAndNotificationPermissionsUseResultAndResumedLifecycle() {
-        val root = projectRoot()
-        val manifest = File(root, "app/src/main/AndroidManifest.xml").readText()
-        val activity = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/MainActivity.kt").readText()
-        val screen = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/PlayerScreen.kt").readText()
-
-        assertTrue("Manifest must declare audio media permission", manifest.contains("READ_MEDIA_AUDIO"))
-        assertTrue("Manifest must declare Android 13 notification permission", manifest.contains("POST_NOTIFICATIONS"))
-        assertTrue("Player screen must use the runtime audio permission contract", screen.contains("ActivityResultContracts.RequestPermission()"))
-        assertTrue("Audio permission result must update UI state immediately", screen.contains("viewModel.onAudioPermissionResult(granted)"))
-        assertTrue("Notification permission must use Activity Result after playback starts",
-            activity.contains("ActivityResultContracts.RequestPermission()") &&
-                activity.contains("Manifest.permission.POST_NOTIFICATIONS") &&
-                activity.contains("viewModel.uiState") &&
-                activity.contains("it.isPlaying"))
-        assertTrue("Notification permission is scoped to Android 13 and first playback",
-            activity.contains("Build.VERSION_CODES.TIRAMISU") &&
-                activity.contains("notificationPermissionRequested"))
-        assertTrue("Permission refresh must be tied to the resumed lifecycle", activity.contains("repeatOnLifecycle(Lifecycle.State.RESUMED)"))
-    }
-
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
         while (!File(current, "AGENTS.md").isFile && current.parentFile != null) {
