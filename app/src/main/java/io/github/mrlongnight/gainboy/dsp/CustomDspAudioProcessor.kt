@@ -3,11 +3,13 @@ package io.github.mrlongnight.gainboy.dsp
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
+import androidx.media3.common.util.UnstableApi
 import io.github.mrlongnight.gainboy.service.DspEngineBridge
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /** Media3 adapter with reusable block buffers and frame-aligned input carry-over. */
+@UnstableApi
 class CustomDspAudioProcessor : BaseAudioProcessor() {
     private val chain = DspChain()
     private val left = FloatArray(BLOCK_FRAMES)
