@@ -1,105 +1,104 @@
 # GainBoy
 
-GainBoy is an ad-free Android player for local audio and long-form DJ sets. It combines Media3 playback with a real-time DSP chain, waveform navigation, album artwork and live audio metering.
+GainBoy is a local-first Android audio player for long-form DJ sets. It combines Media3 playback with a real-time DSP chain, waveform navigation, local loudness analysis and live audio metering.
 
-**Application ID:** `io.github.mrlongnight.gainboy`  
-**Platform:** Android 8.0 (API 26) and newer  
-**Build toolchain:** JDK 17, Android SDK, Gradle wrapper  
-**Current app version:** `0.1.0`
+| | |
+|---|---|
+| Application ID | `io.github.mrlongnight.gainboy` |
+| Minimum Android version | Android 8.0 (API 26) |
+| Compile / target SDK | 36 / 36 |
+| Java toolchain | JDK 17 |
+| Current version name | `0.1.0` |
 
-## Features
+## Product capabilities
 
-### Player and library
+### Local library and playback
+- Browse local audio tracks discovered through MediaStore.
+- Play through a Media3 `MediaSessionService` with persistent system media controls.
+- Keep playback running when the UI moves to the background.
+- Navigate long sets with a waveform, seek bar and transport controls.
+- Display embedded artwork in the player and library.
 
-- Browse local audio files and import multiple documents.
-- Play local tracks through a Media3 playback service with persistent media controls.
-- Navigate long sets with a waveform, seek bar and transport controls (previous, −30 s, play/pause, +30 s, next).
-- Display embedded album artwork in the player and as compact artwork thumbnails in the library.
-- Keep playback and audio processing available through the playback service when the app is in the background.
+### Full-set analysis and static trim
+- Decode the complete audio file sequentially with Android `MediaExtractor` / `MediaCodec`; the analysis does not sample a few representative windows.
+- Calculate integrated loudness (LUFS), maximum sample peak and analysis metadata without retaining the complete decoded PCM stream.
+- Run single-track or sequential library analysis with WorkManager, progress reporting and cancellation.
+- Cache analysis results using a source fingerprint so changed files do not silently reuse stale measurements.
+- Use cached measurements to calculate a static per-track input trim. This is not a continuous live loudness normalizer.
 
-### Audio processing
-
-- Automatic loudness leveling and output lookahead limiting are available in the standard playback chain.
-- Optional advanced processing can be enabled in Settings: static EQ, five-band Dynamic Balancer and sidechain AGC.
+### DSP and metering
+- Standard playback path includes input pre-gain, cached static track trim, output trim and a lookahead peak limiter.
+- Optional advanced processing includes static EQ, a five-band Dynamic Balancer and sidechain AGC; these stages are off by default.
 - Factory and custom DSP presets are persisted with DataStore.
-- Live visualizers show spectrum, five-band dynamics and stereo output metering.
-- A calibration-tone tool provides nine reference tones for device/output checks.
-- Set analysis samples representative sections of a track and can suggest an input trim.
+- Live visualizers expose spectrum, five-band dynamics and stereo output RMS/peak telemetry.
+- The calibration tool provides nine reference tones.
+- Master bypass is required to preserve input samples bit-for-bit.
 
-### App navigation and version
+### Appearance and experimental features
+- UI styles: Modern and Retro GBC. New installs default to Retro GBC / GBC Teal; stored user choices take precedence.
+- Boot animation and boot sound can be configured independently.
+- System Boost is an experimental, separate global Android audio effect. Behavior depends on the device and audio route; it is not part of the Media3 DSP chain.
 
-- The player is the main screen. Open **EINSTELLUNGEN** from the top-right corner.
-- The Settings screen displays the app version and build number.
-- The bottom navigation bar has been removed.
+## Navigation
 
-## Build
+The app has two main destinations: Player and Settings. Settings are opened from the action in the top-right corner of the app.
 
-The project requires JDK 17 and an installed Android SDK.
+## Build and verification
 
-Build the debug and release variants:
+Requirements: JDK 17 and an installed Android SDK.
 
-```bash
-./gradlew assembleDebug
-./gradlew assembleRelease
-```
-
-Run the JVM unit tests:
+Run the blocking checks locally:
 
 ```bash
-./gradlew testDebugUnitTest
+./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug
 ```
 
-Run the same blocking checks used by CI:
+Individual commands:
 
-```bash
-./gradlew assembleDebug assembleRelease testDebugUnitTest
-```
+| Task | Command |
+|---|---|
+| JVM unit and architecture tests | `./gradlew testDebugUnitTest` |
+| Debug APK | `./gradlew assembleDebug` |
+| Release APK | `./gradlew assembleRelease` |
+| Android Lint | `./gradlew lintDebug` |
 
-## APK names and locations
+The GitHub Actions workflow runs `assembleDebug assembleRelease testDebugUnitTest` and then `lintDebug`. Both steps are blocking. A lint failure fails the job and prevents the later APK-upload steps from running.
 
-The Gradle build creates versioned APK copies after each assemble task:
+## APK outputs and signing
+
+After an assemble task, Gradle copies the APK to:
 
 - Debug: `app/build/outputs/versioned-apk/debug/GainBoy-v<versionName>-<versionCode>-debug.apk`
 - Release: `app/build/outputs/versioned-apk/release/GainBoy-v<versionName>-<versionCode>-release.apk`
 
-The current version name is configured as `0.1.0` in `app/build.gradle.kts`. The version code uses `GITHUB_RUN_NUMBER` in GitHub Actions and falls back to `1` for local builds.
+The version name is configured in `app/build.gradle.kts`. CI uses `GITHUB_RUN_NUMBER` as version code; local builds fall back to `1`.
 
-GitHub Actions uploads the debug APK as an installable artifact and uploads the release APK when that file is produced. Artifact names include the commit SHA. APK artifacts are retained for 30 days.
-
-For a signed release, configure these environment variables in the build environment:
+Release signing is optional for local builds. Configure all four variables in the build environment to sign a release:
 
 - `RELEASE_STORE_FILE`
 - `RELEASE_STORE_PASSWORD`
 - `RELEASE_KEY_ALIAS`
 - `RELEASE_KEY_PASSWORD`
 
-## CI
+Release builds enable code minification and resource shrinking.
 
-The Android CI workflow runs on pushes to `main`, pull requests and manual dispatch. Its blocking build step runs:
+## CI artifacts
 
-```bash
-./gradlew assembleDebug assembleRelease testDebugUnitTest
-```
+The `Android CI` workflow runs on pushes to `main`, pull requests and manual dispatch. It uses JDK 17 and uploads:
 
-Debug lint runs afterward as a non-blocking check. Test reports are uploaded when the blocking build fails; APKs and lint reports are uploaded as workflow artifacts when available.
+- Debug APK when all preceding blocking steps succeed.
+- Release APK when a release APK is produced.
+- Unit-test reports when the job fails.
+- Debug lint report after the lint step.
 
-## Architecture and development rules
+APK and report artifacts are retained for 30 days. Artifact names include the commit SHA.
 
-See [AGENTS.md](AGENTS.md) for the source routing map and mandatory engineering constraints, including:
+## Documentation for coding agents
 
-- Platform-independent DSP code boundaries and the explicitly permitted adapter exceptions.
-- Zero-allocation requirements for audio-thread `processBlock()` methods.
-- Separation of UI state from high-frequency metering state.
-- Master-bypass signal integrity and DSP test expectations.
-- File-size guidance and routing-map maintenance.
+- [Agent instructions](AGENTS.md) — compact mandatory engineering constraints and build gates.
+- [Source routing map](docs/SOURCE_ROUTING_MAP.md) — exact Kotlin source/test file ownership and paths.
+- [Architecture reference](docs/ARCHITECTURE.md) — current component boundaries and data flows.
+- [Device validation](docs/DEVICE_VALIDATION.md) — checks that CI and JVM tests cannot prove.
+- [Open work](TODO.md) — current issues and deferred work.
 
-## Device validation before release
-
-CI builds and JVM tests do not replace physical-device testing. Before a release, verify at least:
-
-- Audible DSP behavior and limiter protection with representative audio.
-- Background playback and persistent media controls.
-- Seeking and track switching without clicks or playback stalls.
-- Headphone removal/audio-focus behavior.
-- Runtime audio permission grant and denial flows.
-- Output levels and calibration behavior on the target device.
+Before a release, complete the [device validation checklist](docs/DEVICE_VALIDATION.md). CI success alone does not establish correct audio behavior on a physical device.

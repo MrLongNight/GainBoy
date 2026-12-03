@@ -1,31 +1,20 @@
-# GainBoy – TODO
+# GainBoy – offene Arbeit
 
-- [x] 5. GainBoy-Specs_ToDo.md nach dem Commit von AGENTS.md und TODO.md gelöscht; AGENTS.md enthält jetzt eine dateigenaue Routing Map aller 109 Kotlin-Quell- und Testdateien mit Architekturtest gegen fehlende Einträge.
-- [x] 6. Formatabhängiges Configure, allokationsfreier Seek-Flush und JVM-Tests; wiederverwendbarer Output-Buffer-Pool in eigene Datei ausgelagert, CustomDspAudioProcessor bleibt unter 250 Zeilen; eigene Architekturprüfung erzwingt die jeweilige 250-Zeilen-Grenze.
-- [x] 7. Bereits umgesetzt: setWakeMode(C.WAKE_MODE_LOCAL) und WAKE_LOCK sind konfiguriert.
-- [x] 8. Activity-Result-Abfrage vor Analyse; Ablehnung lässt Wiedergabe und Analyse weiterlaufen.
-- [x] 9. Bereits umgesetzt: DataStore wird nur per first() initial gelesen; kein weiterer Writer; alle abgeleiteten Flows sind distinctUntilChanged.
-- [x] 10. Bereits umgesetzt: 250-ms-Polling nur bei uiForeground || isPlaying; Player.Listener aktualisiert event-getrieben.
-- [x] 11. Bereits umgesetzt: setSettings/attachChain sind @Synchronized; processBlock bleibt lock-frei; JVM-Test vorhanden.
-- [x] 12. Bereits umgesetzt: MediaController-Callback nutzt ContextCompat.getMainExecutor(application); Handler in AudioLibraryController bleibt für ContentObserver.
-- [x] 13. Vollanalyse: sequenzieller Decode, K-Gewichtung, 400-ms/75%-Blöcke, Histogramm-Gates, Peak und JVM-Tests; Progress-Callback separat getestet, SetAudioAnalyzer unter 250 Zeilen; eigene Architekturprüfung erzwingt die jeweilige 250-Zeilen-Grenze.
-- [x] 14. Raw integrated LUFS, Max-Peak, Dauer und Anwendbarkeit in Worker/Room gespeichert; Cache-Schema v3 mit destruktivem Fallback.
-- [x] 15. Statischen Trim aus Rohwerten und aktuellen Settings berechnet; Ziel-Lautheit/allowedLimiterGrDb, UI und JVM-Tests ergänzt.
-- [x] 16. Live-Auto-Level entfernt; Metering zeigt automaticTrimDb; AutoLevelStage und JVM-Test gelöscht; Legacy-Settings bleiben erhalten.
-- [x] 17. automaticTrimDb wird separat mit 300-ms-Zeitkonstante geglättet; Trackwechsel setzt Cache-Trim oder 0 dB; Gesamt-Pre-Gain auf +18 dB begrenzt.
-- [x] 18. Auto-Analyse entfernt; fingerprint-validierter Cache-Lookup nur bei Trackwechsel/Start; Status zeigt LUFS, Peak und statischen Gain.
-- [x] 19. Factory-Preset „DJ-Set Max“ mit −8 LUFS, 1 dB Limiter-Budget und −1 dBTP/10 ms/150 ms ergänzt.
-- [x] 20. Foreground-Batch-Worker ermittelt sichtbare Sets selbst, verarbeitet sequenziell, cached sofort und unterstützt Cancel/Unique KEEP.
-- [x] 21. Android-freie PendingAnalysisPolicy mit Fingerprint-/Cache-Regel, Fehler-Marker-Semantik und JVM-Tests; Worker nutzt sie.
-- [x] 22. Settings zeigt WorkManager-Status, Fortschritt, Start/Abbruch, Hintergrund-Hinweis und Akku-Optimierungs-Einstellungen.
-- [x] 23. Pending-Analyse-Banner erscheint nach Permission/Library-Load und ContentObserver-Reload; Später blendet bis Count-Änderung/App-Neustart aus.
-- [x] 24. Experimenteller System-Boost (Weg A) mit globalem LoudnessEnhancer, registriertem specialUse-Foreground-Service, Kopfhörer-Policy, Preferences und JVM-/Manifest-Test; Session-Weg B bleibt offen.
-- [x] 25. Geprüft: Release-Minifizierung/Resource-Shrinking, CI-Versionscode, optionales Signing, Room-v3-Cache-Migration mit destruktivem Fallback und ProGuard/R8-Regeln.
-- [x] 26. Geprüfte Updates einzeln committet: Media3 1.11.1, DataStore 1.3.0, Activity 1.13.0, Core 1.18.0 (API 36.1; kompatibel mit AGP 8.13.2), Coroutines 1.11.0, Serialization 1.11.0 und Lifecycle 2.10.0; Room 2.8.5, WorkManager 2.12.0 und KSP 2.3.14 waren bereits aktuell. compileSdk/targetSdk 36 wegen Play-Pflicht seit 31.08.2026. Kotlin/AGP bewusst nicht auf inkompatible Generationen angehoben; Compose BOM gezielt auf 2026.06.01 (Compose 1.11.4) aktualisiert, da BOM 2026.11.01 Compose 1.13/compileSdk 37.1 voraussetzt.
-- [x] 27. Übersprungen: RackScreen, MasterControlsPanel, MiniPlayerBar und WaveformDeck sowie zugehörige Dateien sind im aktuellen Repository-Baum nicht vorhanden; GitHub-Code-Suche fand keine Quell-/Testreferenzen.
-- [x] 28. Formatierung ohne Verhaltensänderung: PcmCodec (KDoc), PlaybackService (Imports), DspEngineBridge (Importgruppen), CustomDspAudioProcessor (KDoc/Kommentare), PlayerViewModel (Importreihenfolge; 400-Zeilen-Hard-Limit bleibt eingehalten).
-- [x] 29. Nicht anwendbar: Im ursprünglichen P0–P6-Build-Plan ist kein Punkt 29 spezifiziert.
-- [x] 30. Nicht anwendbar: Im ursprünglichen P0–P6-Build-Plan ist kein Punkt 30 spezifiziert.
-- [x] 31. Nicht anwendbar: Im ursprünglichen P0–P6-Build-Plan ist kein Punkt 31 spezifiziert.
+Nur tatsächlich offene Arbeit aufführen. Erledigte Implementierungsschritte und einmalige Commit-Historie gehören in Git, nicht in diese Datei.
 
-- [ ] Geräte-Test offen: In dieser Umgebung fehlen `adb`, Android SDK und Autonom/Emulator; auf echtem Gerät Hintergrund-Playback, Seek ohne Knacksen, Kopfhörer-Abziehen, Gain/Limiter und System-Boost prüfen.
+## Blockierend: Code und CI
+
+- [ ] **Lint-Fehler beheben:** Im aktuellen CI-Lauf 462 (Commit `971de06f2ed43939de775575c8421a84cb8adc03`) scheitert `lintDebug` an `UnsafeOptInUsageError` in `ui/state/PlayerViewModel.kt:77`. Die Verwendung von Media3 `SessionToken` benötigt das passende lokale `@OptIn(UnstableApi::class)` oder eine gleichwertig eng begrenzte Korrektur.
+- [ ] **Lint-Warnungen prüfen:** Derselbe Lauf meldet zusätzlich 23 Warnungen. Jede Warnung bewerten; keine pauschale Baseline erstellen, um echte Probleme auszublenden.
+- [ ] Nach Korrektur den vollständigen Gate-Lauf bestätigen: `assembleDebug`, `assembleRelease`, `testDebugUnitTest` und `lintDebug`.
+
+Referenz: [CI-Lauf 462](https://github.com/MrLongNight/GainBoy/actions/runs/47221496994). Build, Release-Build und JVM-Tests waren in diesem Lauf erfolgreich; der Fehler trat im anschließenden Lint-Schritt auf.
+
+## Geräte- und Release-Abnahme
+
+- [ ] Die Checkliste in [docs/DEVICE_VALIDATION.md](docs/DEVICE_VALIDATION.md) auf realen Geräten durchführen und Ergebnisse mit Commit/Device/Android-Version dokumentieren.
+- [ ] Vor Play-Release die `specialUse` Foreground-Service-Deklaration für System Boost in der Play Console prüfen.
+
+## Bewusst zurückgestellt
+
+- Session-basierter System-Boost („Weg B“) ist nicht implementiert und derzeit kein aktiver Auftrag. Nur bei expliziter Produktentscheidung wieder aufnehmen.

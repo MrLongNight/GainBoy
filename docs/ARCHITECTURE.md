@@ -1,0 +1,214 @@
+# GainBoy – Architekturreferenz
+
+Stand: 03.12.2026  
+Geprüfte Basis: `main` bei `971de06f2ed43939de775575c8421a84cb8adc03`  
+Status: lebende technische Referenz; Implementierung und Tests unter `app/src/` bleiben maßgeblich.
+
+## Zweck und Systemgrenzen
+
+GainBoy ist eine lokale Android-App für lange Audio-/DJ-Sets. Die App besitzt ein Android-Modul (`:app`) und bündelt UI, Media3-Playback, DSP, lokale Medienanalyse und persistente Einstellungen.
+
+- Kein Werbe-SDK, keine Analytics und kein Netzwerkzugriff als Produktanforderung.
+- Lokale Audiodateien werden über Android-Medien-APIs gelesen.
+- Playback und Set-Analyse sind getrennte Ausführungspfade.
+- System Boost ist ein experimenteller Android-Systemeffekt außerhalb der normalen Media3-DSP-Kette.
+
+Versions- und Build-Wahrheit liegen in `gradle/libs.versions.toml`, `app/build.gradle.kts` und `gradle/wrapper/gradle-wrapper.properties`; keine Versionsnummern aus dieser Doku als Upgrade-Anweisung behandeln.
+
+## Architekturübersicht
+
+Das Diagramm zeigt die Hauptgrenzen; Detailentscheidungen und konkrete Dateipfade stehen in den folgenden Abschnitten und in `AGENTS.md`.
+
+```mermaid
+flowchart TD
+  subgraph UI["Presentation"]
+    Activity["MainActivity"]
+    Compose["Compose: Player + Settings"]
+    ViewModel["PlayerViewModel + UI controllers"]
+    Activity --> Compose --> ViewModel
+  end
+
+  subgraph Playback["Media3 playback"]
+    Controller["MediaController"]
+    Service["PlaybackService / MediaSessionService"]
+    Exo["ExoPlayer + DefaultAudioSink"]
+    Adapter["CustomDspAudioProcessor"]
+    Chain["DspChain"]
+    Controller --> Service --> Exo --> Adapter --> Chain
+  end
+
+  ViewModel --> Controller
+  ViewModel <--> Bridge["DspEngineBridge"]
+  Bridge <--> Chain
+
+  subgraph AudioPath["Audio-thread processing order"]
+    Gain["Pre-gain + cached static track trim"]
+    Advanced{"Advanced DSP enabled?"}
+    EQ["Static EQ"]
+    Balancer["5-band Dynamic Balancer"]
+    AGC["Sidechain AGC"]
+    Output["Output trim"]
+    Limiter["Lookahead limiter"]
+    Meter["MeteringTapStage"]
+    Gain --> Advanced
+    Advanced -->|yes| EQ --> Balancer --> AGC --> Output
+    Advanced -->|no| Output
+    Output --> Limiter --> Meter
+  end
+  Chain --> Gain
+  Meter --> Device["Android audio output"]
+
+  subgraph Analysis["Offline analysis and cache"]
+    WorkManager["WorkManager"]
+    Batch["SetAnalysisBatchWorker / SetAnalysisWorker"]
+    Library["AudioLibraryRepository / MediaStore"]
+    Analyzer["SetAudioAnalyzer"]
+    Cache["AudioAnalysisCacheRepository"]
+    Room["Room: waveform + loudness cache"]
+    WorkManager --> Batch
+    Library --> Batch
+    Batch --> Analyzer
+    Batch --> Cache --> Room
+    Analyzer --> Batch
+  end
+
+  subgraph Preferences["User preferences"]
+    PrefRepo["DspPreferencesRepository"]
+    DataStore["DataStore"]
+    Appearance["UiAppearanceController"]
+    PrefRepo --> DataStore
+    Appearance --> PrefRepo
+  end
+  ViewModel --> PrefRepo
+
+  subgraph SystemBoost["Experimental system boost (separate path)"]
+    BoostService["SystemBoostService"]
+    Effect["Global LoudnessEnhancer"]
+    BoostService --> Effect
+  end
+```
+
+## UI und Navigation
+
+- `MainActivity` ist der Android-Einstieg.
+- `AppRoot` stellt genau zwei Hauptziele bereit: Player und Settings.
+- `PlayerViewModel` und spezialisierte Controller koordinieren Bibliothek, Queue, Waveform, Kalibrierung, Analyse, Metering und Darstellung.
+- Settings sind über die Aktion oben rechts erreichbar.
+- UI-Style und Farbvariante werden getrennt von DSP-Einstellungen gespeichert.
+- Die Design-Tokens und Normalisierung liegen in `ui/theme/ThemeTokens.kt`; die Defaultwerte liegen in `data/UiAppearanceSettings.kt`.
+
+## Playback- und DSP-Pfad
+
+1. Der UI-Layer steuert die Wiedergabe über Media3 `MediaController`.
+2. `PlaybackService` hält `ExoPlayer` und `MediaSession` im `MediaSessionService`.
+3. `DspRenderersFactory` bindet `CustomDspAudioProcessor` in den `DefaultAudioSink` ein.
+4. Der Adapter konvertiert PCM in vorallokierten Blöcken und übergibt die Samples an `DspChain`.
+5. Settings werden über `DspEngineBridge` als unveränderliche Snapshots an die aktive Chain übergeben.
+
+### Reihenfolge der klangverändernden Stufen
+
+```text
+PCM input
+  -> pre-gain + cached automaticTrimDb
+  -> [optional] Static EQ
+  -> [optional] Dynamic Balancer
+  -> [optional] Sidechain AGC
+  -> output trim
+  -> lookahead limiter
+  -> MeteringTapStage (measurement only)
+  -> Android audio output
+```
+
+- `automaticTrimDb` basiert auf gespeicherten Messwerten der vollständigen Set-Analyse; es ist statischer Track-Trim und keine Live-Lautheitsregelung.
+- Advanced-DSP ist opt-in und standardmäßig aus.
+- Der Lookahead-Limiter ist die letzte klangverändernde Stufe und dient dem Peak-Schutz.
+- Master-Bypass muss Eingangssamples bit-identisch durchreichen.
+- Audio-Offload und Float-Output bleiben deaktiviert, weil die aktuelle Custom-Processor-Pipeline auf den kontrollierten PCM-Pfad angewiesen ist.
+- Formatwechsel, Buffer-Allokation und Filterkonfiguration gehören nicht in die Audio-Callbacks.
+
+## Metering und Visualizer
+
+GainBoy trennt zwei Metering-Pfade, damit hochfrequente Audio-Telemetrie nicht den gesamten UI-State invalidiert.
+
+### Stereo-RMS/Peak
+- `MeteringTapStage` veröffentlicht in ungefähr 25-ms-Fenstern über `StereoRmsEvents`.
+- Der begrenzte `SharedFlow<Unit>` signalisiert nur, dass ein neuer Wert verfügbar ist.
+- Die eigentlichen RMS-/Peak-Skalare liegen atomar und sequenzgesichert; `readLatest()` liefert einen unveränderlichen `StereoRmsFrame`.
+- `OutputMeters` sammelt diesen Frame mit `collectAsStateWithLifecycle()`.
+
+### Detaillierte Telemetrie
+- `PlayerMeteringController` aktiviert detailliertes Metering nur im Vordergrund und kopiert den veröffentlichten Snapshot in zwei UI-eigene Buffer.
+- Der Copy-Pfad ist über die Veröffentlichungssequenz abgesichert; der Audio-Thread-Buffer wird nie direkt als UI-Frame weitergereicht.
+- Visualizer erhalten Provider-Lambdas; detaillierte Messwerte werden erst innerhalb der Canvas-/Draw-Phase gelesen.
+- Screens und Navigation dürfen keine rohen hochfrequenten DSP-Snapshots sammeln.
+
+## Set-Analyse, Bibliothek und Speicherung
+
+- `AudioLibraryRepository` liest lokale Tracks aus MediaStore.
+- `SetAnalysisBatchWorker` verarbeitet ausstehende Sets sequenziell; abgeschlossene Ergebnisse werden vor dem nächsten Set gespeichert.
+- `SetAnalysisWorker` verarbeitet eine einzelne Track-Analyse.
+- `SetAudioAnalyzer` dekodiert die vollständige Audiodatei nacheinander mit `MediaExtractor` und bei Bedarf `MediaCodec`; dekodiertes PCM wird nicht als vollständiger Track im Speicher gehalten.
+- Der Analyzer liefert integrierte Lautheit, maximalen Peak, Dauer, Sample-Anzahl und Anwendbarkeit.
+- `MediaStoreAudioFingerprintReader` schützt Cache-Lese- und Schreibvorgänge vor veralteten Ergebnissen nach Änderungen an Quelldateien.
+- `AudioAnalysisCacheRepository` kapselt Room-Zugriffe für Waveform-Peaks und Loudness-Messwerte.
+- `PendingAnalysisPolicy` enthält plattformunabhängige Regeln für ausstehende Analysen.
+- Fehlerstatus besitzen zusätzlich einen persistenten Marker-Fallback; ein nicht analysierbares Audioformat darf Playback nicht blockieren.
+
+### Persistenzgrenzen
+
+| Speicher | Zuständigkeit | Migrationsregel |
+|---|---|---|
+| DataStore | DSP-Einstellungen, Presets und Appearance | Nicht destruktiv; neue Felder mit Defaults |
+| Room | Regenerierbarer Waveform- und Loudness-Cache | Destruktives Fallback ist derzeit vorgesehen |
+| SharedPreferences | Fallback-Marker für nicht analysierbare Dateien | Nur Fehlerstatus, keine DSP-Hauptkonfiguration |
+
+Es werden keine vollständigen PCM-Dateien oder Audio-Rohdaten als Analyse-Cache persistiert.
+
+## System Boost (experimentell)
+
+- `SystemBoostService` verwendet einen globalen `LoudnessEnhancer` außerhalb des Media3-Playback-Pfads.
+- Der Dienst ist als `specialUse` Foreground Service deklariert und besitzt eine separate Nutzer-Einstellung.
+- Verhalten und tatsächliche Wirkung hängen von Android-Version, Hersteller, Audio-Routing und angeschlossenem Ausgabegerät ab.
+- Die sessionbasierte Integrationsvariante („Weg B“) ist nicht implementiert und bleibt explizit außerhalb des aktuellen Funktionsumfangs.
+- Vor Release ist die Deklaration des konkreten `specialUse`-Zwecks in der Play Console zu prüfen.
+
+## Code-Anker im Quellcode
+
+Die folgenden Pfade sind relativ zu `app/src/main/java/io/github/mrlongnight/gainboy/`, sofern nicht anders angegeben.
+
+| Grenze | Maßgebliche Dateien |
+|---|---|
+| Android-Einstieg und Navigation | `ui/MainActivity.kt`, `ui/screens/AppRoot.kt`, `ui/state/PlayerViewModel.kt` |
+| Media3-Playback und DSP-Adapter | `service/PlaybackService.kt`, `dsp/CustomDspAudioProcessor.kt`, `service/DspEngineBridge.kt` |
+| DSP-Reihenfolge und Stufen | `dsp/DspChain.kt`, `dsp/stages/StaticEqStage.kt`, `dsp/stages/DynamicBalancerStage.kt`, `dsp/stages/SidechainAgcStage.kt`, `dsp/stages/LookaheadLimiterStage.kt`, `dsp/stages/MeteringTapStage.kt` |
+| Stereo- und Detail-Metering | `dsp/model/StereoRmsEvents.kt`, `ui/state/PlayerMeteringController.kt`, `ui/visualizer/OutputMeters.kt` |
+| Bibliothek und Analyse | `data/AudioLibraryRepository.kt`, `dsp/SetAudioAnalyzer.kt`, `worker/SetAnalysisWorker.kt`, `worker/SetAnalysisBatchWorker.kt` |
+| Analyse-Cache | `data/AudioAnalysisCacheRepository.kt`, `data/AudioAnalysisDatabase.kt`, `data/MediaStoreAudioFingerprintReader.kt` |
+| Nutzerpräferenzen | `data/DspPreferencesRepository.kt`, `data/UiAppearanceSettings.kt`, `ui/state/UiAppearanceController.kt` |
+| System Boost | `systemboost/SystemBoostService.kt`, `systemboost/SystemBoostPolicy.kt`, `systemboost/SystemBoostPreferences.kt` |
+| Theme-Tokens | `ui/theme/ThemeTokens.kt` |
+
+Diese Anker belegen die beschriebenen Hauptgrenzen; die vollständige Kotlin-Dateiliste ist separat in `docs/SOURCE_ROUTING_MAP.md` geführt und automatisiert geprüft.
+
+## Architektur- und Testgrenzen
+
+- `dsp/math/` und `dsp/stages/` enthalten plattformunabhängige DSP-Mathematik und Stufen.
+- `CustomDspAudioProcessor` und `SetAudioAnalyzer` sind die Android-/Media3-Adapter-Ausnahmen im DSP-Bereich.
+- Audio-Callbacks müssen ohne Heap-Allokationen, Locks, Logging, Blocking oder I/O laufen; bestehende Architekturtests prüfen bekannte verbotene Quellmuster.
+- Die Musterprüfungen sind statische Gates und kein formaler Beweis für null JVM-Allokationen.
+- Tests liegen unter `app/src/test/java` und spiegeln die Paketstruktur; Architektur-Audits sichern zusätzlich Quellgrenzen und Routing Map.
+- `docs/SOURCE_ROUTING_MAP.md` enthält die vollständige dateigenaue Routing Map. Der Architekturtest prüft ihre Vollständigkeit; jede Kotlin-Datei-Neuanlage, Verschiebung oder Löschung erfordert eine Aktualisierung im selben Commit.
+
+## Verifikation und Release
+
+Die maßgeblichen lokalen Aufgaben sind:
+
+```bash
+./gradlew testDebugUnitTest
+./gradlew assembleDebug assembleRelease
+./gradlew lintDebug
+```
+
+GitHub Actions `Android CI` führt Build/Tests und danach Lint aus; beide Schritte sind blockierend. Physische Geräteprüfungen werden in `docs/DEVICE_VALIDATION.md` geführt und dürfen nicht durch JVM-Tests ersetzt werden.
+
+Die aktuelle Build-Konfiguration ist in `app/build.gradle.kts`, Abhängigkeiten in `gradle/libs.versions.toml`, Services und Permissions in `app/src/main/AndroidManifest.xml` definiert.

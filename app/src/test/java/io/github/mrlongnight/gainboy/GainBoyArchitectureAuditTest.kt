@@ -276,14 +276,14 @@ class GainBoyArchitectureAuditTest {
     @Test
     fun routingMapListsEverySourceAndMirroredTestFile() {
         val root = projectRoot()
-        val routingMap = File(root, "AGENTS.md").readText()
+        val routingMap = File(root, "docs/SOURCE_ROUTING_MAP.md").readText()
         val sourceFiles = kotlinFiles(File(root, "app/src/main/java"))
         val testFiles = kotlinFiles(File(root, "app/src/test/java"))
         val missing = (sourceFiles + testFiles)
             .map { it.relativeTo(root).invariantSeparatorsPath }
             .filterNot { routingMap.contains(it) }
 
-        assertTrue("AGENTS.md is missing exact file assignments: " + missing, missing.isEmpty())
+        assertTrue("docs/SOURCE_ROUTING_MAP.md is missing exact file assignments: " + missing, missing.isEmpty())
     }
 
     private fun projectRoot(): File {
