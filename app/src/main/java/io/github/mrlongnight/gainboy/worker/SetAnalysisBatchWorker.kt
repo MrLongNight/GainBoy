@@ -20,6 +20,9 @@ import io.github.mrlongnight.gainboy.data.AudioLibraryTrack
 import io.github.mrlongnight.gainboy.data.AudioSourceFingerprint
 import io.github.mrlongnight.gainboy.data.DspPreferencesRepository
 import io.github.mrlongnight.gainboy.data.MediaStoreAudioFingerprintReader
+import io.github.mrlongnight.gainboy.data.PendingAnalysisCacheEntry
+import io.github.mrlongnight.gainboy.data.PendingAnalysisPolicy
+import io.github.mrlongnight.gainboy.data.PendingAnalysisTrack
 import io.github.mrlongnight.gainboy.dsp.SetAudioAnalyzer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -35,22 +38,38 @@ class SetAnalysisBatchWorker(
     override suspend fun doWork(): Result {
         setForeground(createForegroundInfo("Bibliothek wird geprüft"))
         val hiddenUris = loadHiddenUris()
-        val tracks = AudioLibraryRepository(applicationContext.contentResolver)
-            .loadTracks()
-            .filter { it.uri.toString() !in hiddenUris }
-            .filter { it.durationMs >= MIN_SET_DURATION_MS }
+        val tracks = AudioLibraryRepository(applicationContext.contentResolver).loadTracks()
         val cache = AudioAnalysisCacheRepository(applicationContext)
-        val pending = ArrayList<PendingTrack>()
+        val candidates = ArrayList<PendingAnalysisTrack>(tracks.size)
+        val cacheEntries = ArrayList<PendingAnalysisCacheEntry>()
+        val pendingTrackByUri = HashMap<String, PendingTrack>()
 
         for (track in tracks) {
             currentCoroutineContext().ensureActive()
-            val fingerprint = MediaStoreAudioFingerprintReader.read(applicationContext, track.uri)
-                ?: continue
-            if (cache.loudness(track.uri, fingerprint) == null) {
-                pending += PendingTrack(track, fingerprint)
+            val uriKey = track.uri.toString()
+            val hidden = uriKey in hiddenUris
+            val fingerprint = if (!hidden && track.durationMs >= PendingAnalysisPolicy.MIN_SET_DURATION_MS) {
+                MediaStoreAudioFingerprintReader.read(applicationContext, track.uri)
+            } else {
+                null
+            }
+            candidates += PendingAnalysisTrack(
+                uri = uriKey,
+                title = track.title,
+                durationMs = track.durationMs,
+                hidden = hidden,
+                sourceFingerprint = fingerprint?.cacheKey()
+            )
+            if (fingerprint != null) {
+                pendingTrackByUri[uriKey] = PendingTrack(track, fingerprint)
+                cache.loudnessEntry(track.uri)?.let { entry ->
+                    cacheEntries += PendingAnalysisCacheEntry(uriKey, entry.sourceFingerprint, entry.analyzable)
+                }
             }
         }
 
+        val pending = PendingAnalysisPolicy.pendingTracks(candidates, cacheEntries)
+            .mapNotNull { pendingTrackByUri[it.uri] }
         val total = pending.size
         if (total == 0) {
             val progress = progressData(0, 0, 100, "Alle Sets analysiert", 100)
@@ -195,7 +214,6 @@ class SetAnalysisBatchWorker(
         const val KEY_PROGRESS_TRACK_PERCENT = "batch_progress_track_percent"
 
         // Short tracks are songs rather than long-form DJ sets; exclude them from the batch.
-        const val MIN_SET_DURATION_MS = 10 * 60 * 1_000L
 
         private const val NOTIFICATION_CHANNEL_ID = "set-analysis"
         private const val NOTIFICATION_ID = 2_104
