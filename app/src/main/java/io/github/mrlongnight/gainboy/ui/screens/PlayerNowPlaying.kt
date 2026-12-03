@@ -53,6 +53,7 @@ fun PlayerNowPlaying(
     modifier: Modifier = Modifier
 ) {
     val retro = isRetroGbc()
+    val palette = currentGainBoyPalette()
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(0.dp),
@@ -78,9 +79,9 @@ fun PlayerNowPlaying(
                             .drawBehind {
                                 if (retro) {
                                     val frame = 5.dp.toPx()
-                                    drawRect(GainBoyColors.Outline)
+                                    drawRect(palette.outline)
                                     drawRect(
-                                        GainBoyColors.Olive,
+                                        palette.olive,
                                         topLeft = androidx.compose.ui.geometry.Offset(frame, frame),
                                         size = androidx.compose.ui.geometry.Size(
                                             size.width - frame * 2f,
