@@ -302,14 +302,15 @@ class GainBoyArchitectureAuditTest {
             entity.contains("@ColumnInfo(defaultValue = \"144\") val requestedBars: Int") &&
                 entity.contains("val barCount: Int") &&
                 cache.contains("cached.requestedBars != requestedBars"))
-        assertTrue("Existing v1 analysis databases must migrate to the current Room schema",
-            database.contains("version = 2") &&
-                database.contains("object : Migration(1, 2)") &&
-                database.contains("ADD COLUMN requestedBars INTEGER NOT NULL DEFAULT 144") &&
-                database.contains(".addMigrations(MIGRATION_1_2)") &&
-                database.contains(".fallbackToDestructiveMigration()"))
-        assertTrue("Worker must cache both successful and non-analyzable loudness results",
-            worker.contains("cache.saveLoudness(uri, sourceFingerprint, result)") &&
+        assertTrue("The cache-only Room database may discard old entries for the raw loudness schema",
+            database.contains("version = 3") &&
+                database.contains(".fallbackToDestructiveMigration()") &&
+                !database.contains("addMigrations("))
+        assertTrue("Worker must cache raw loudness, peak, duration and non-analyzable failures",
+            worker.contains("KEY_INTEGRATED_LUFS") &&
+                worker.contains("KEY_MAX_PEAK_DBFS") &&
+                worker.contains("KEY_DURATION_MS") &&
+                worker.contains("cache.saveLoudness(uri, sourceFingerprint, result)") &&
                 worker.contains("cache.saveFailure(uri, sourceFingerprint, reason)"))
         assertTrue("Analysis controller must consult Room before scheduling WorkManager",
             controller.indexOf("audioCache.loudnessEntry(uri)") < controller.indexOf("enqueueUniqueWork") &&

@@ -9,7 +9,7 @@
 - [x] 11. Bereits umgesetzt: setSettings/attachChain sind @Synchronized; processBlock bleibt lock-frei; JVM-Test vorhanden.
 - [x] 12. Bereits umgesetzt: MediaController-Callback nutzt ContextCompat.getMainExecutor(application); Handler in AudioLibraryController bleibt für ContentObserver.
 - [x] 13. Vollanalyse implementiert: sequenzieller Decode, K-Gewichtung, 400-ms/75%-Blöcke, Histogramm-Gates, Peak und JVM-Tests.
-- [ ] 14. Integrated LUFS, Max-Peak und Dauer als Rohwerte im Room-Cache speichern; Cache-Schema migrieren.
+- [x] 14. Raw integrated LUFS, Max-Peak, Dauer und Anwendbarkeit in Worker/Room gespeichert; Cache-Schema v3 mit destruktivem Fallback.
 - [ ] 15. Statischen Trim aus Ziel-Lautheit, Peak-Ceiling und aktuellen Settings berechnen; Settings-UI und Tests ergänzen.
 - [ ] 16. Live-AutoLevel-Aufruf entfernen; AGC-Metering als statischen Trim anzeigen; unreferenzierte Stage/Tests löschen.
 - [ ] 17. AutomaticTrimState auf Trackwechsel-Cache-Lookup und geglättetes automaticTrimDb umstellen.

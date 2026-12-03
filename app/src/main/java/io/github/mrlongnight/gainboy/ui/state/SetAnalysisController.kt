@@ -75,7 +75,11 @@ internal class SetAnalysisController(
                         }
                         val cachedResult = audioCache.resultFrom(cachedEntry)
                         if (cachedResult != null) {
-                            onState("Analyse aus Cache", cachedResult)
+                            onState(
+                                if (cachedResult.loudnessApplicable) "Analyse aus Cache"
+                                else "Lautheitsanalyse nicht anwendbar",
+                                cachedResult
+                            )
                             return@launch
                         }
                     } else {
@@ -169,17 +173,16 @@ internal class SetAnalysisController(
             return
         }
         val data = info.outputData
+        val loudnessApplicable = data.getBoolean(SetAnalysisWorker.KEY_LOUDNESS_APPLICABLE, false)
         onState(
-            "Analyse abgeschlossen",
+            if (loudnessApplicable) "Analyse abgeschlossen" else "Lautheitsanalyse nicht anwendbar",
             SetAnalysisResult(
-                estimatedLufs = data.getFloat(SetAnalysisWorker.KEY_ESTIMATED_LUFS, -120f),
-                rmsDbfs = data.getFloat(SetAnalysisWorker.KEY_RMS_DBFS, -120f),
-                peakDbfs = data.getFloat(SetAnalysisWorker.KEY_PEAK_DBFS, -120f),
-                headroomDb = data.getFloat(SetAnalysisWorker.KEY_HEADROOM_DB, 0f),
-                recommendedTrimDb = data.getFloat(SetAnalysisWorker.KEY_RECOMMENDED_TRIM_DB, 0f),
+                integratedLufs = data.getFloat(SetAnalysisWorker.KEY_INTEGRATED_LUFS, -120f)
+                    .takeIf { loudnessApplicable },
+                maxPeakDbfs = data.getFloat(SetAnalysisWorker.KEY_MAX_PEAK_DBFS, -120f),
+                durationMs = data.getLong(SetAnalysisWorker.KEY_DURATION_MS, 0L),
                 samplesAnalyzed = data.getLong(SetAnalysisWorker.KEY_SAMPLES_ANALYZED, 0L),
-                windowsAnalyzed = data.getInt(SetAnalysisWorker.KEY_WINDOWS_ANALYZED, 0),
-                sampledSeconds = data.getFloat(SetAnalysisWorker.KEY_SAMPLED_SECONDS, 0f)
+                loudnessApplicable = loudnessApplicable
             )
         )
     }

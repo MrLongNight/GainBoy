@@ -24,14 +24,11 @@ data class LoudnessCacheEntity(
     val sourceFingerprint: String,
     val analyzable: Boolean,
     val errorMessage: String?,
-    val estimatedLufs: Float?,
-    val rmsDbfs: Float?,
-    val peakDbfs: Float?,
-    val headroomDb: Float?,
-    val recommendedTrimDb: Float?,
+    val loudnessApplicable: Boolean,
+    val integratedLufs: Float?,
+    val maxPeakDbfs: Float?,
+    val durationMs: Long?,
     val samplesAnalyzed: Long?,
-    val windowsAnalyzed: Int?,
-    val sampledSeconds: Float?,
     val updatedAtMillis: Long
 )
 

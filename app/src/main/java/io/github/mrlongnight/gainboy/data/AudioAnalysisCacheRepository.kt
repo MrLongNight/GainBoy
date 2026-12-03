@@ -55,14 +55,11 @@ internal class AudioAnalysisCacheRepository(context: Context) {
                 sourceFingerprint = fingerprint.cacheKey(),
                 analyzable = true,
                 errorMessage = null,
-                estimatedLufs = result.estimatedLufs,
-                rmsDbfs = result.rmsDbfs,
-                peakDbfs = result.peakDbfs,
-                headroomDb = result.headroomDb,
-                recommendedTrimDb = result.recommendedTrimDb,
+                loudnessApplicable = result.loudnessApplicable,
+                integratedLufs = result.integratedLufs,
+                maxPeakDbfs = result.maxPeakDbfs,
+                durationMs = result.durationMs,
                 samplesAnalyzed = result.samplesAnalyzed,
-                windowsAnalyzed = result.windowsAnalyzed,
-                sampledSeconds = result.sampledSeconds,
                 updatedAtMillis = System.currentTimeMillis()
             )
         )
@@ -75,14 +72,11 @@ internal class AudioAnalysisCacheRepository(context: Context) {
                 sourceFingerprint = fingerprint.cacheKey(),
                 analyzable = false,
                 errorMessage = reason.take(MAX_ERROR_LENGTH),
-                estimatedLufs = null,
-                rmsDbfs = null,
-                peakDbfs = null,
-                headroomDb = null,
-                recommendedTrimDb = null,
+                loudnessApplicable = false,
+                integratedLufs = null,
+                maxPeakDbfs = null,
+                durationMs = null,
                 samplesAnalyzed = null,
-                windowsAnalyzed = null,
-                sampledSeconds = null,
                 updatedAtMillis = System.currentTimeMillis()
             )
         )
@@ -90,15 +84,17 @@ internal class AudioAnalysisCacheRepository(context: Context) {
 
     fun resultFrom(entry: LoudnessCacheEntity): SetAnalysisResult? {
         if (!entry.analyzable) return null
+        val maxPeakDbfs = entry.maxPeakDbfs ?: return null
+        val durationMs = entry.durationMs ?: return null
+        val samplesAnalyzed = entry.samplesAnalyzed ?: return null
+        val integratedLufs = entry.integratedLufs
+        if (entry.loudnessApplicable && integratedLufs == null) return null
         return SetAnalysisResult(
-            estimatedLufs = entry.estimatedLufs ?: return null,
-            rmsDbfs = entry.rmsDbfs ?: return null,
-            peakDbfs = entry.peakDbfs ?: return null,
-            headroomDb = entry.headroomDb ?: return null,
-            recommendedTrimDb = entry.recommendedTrimDb ?: return null,
-            samplesAnalyzed = entry.samplesAnalyzed ?: return null,
-            windowsAnalyzed = entry.windowsAnalyzed ?: return null,
-            sampledSeconds = entry.sampledSeconds ?: return null
+            integratedLufs = integratedLufs,
+            maxPeakDbfs = maxPeakDbfs,
+            durationMs = durationMs,
+            samplesAnalyzed = samplesAnalyzed,
+            loudnessApplicable = entry.loudnessApplicable
         )
     }
 

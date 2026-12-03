@@ -8,7 +8,6 @@ import android.media.MediaFormat
 import android.net.Uri
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -67,26 +66,12 @@ class SetAudioAnalyzer {
 
             progress.complete()
             val analysis = accumulator.result()
-            if (!analysis.applicable) {
-                throw UnsupportedAudioFormatException(
-                    "Lautheitsanalyse für mehr als zwei Kanäle nicht anwendbar"
-                )
-            }
-            val integratedLufs = analysis.integratedLufs
-                ?: throw UnsupportedAudioFormatException("Keine vollständigen 400-ms-Lautheitsblöcke decodiert")
-            val headroomDb = -analysis.maxPeakDbfs
-            val loudnessTrimDb = -14f - integratedLufs
-            val peakSafeTrimDb = headroomDb - PEAK_SAFETY_MARGIN_DB
-            val recommendedTrimDb = min(loudnessTrimDb, peakSafeTrimDb).coerceIn(-12f, 12f)
             SetAnalysisResult(
-                estimatedLufs = integratedLufs,
-                rmsDbfs = integratedLufs + RMS_TO_LUFS_OFFSET,
-                peakDbfs = analysis.maxPeakDbfs,
-                headroomDb = headroomDb,
-                recommendedTrimDb = recommendedTrimDb,
+                integratedLufs = analysis.integratedLufs,
+                maxPeakDbfs = analysis.maxPeakDbfs,
+                durationMs = durationUs / 1_000L,
                 samplesAnalyzed = analysis.samplesAnalyzed,
-                windowsAnalyzed = 1,
-                sampledSeconds = durationUs / 1_000_000f
+                loudnessApplicable = analysis.applicable && analysis.integratedLufs != null
             )
         } finally {
             runCatching { codec?.stop() }
@@ -264,7 +249,5 @@ class SetAudioAnalyzer {
         const val MIN_RAW_BUFFER_BYTES = 64 * 1024
         const val MAX_RAW_BUFFER_BYTES = 4 * 1024 * 1024
         const val PROGRESS_INTERVAL_US = 1_000_000L
-        const val PEAK_SAFETY_MARGIN_DB = 1f
-        const val RMS_TO_LUFS_OFFSET = 0.691f
     }
 }

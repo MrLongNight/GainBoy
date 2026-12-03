@@ -1,12 +1,10 @@
 package io.github.mrlongnight.gainboy.dsp
 
+/** Raw full-set analysis measurements; playback trim is derived from these values and current settings. */
 data class SetAnalysisResult(
-    val estimatedLufs: Float,
-    val rmsDbfs: Float,
-    val peakDbfs: Float,
-    val headroomDb: Float,
-    val recommendedTrimDb: Float,
+    val integratedLufs: Float?,
+    val maxPeakDbfs: Float,
+    val durationMs: Long,
     val samplesAnalyzed: Long,
-    val windowsAnalyzed: Int,
-    val sampledSeconds: Float
+    val loudnessApplicable: Boolean
 )

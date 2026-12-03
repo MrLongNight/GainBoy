@@ -67,15 +67,16 @@ class SetAnalysisWorker(
             Result.success(
                 workDataOf(
                     KEY_ANALYZABLE to true,
-                    KEY_STATUS to "Analyse abgeschlossen",
-                    KEY_ESTIMATED_LUFS to result.estimatedLufs,
-                    KEY_RMS_DBFS to result.rmsDbfs,
-                    KEY_PEAK_DBFS to result.peakDbfs,
-                    KEY_HEADROOM_DB to result.headroomDb,
-                    KEY_RECOMMENDED_TRIM_DB to result.recommendedTrimDb,
-                    KEY_SAMPLES_ANALYZED to result.samplesAnalyzed,
-                    KEY_WINDOWS_ANALYZED to result.windowsAnalyzed,
-                    KEY_SAMPLED_SECONDS to result.sampledSeconds
+                    KEY_STATUS to if (result.loudnessApplicable) {
+                        "Analyse abgeschlossen"
+                    } else {
+                        "Lautheitsanalyse nicht anwendbar"
+                    },
+                    KEY_LOUDNESS_APPLICABLE to result.loudnessApplicable,
+                    KEY_INTEGRATED_LUFS to (result.integratedLufs ?: -120f),
+                    KEY_MAX_PEAK_DBFS to result.maxPeakDbfs,
+                    KEY_DURATION_MS to result.durationMs,
+                    KEY_SAMPLES_ANALYZED to result.samplesAnalyzed
                 )
             )
         } catch (cancelled: CancellationException) {
@@ -110,14 +111,11 @@ class SetAnalysisWorker(
         const val KEY_STATUS = "analysis_status"
         const val KEY_PROGRESS_COMPLETED = "analysis_progress_completed"
         const val KEY_PROGRESS_TOTAL = "analysis_progress_total"
-        const val KEY_ESTIMATED_LUFS = "analysis_estimated_lufs"
-        const val KEY_RMS_DBFS = "analysis_rms_dbfs"
-        const val KEY_PEAK_DBFS = "analysis_peak_dbfs"
-        const val KEY_HEADROOM_DB = "analysis_headroom_db"
-        const val KEY_RECOMMENDED_TRIM_DB = "analysis_recommended_trim_db"
+        const val KEY_LOUDNESS_APPLICABLE = "analysis_loudness_applicable"
+        const val KEY_INTEGRATED_LUFS = "analysis_integrated_lufs"
+        const val KEY_MAX_PEAK_DBFS = "analysis_max_peak_dbfs"
+        const val KEY_DURATION_MS = "analysis_duration_ms"
         const val KEY_SAMPLES_ANALYZED = "analysis_samples_analyzed"
-        const val KEY_WINDOWS_ANALYZED = "analysis_windows_analyzed"
-        const val KEY_SAMPLED_SECONDS = "analysis_sampled_seconds"
         private const val MAX_FAILURE_MESSAGE_LENGTH = 256
     }
 }
