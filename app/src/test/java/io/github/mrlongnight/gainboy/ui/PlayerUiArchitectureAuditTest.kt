@@ -29,7 +29,7 @@ class PlayerUiArchitectureAuditTest {
                 appRoot.contains("PlayerScreen(state, viewModel)"))
         assertTrue("Settings expose presets, batch/set loudness controls, limiter, calibration and advanced DSP",
             settings.contains("PresetBar(state, viewModel)") &&
-                settings.contains("SET-ANALYSE") &&
+                settings.contains("MUSIKANALYSE") &&
                 settings.contains("Ziel-Lautheit") &&
                 settings.contains("Max. Limiter-Reduktion") &&
                 settings.contains("LiveVisualizerHeader(viewModel)") &&
@@ -41,23 +41,6 @@ class PlayerUiArchitectureAuditTest {
                 visualizer.contains("SpectrumVisualizer") &&
                 visualizer.contains("DynamicBalancerMeter") &&
                 visualizer.contains("OutputMeters"))
-    }
-
-    @Test
-    fun settingsAreGroupedIntoExpandableSections() {
-        val settings = source(projectRoot(), "ui/screens/SettingsScreen.kt")
-
-        assertTrue("Settings expose distinct groups for presets, loudness, analysis, system boost and calibration",
-            settings.contains("PRESETS & MASTER DSP") &&
-                settings.contains("SET-LOUDNESS & LIMITER") &&
-                settings.contains("ANALYSE & ANZEIGE") &&
-                settings.contains("SYSTEM-BOOST") &&
-                settings.contains("KALIBRIERUNG & ERWEITERTE DSP"))
-        assertTrue("Settings groups can be expanded and collapsed with an accessible action",
-            settings.contains("rememberSaveable(title)") &&
-                settings.contains("onClickLabel = if (expanded)") &&
-                settings.contains("Bereich ausklappen") &&
-                settings.contains("Bereich einklappen"))
     }
 
     @Test

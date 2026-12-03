@@ -60,6 +60,8 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        Text("EINSTELLUNGEN", color = GainBoyColors.Text, fontSize = 20.sp)
+
         SettingsSection(
             title = "PRESETS & MASTER DSP",
             summary = "Klangprofil wählen und Master-Verarbeitung schalten",
@@ -69,8 +71,8 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
         }
 
         SettingsSection(
-            title = "SET-LOUDNESS & LIMITER",
-            summary = "Ziel-Lautheit, maximale Begrenzung und Peak-Schutz",
+            title = "LAUTHEIT & LIMITER",
+            summary = "Lautheitsziel, Begrenzung und Peak-Schutz",
             initiallyExpanded = true
         ) {
             Text(
@@ -100,16 +102,16 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
 
         SettingsSection(
             title = "ANALYSE & ANZEIGE",
-            summary = "Set-Batches, Live-Meter, Visualizer und Wellenform"
+            summary = "Musikanalyse, Live-Meter, Visualizer und Wellenform"
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("SET-ANALYSE", color = GainBoyColors.Olive)
+                Text("MUSIKANALYSE", color = GainBoyColors.Olive)
                 Text(
                     when {
                         batchState.isRunning && batchState.total == 0 -> "Analyse wird vorbereitet"
                         !batchState.hasWork -> "Noch keine Batch-Analyse gestartet"
                         batchState.total == 0 -> "Alle Sets analysiert"
-                        else -> "${batchState.completed} von ${batchState.total} Sets analysiert"
+                        else -> "${batchState.completed} von ${batchState.total} Titeln analysiert"
                     },
                     color = GainBoyColors.Text
                 )
@@ -164,15 +166,15 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
         }
 
         SettingsSection(
-            title = "SYSTEM-BOOST",
-            summary = "Geräteweiter Kopfhörer-Boost (experimentell)"
+            title = "KOPFHÖRER-VERSTÄRKUNG",
+            summary = "Zusätzliche Lautstärke für die Kopfhörerausgabe (experimentell)"
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("System-Boost", color = GainBoyColors.Text)
+                Text("Kopfhörer-Verstärkung", color = GainBoyColors.Text)
                 Switch(
                     checked = systemBoostState.enabled,
                     onCheckedChange = viewModel.systemBoostController::setEnabled
