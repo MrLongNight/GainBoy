@@ -8,7 +8,7 @@
 - [x] 10. Bereits umgesetzt: 250-ms-Polling nur bei uiForeground || isPlaying; Player.Listener aktualisiert event-getrieben.
 - [x] 11. Bereits umgesetzt: setSettings/attachChain sind @Synchronized; processBlock bleibt lock-frei; JVM-Test vorhanden.
 - [x] 12. Bereits umgesetzt: MediaController-Callback nutzt ContextCompat.getMainExecutor(application); Handler in AudioLibraryController bleibt für ContentObserver.
-- [x] 13. Vollanalyse implementiert: sequenzieller Decode, K-Gewichtung, 400-ms/75%-Blöcke, Histogramm-Gates, Peak und JVM-Tests.
+- [x] 13. Vollanalyse: sequenzieller Decode, K-Gewichtung, 400-ms/75%-Blöcke, Histogramm-Gates, Peak und JVM-Tests; Progress-Callback separat getestet, SetAudioAnalyzer unter 250 Zeilen.
 - [x] 14. Raw integrated LUFS, Max-Peak, Dauer und Anwendbarkeit in Worker/Room gespeichert; Cache-Schema v3 mit destruktivem Fallback.
 - [x] 15. Statischen Trim aus Rohwerten und aktuellen Settings berechnet; Ziel-Lautheit/allowedLimiterGrDb, UI und JVM-Tests ergänzt.
 - [x] 16. Live-Auto-Level entfernt; Metering zeigt automaticTrimDb; AutoLevelStage und JVM-Test gelöscht; Legacy-Settings bleiben erhalten.

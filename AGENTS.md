@@ -111,6 +111,7 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMath.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisResult.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisProgress.kt`
 
 ### Media3-Playback (`service/`)
 - `app/src/main/java/io/github/mrlongnight/gainboy/service/DspEngineBridge.kt`
@@ -195,6 +196,7 @@ Tests mirror the source package structure. Die folgenden Testdateien bilden die 
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/LookaheadLimiterStageTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/MeteringTapStageTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMathTest.kt`
+- `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisProgressTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SidechainAgcStageTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/StaticEqStageTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/service/DspEngineBridgeTest.kt`

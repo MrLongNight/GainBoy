@@ -49,7 +49,7 @@ class SetAudioAnalyzer {
             }
             val pcmConfig = intArrayOf(pcmEncoding, channelCount, sampleRate)
             val accumulator = LoudnessAccumulator(sampleRate, channelCount)
-            val progress = AnalysisProgress(durationUs, onProgress)
+            val progress = SetAnalysisProgress(durationUs, onProgress)
             val isRawPcm = mime.equals("audio/raw", ignoreCase = true)
 
             if (isRawPcm) {
@@ -218,36 +218,11 @@ class SetAudioAnalyzer {
         }
     }
 
-    private class AnalysisProgress(
-        private val durationUs: Long,
-        private val onProgress: (Int, Int) -> Unit
-    ) {
-        private var lastReportedTimeUs = -1L
-
-        fun update(sampleTimeUs: Long) {
-            if (sampleTimeUs < 0L) return
-            if (lastReportedTimeUs < 0L || sampleTimeUs - lastReportedTimeUs >= PROGRESS_INTERVAL_US) {
-                lastReportedTimeUs = sampleTimeUs
-                publish(sampleTimeUs)
-            }
-        }
-
-        fun complete() {
-            publish(durationUs)
-        }
-
-        private fun publish(sampleTimeUs: Long) {
-            val fraction = sampleTimeUs.coerceIn(0L, durationUs).toDouble() / durationUs
-            onProgress((fraction * 100.0).toInt().coerceIn(0, 100), 100)
-        }
-    }
-
     private companion object {
         const val DEQUEUE_TIMEOUT_US = 10_000L
         const val MAX_IDLE_POLLS = 5_000
         const val DEFAULT_RAW_BUFFER_BYTES = 512 * 1024
         const val MIN_RAW_BUFFER_BYTES = 64 * 1024
         const val MAX_RAW_BUFFER_BYTES = 4 * 1024 * 1024
-        const val PROGRESS_INTERVAL_US = 1_000_000L
     }
 }
