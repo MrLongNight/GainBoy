@@ -8,6 +8,7 @@ import io.github.mrlongnight.gainboy.service.DspEngineBridge
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -220,6 +221,37 @@ class CustomDspAudioProcessorTest {
         return limiter.javaClass.getDeclaredField("delayL")
             .apply { isAccessible = true }
             .get(limiter) as FloatArray
+    }
+
+    @Test
+    fun outputBufferPoolRejectsReplacementOversizedAndClearedLeases() {
+        val pool = ReusableOutputBufferPool()
+        val retained = ByteBuffer.allocateDirect(64)
+        pool.retain(retained)
+
+        pool.requireLease(retained, 64)
+
+        try {
+            pool.requireLease(ByteBuffer.allocateDirect(64), 64)
+            fail("A replacement buffer must not satisfy the retained lease")
+        } catch (_: IllegalStateException) {
+            // Expected: callback processing must use the exact preallocated buffer.
+        }
+
+        try {
+            pool.requireLease(retained, 65)
+            fail("A lease must not exceed the retained capacity")
+        } catch (_: IllegalStateException) {
+            // Expected: callback processing must never grow the retained buffer.
+        }
+
+        pool.clear()
+        try {
+            pool.requireLease(retained, 0)
+            fail("A cleared pool must not lease its former buffer")
+        } catch (_: IllegalStateException) {
+            // Expected: reset releases the retained buffer reference.
+        }
     }
 
     @Test fun endOfStreamDrainsLookaheadSamplesAndPreservesTheTrackTail() {
