@@ -126,6 +126,7 @@ fun PlayerNowPlaying(
         }
     }
 }
+}
 
 @Composable
 private fun WaveformStrip(
