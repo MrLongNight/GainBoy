@@ -56,6 +56,7 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
     val settings = state.dspSettings
     val batchState by viewModel.batchAnalysisController.state.collectAsState()
     val systemBoostState by viewModel.systemBoostController.state.collectAsState()
+    val appearance by viewModel.uiAppearanceController.settings.collectAsState()
     val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableStateOf(SettingsTab.DISPLAY) }
 
@@ -76,6 +77,41 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
             summary = "Modernes Design oder Game Boy Color Retro mit eigener Farbpalette"
         ) {
             AppearanceSettingsPanel(viewModel.uiAppearanceController)
+        }
+
+        SettingsSection(
+            title = "STARTSEQUENZ",
+            summary = "Farbige Game-Boy-Color-Animation mit Startmelodie und Deep-House-Intro",
+            initiallyExpanded = true
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Start-Animation", color = GainBoyColors.Text)
+                    Text("Logo-Intro plus 6,5-Sekunden-Game-Startbildschirm", color = GainBoyColors.Muted)
+                }
+                Switch(
+                    checked = appearance.bootAnimationEnabled,
+                    onCheckedChange = viewModel.uiAppearanceController::setBootAnimationEnabled
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Startsound & Deep-House-Track", color = GainBoyColors.Text)
+                    Text("8-Bit-Logo-Fanfare plus Deep-House-/Techno-Soundtrack", color = GainBoyColors.Muted)
+                }
+                Switch(
+                    checked = appearance.bootSoundEnabled,
+                    onCheckedChange = viewModel.uiAppearanceController::setBootSoundEnabled
+                )
+            }
         }
 
         }

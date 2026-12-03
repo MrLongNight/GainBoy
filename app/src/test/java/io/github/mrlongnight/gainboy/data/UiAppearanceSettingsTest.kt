@@ -13,6 +13,29 @@ class UiAppearanceSettingsTest {
     }
 
     @Test
+    fun bootAnimationAndSoundAreEnabledByDefault() {
+        assertEquals(true, UiAppearanceSettings().bootAnimationEnabled)
+        assertEquals(true, UiAppearanceSettings().bootSoundEnabled)
+    }
+
+    @Test
+    fun bootPreferencesSurviveSerializationRoundTrip() {
+        val settings = UiAppearanceSettings(
+            uiStyle = "RETRO_GBC",
+            colorVariant = "GBC_KIWI",
+            bootAnimationEnabled = false,
+            bootSoundEnabled = false
+        )
+
+        assertEquals(
+            settings,
+            DspPresetSerializer.decodeUiAppearanceSettings(
+                DspPresetSerializer.encodeUiAppearanceSettings(settings)
+            )
+        )
+    }
+
+    @Test
     fun appearanceSettingsRoundTripPreservesBothStringFields() {
         val settings = UiAppearanceSettings(
             uiStyle = "RETRO_GBC",
@@ -34,6 +57,8 @@ class UiAppearanceSettingsTest {
 
         assertEquals("RETRO_GBC", decoded.uiStyle)
         assertEquals("GBC_TEAL", decoded.colorVariant)
+        assertEquals(true, decoded.bootAnimationEnabled)
+        assertEquals(true, decoded.bootSoundEnabled)
     }
 
     @Test

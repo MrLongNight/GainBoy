@@ -1,6 +1,7 @@
 package io.github.mrlongnight.gainboy.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,11 +18,17 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import io.github.mrlongnight.gainboy.ui.GainBoyBootChime
 import io.github.mrlongnight.gainboy.ui.state.PlayerTab
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
@@ -29,43 +36,64 @@ import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
 @Composable
 fun AppRoot(viewModel: PlayerViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val appearance by viewModel.uiAppearanceController.settings.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var bootAnimationVisible by rememberSaveable { mutableStateOf(appearance.bootAnimationEnabled) }
     val showingSettings = state.activeTab == PlayerTab.SETTINGS
 
-    Scaffold(
-        containerColor = GainBoyColors.Background,
-        topBar = {
-            Row(
-                modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(
-                    onClick = {
-                        viewModel.setActiveTab(
-                            if (showingSettings) PlayerTab.PLAYER else PlayerTab.SETTINGS
+    LaunchedEffect(appearance.bootAnimationEnabled) {
+        if (!appearance.bootAnimationEnabled) bootAnimationVisible = false
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = GainBoyColors.Background,
+            topBar = {
+                Row(
+                    modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = {
+                            viewModel.setActiveTab(
+                                if (showingSettings) PlayerTab.PLAYER else PlayerTab.SETTINGS
+                            )
+                        }
+                    ) {
+                        Icon(
+                            imageVector = if (showingSettings) {
+                                Icons.Filled.ArrowBack
+                            } else {
+                                Icons.Filled.Settings
+                            },
+                            contentDescription = null,
+                            tint = GainBoyColors.Olive
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (showingSettings) "ZURÜCK" else "EINSTELLUNGEN",
+                            color = GainBoyColors.Olive
                         )
                     }
-                ) {
-                    Icon(
-                        imageVector = if (showingSettings) Icons.Filled.ArrowBack else Icons.Filled.Settings,
-                        contentDescription = null,
-                        tint = GainBoyColors.Olive
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        if (showingSettings) "ZURÜCK" else "EINSTELLUNGEN",
-                        color = GainBoyColors.Olive
-                    )
+                }
+            }
+        ) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                if (showingSettings) {
+                    SettingsScreen(state, viewModel)
+                } else {
+                    PlayerScreen(state, viewModel)
                 }
             }
         }
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            if (showingSettings) {
-                SettingsScreen(state, viewModel)
-            } else {
-                PlayerScreen(state, viewModel)
-            }
+        if (bootAnimationVisible && appearance.bootAnimationEnabled) {
+            GainBoyBootAnimation(
+                bootSoundEnabled = appearance.bootSoundEnabled,
+                onChime = { GainBoyBootChime.playIfAllowed(context) },
+                onGameIntroSound = { GainBoyBootChime.playGameIntroIfAllowed(context) },
+                onFinished = { bootAnimationVisible = false }
+            )
         }
     }
 }

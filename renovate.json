@@ -5,6 +5,7 @@
   "timezone": "Europe/Berlin",
   "schedule": ["before 6am on Saturday"],
   "updateNotScheduled": false,
+  "enabledManagers": ["gradle", "gradle-wrapper", "github-actions"],
   "dependencyDashboard": true,
   "prConcurrentLimit": 4,
   "prHourlyLimit": 2,
@@ -16,21 +17,22 @@
   "platformAutomerge": false,
   "packageRules": [
     {
-      "description": "Auto-merge stable non-major updates only after CI passes.",
+      "description": "Auto-merge stable minor and patch updates after the full CI workflow passes.",
       "matchUpdateTypes": ["minor", "patch"],
       "matchCurrentVersion": "!/^0/",
       "automerge": true,
       "automergeType": "pr"
     },
     {
-      "description": "Group GitHub Actions updates and auto-merge only non-major changes after CI.",
+      "description": "Group GitHub Actions updates; auto-merge non-major tag and digest updates after CI.",
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["minor", "patch", "digest"],
       "groupName": "GitHub Actions",
-      "automerge": true
+      "automerge": true,
+      "automergeType": "pr"
     },
     {
-      "description": "Keep Android and Kotlin toolchain updates under manual review.",
+      "description": "Android and Kotlin build toolchain changes require manual compatibility review.",
       "matchPackageNames": [
         "com.android.application",
         "org.jetbrains.kotlin.android",
@@ -43,12 +45,12 @@
       "automerge": false
     },
     {
-      "description": "Gradle wrapper updates require manual compatibility review.",
+      "description": "Gradle wrapper changes require manual compatibility review.",
       "matchManagers": ["gradle-wrapper"],
       "automerge": false
     },
     {
-      "description": "Compose BOM updates require explicit Compose and compileSdk compatibility review.",
+      "description": "Compose BOM changes require explicit Compose and compileSdk compatibility review.",
       "matchPackageNames": ["androidx.compose:compose-bom"],
       "automerge": false
     },
