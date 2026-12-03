@@ -103,7 +103,7 @@ object GainBoyBootChime {
      * the Game Boy's stepped volume-envelope fade.
      */
     internal fun createSamples(): ShortArray {
-        val frameCount = SAMPLE_RATE * ORIGINAL_BOOT_DURATION_MS / 1_000L
+        val frameCount = (SAMPLE_RATE * ORIGINAL_BOOT_DURATION_MS + 500L) / 1_000L
         val switchFrame = SAMPLE_RATE * ORIGINAL_BOOT_TONE_SWITCH_MS / 1_000L
         val envelopeStepFrames = SAMPLE_RATE * ORIGINAL_BOOT_ENVELOPE_STEP_MS / 1_000.0
 
