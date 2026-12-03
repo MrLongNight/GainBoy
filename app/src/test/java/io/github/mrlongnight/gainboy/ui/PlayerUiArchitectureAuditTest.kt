@@ -19,8 +19,8 @@ class PlayerUiArchitectureAuditTest {
         assertTrue("Settings is a top-right action and the bottom navigation is removed",
             appRoot.contains("topBar =") &&
                 appRoot.contains("TextButton(") &&
-                appRoot.contains("\\"EINSTELLUNGEN\\"") &&
-                appRoot.contains("\\"ZURÜCK\\"") &&
+                appRoot.contains("\"EINSTELLUNGEN\") &&
+                appRoot.contains("\"ZURÜCK\") &&
                 appRoot.contains("Arrangement.End") &&
                 !appRoot.contains("NavigationBar") &&
                 !appRoot.contains("Text(\"MUSIK\")"))
@@ -373,10 +373,10 @@ class PlayerUiArchitectureAuditTest {
 
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
-        while (!File(current, "AGENTS.md").isFile && current.parentFile != null) {
+        while (!File(current, "settings.gradle.kts").isFile && current.parentFile != null) {
             current = current.parentFile
         }
-        check(File(current, "AGENTS.md").isFile)
+        check(File(current, "settings.gradle.kts").isFile)
         return current
     }
 }

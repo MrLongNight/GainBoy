@@ -151,17 +151,26 @@ class GainBoyArchitectureAuditTest {
     }
 
     @Test
-    fun routingMapContainsEveryMainAndTestKotlinSource() {
+    fun routingMapCoversSourceDirectoriesAndMirroredTests() {
         val root = projectRoot()
         val map = File(root, "AGENTS.md").readText()
-        val sourceRoots = listOf("app/src/main/java", "app/src/test/java")
-        val missing = sourceRoots.flatMap { relative ->
-            kotlinFiles(File(root, relative)).mapNotNull { file ->
-                val path = file.relativeTo(root).invariantSeparatorsPath
-                if (map.contains(path)) null else path
-            }
-        }
-        assertTrue("Kotlin sources missing from AGENTS.md routing map: " + missing, missing.isEmpty())
+        val requiredDirectories = listOf(
+            "dsp/math",
+            "dsp/stages",
+            "dsp/model",
+            "service",
+            "worker",
+            "data",
+            "ui/state",
+            "ui/screens",
+            "ui/controls",
+            "ui/visualizer"
+        )
+        assertTrue(
+            "AGENTS.md must describe source directories rather than individual Kotlin files",
+            requiredDirectories.all { map.contains(it) } &&
+                map.contains("Tests mirror the source package structure")
+        )
     }
 
     @Test
@@ -314,10 +323,10 @@ class GainBoyArchitectureAuditTest {
 
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
-        while (!File(current, "AGENTS.md").isFile && current.parentFile != null) {
+        while (!File(current, "settings.gradle.kts").isFile && current.parentFile != null) {
             current = current.parentFile
         }
-        check(File(current, "AGENTS.md").isFile) { "Could not locate repository AGENTS.md from " + System.getProperty("user.dir") }
+        check(File(current, "settings.gradle.kts").isFile) { "Could not locate repository settings.gradle.kts from " + System.getProperty("user.dir") }
         return current
     }
 

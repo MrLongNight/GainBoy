@@ -30,10 +30,10 @@ class StereoRmsEventArchitectureTest {
 
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
-        while (!File(current, "AGENTS.md").isFile && current.parentFile != null) {
+        while (!File(current, "settings.gradle.kts").isFile && current.parentFile != null) {
             current = current.parentFile
         }
-        check(File(current, "AGENTS.md").isFile)
+        check(File(current, "settings.gradle.kts").isFile)
         return current
     }
 }

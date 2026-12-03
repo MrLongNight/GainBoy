@@ -86,11 +86,11 @@ class ReleaseArchitectureAuditTest {
 
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
-        while (!File(current, "AGENTS.md").isFile && current.parentFile != null) {
+        while (!File(current, "settings.gradle.kts").isFile && current.parentFile != null) {
             current = current.parentFile
         }
-        check(File(current, "AGENTS.md").isFile) {
-            "Could not locate repository AGENTS.md from " + System.getProperty("user.dir")
+        check(File(current, "settings.gradle.kts").isFile) {
+            "Could not locate repository settings.gradle.kts from " + System.getProperty("user.dir")
         }
         return current
     }
