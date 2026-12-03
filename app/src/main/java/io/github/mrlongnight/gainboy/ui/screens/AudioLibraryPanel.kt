@@ -1,5 +1,7 @@
 package io.github.mrlongnight.gainboy.ui.screens
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,13 +17,24 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import io.github.mrlongnight.gainboy.data.AudioArtworkRepository
 import io.github.mrlongnight.gainboy.data.AudioLibraryTrack
 import io.github.mrlongnight.gainboy.ui.state.AudioLibraryState
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
@@ -37,6 +50,7 @@ fun AudioLibraryPanel(
     modifier: Modifier = Modifier,
     headerContent: @Composable () -> Unit
 ) {
+    val artworkRepository = remember { AudioArtworkRepository() }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -57,11 +71,12 @@ fun AudioLibraryPanel(
                 )
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    LibraryTrackArtwork(track, artworkRepository)
                     Column(
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).padding(start = 10.dp)
                             .clickable { onPlayTrack(track) }
                             .padding(vertical = 7.dp)
                     ) {
@@ -100,4 +115,34 @@ fun AudioLibraryPanel(
 private fun formatTrackTime(durationMs: Long): String {
     val seconds = durationMs.coerceAtLeast(0L) / 1000L
     return String.format(Locale.US, "%02d:%02d", seconds / 60L, seconds % 60L)
+}
+
+
+@Composable
+private fun LibraryTrackArtwork(
+    track: AudioLibraryTrack,
+    repository: AudioArtworkRepository
+) {
+    val context = LocalContext.current
+    val bitmap by produceState<Bitmap?>(initialValue = null, track.uri, repository) {
+        value = repository.load(context, track.uri)
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap!!.asImageBitmap(),
+            contentDescription = "${track.album} Cover",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp))
+        )
+    } else {
+        Surface(
+            modifier = Modifier.size(56.dp),
+            shape = RoundedCornerShape(8.dp),
+            color = GainBoyColors.Background
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text("♫", color = GainBoyColors.Olive, fontSize = 28.sp)
+            }
+        }
+    }
 }

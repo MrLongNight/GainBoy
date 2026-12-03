@@ -6,7 +6,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,41 +52,37 @@ fun PlayerNowPlaying(
         colors = CardDefaults.cardColors(containerColor = GainBoyColors.Card)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                val artworkSize = maxWidth.coerceAtMost(360.dp)
-                val bitmap = artwork.bitmap
-                if (bitmap != null) {
-                    Image(
-                        bitmap = bitmap.asImageBitmap(),
-                        contentDescription = "Album-Cover",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(artworkSize).clip(RoundedCornerShape(16.dp))
-                    )
-                } else {
-                    Surface(
-                        modifier = Modifier.size(artworkSize),
-                        shape = RoundedCornerShape(16.dp),
-                        color = GainBoyColors.Background
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text("♫", color = GainBoyColors.Olive, fontSize = 76.sp)
-                        }
+            val bitmap = artwork.bitmap
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = "Album-Cover",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f)
+                )
+            } else {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                    color = GainBoyColors.Background
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("♫", color = GainBoyColors.Olive, fontSize = 76.sp)
                     }
                 }
             }
 
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
                 Text(state.trackTitle, color = GainBoyColors.Text, maxLines = 1)
                 if (state.trackArtist.isNotBlank()) {
                     Text(state.trackArtist, color = GainBoyColors.Muted, maxLines = 1)

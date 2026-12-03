@@ -69,10 +69,16 @@ class PlayerUiArchitectureAuditTest {
                 !player.contains("DATEIEN / SET WÄHLEN"))
         assertTrue("The player no longer shows app branding or a library heading",
             !player.contains("Text(\"GAINBOY\")") && !library.contains("Text(\"BIBLIOTHEK\")"))
-        assertTrue("Album artwork expands responsively to the available width",
-            nowPlaying.contains("BoxWithConstraints") &&
-                nowPlaying.contains("maxWidth.coerceAtMost(360.dp)") &&
-                nowPlaying.contains("Modifier.size(artworkSize)"))
+        assertTrue("Album artwork fills the card width without a fixed-width side gutter",
+            nowPlaying.contains("Modifier.fillMaxWidth().aspectRatio(1f)") &&
+                nowPlaying.contains("ContentScale.Crop") &&
+                !nowPlaying.contains("BoxWithConstraints") &&
+                !nowPlaying.contains("coerceAtMost(360.dp)"))
+        assertTrue("Library rows load matching mini covers lazily and cache decoded artwork",
+            library.contains("LibraryTrackArtwork(track, artworkRepository)") &&
+                library.contains("produceState<Bitmap?>") &&
+                library.contains("Modifier.size(56.dp)") &&
+                source(root, "data/AudioArtworkRepository.kt").contains("LruCache"))
         assertTrue("The library queries the complete external audio collection",
             repository.contains("MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)") &&
                 repository.contains("resolver.query(collection, projection, null, null, sort)"))
