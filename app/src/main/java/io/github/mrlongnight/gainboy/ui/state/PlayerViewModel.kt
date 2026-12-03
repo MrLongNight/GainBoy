@@ -46,11 +46,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val _meteringState = MutableStateFlow<DspMetering>(DspMetering.EMPTY)
     val meteringState: StateFlow<DspMetering> = _meteringState.asStateFlow()
     private var automaticTrimState = AutomaticTrimState()
-    private val setAnalysisController = SetAnalysisController(application, viewModelScope) { status, result ->
-        if (result != null) {
-            applyAutomaticAnalysisTrim(result)
+    private val setAnalysisController = SetAnalysisController(application, viewModelScope) { _, result ->
+        val trimDb = result?.let(::applyAutomaticAnalysisTrim) ?: 0f
+        _uiState.update {
+            it.copy(analysisStatus = formatSetAnalysisStatus(result, trimDb), analysisResult = result)
         }
-        _uiState.update { it.copy(analysisStatus = status, analysisResult = result) }
     }
     private var controller: MediaController? = null
     private var cleared = false
@@ -160,14 +160,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             player.play()
         }
     }
-    private fun applyAutomaticAnalysisTrim(result: SetAnalysisResult) {
-        val trackUri = _uiState.value.currentTrackUri ?: return
+    private fun applyAutomaticAnalysisTrim(result: SetAnalysisResult): Float {
+        val trackUri = _uiState.value.currentTrackUri ?: return 0f
         val applied = automaticTrimState.applyAnalysis(trackUri, result, _uiState.value.dspSettings)
-        if (applied == automaticTrimState) {
-            return
+        if (applied != automaticTrimState) {
+            automaticTrimState = applied
+            DspEngineBridge.setSettings(engineSettings(_uiState.value.dspSettings))
         }
-        automaticTrimState = applied
-        DspEngineBridge.setSettings(engineSettings(_uiState.value.dspSettings))
+        return automaticTrimState.trimDb
     }
     private fun engineSettings(settings: DspSettings): DspSettings =
         settings.copy(automaticTrimDb = automaticTrimState.trimDb)
@@ -387,11 +387,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             player.currentPosition,
             _uiState.value.waveformWindowDurationMs
         )
-        setAnalysisController.onTrackChanged(
-            if (isCalibrationTrack) null else currentUri,
-            if (isCalibrationTrack) false else
-                SetAnalysisTrackPolicy.mayStartAnalysis(player.isPlaying, notificationPermissionResolved)
-        )
+        setAnalysisController.onTrackChanged(if (isCalibrationTrack) null else currentUri)
         _uiState.update { PlayerUiStateMapper.merge(it, player) }
     }
 }

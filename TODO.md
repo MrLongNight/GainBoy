@@ -13,7 +13,7 @@
 - [x] 15. Statischen Trim aus Rohwerten und aktuellen Settings berechnet; Ziel-Lautheit/allowedLimiterGrDb, UI und JVM-Tests ergänzt.
 - [x] 16. Live-Auto-Level entfernt; Metering zeigt automaticTrimDb; AutoLevelStage und JVM-Test gelöscht; Legacy-Settings bleiben erhalten.
 - [x] 17. automaticTrimDb wird separat mit 300-ms-Zeitkonstante geglättet; Trackwechsel setzt Cache-Trim oder 0 dB; Gesamt-Pre-Gain auf +18 dB begrenzt.
-- [ ] 18. Auto-Analyse beim Wiedergabestart entfernen; nur Cache-Lookup beim Trackwechsel und Statusanzeige behalten.
+- [x] 18. Auto-Analyse entfernt; fingerprint-validierter Cache-Lookup nur bei Trackwechsel/Start; Status zeigt LUFS, Peak und statischen Gain.
 - [ ] 19. Factory-Preset „DJ-Set Max“ mit den vorgegebenen Limiter- und Loudness-Werten ergänzen.
 - [ ] 20. Sequenziellen Foreground-Batch-Worker mit sofortiger Cache-Persistenz und Cancellation umsetzen.
 - [ ] 21. PendingAnalysisPolicy als Pure-Funktion samt JVM-Test implementieren und gemeinsam verwenden.

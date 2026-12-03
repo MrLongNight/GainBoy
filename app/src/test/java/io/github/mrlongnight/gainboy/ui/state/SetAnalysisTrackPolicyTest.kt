@@ -1,34 +1,23 @@
 package io.github.mrlongnight.gainboy.ui.state
 
+import io.github.mrlongnight.gainboy.dsp.SetAnalysisResult
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SetAnalysisTrackPolicyTest {
-    @Test fun analysisLoadsForAPlayingTrackOnlyWhenItIsNotAlreadyActive() {
-        assertTrue(SetAnalysisTrackPolicy.shouldLoadAnalysis("content://audio/new", true, null))
-        assertFalse(SetAnalysisTrackPolicy.shouldLoadAnalysis("content://audio/new", false, null))
-        assertFalse(SetAnalysisTrackPolicy.shouldLoadAnalysis(null, true, null))
-        assertFalse(SetAnalysisTrackPolicy.shouldLoadAnalysis("content://audio/new", true, "content://audio/new"))
-    }
-
     @Test
-    fun analysisWaitsForNotificationPermissionResultButDenialDoesNotBlockIt() {
-        assertFalse(SetAnalysisTrackPolicy.mayStartAnalysis(true, false))
-        assertTrue(SetAnalysisTrackPolicy.mayStartAnalysis(true, true))
-        assertFalse(SetAnalysisTrackPolicy.mayStartAnalysis(false, true))
+    fun cacheLookupRunsOnTrackChangeRegardlessOfPlaybackState() {
+        assertTrue(SetAnalysisTrackPolicy.shouldLookupCache("content://audio/new", null))
+        assertFalse(SetAnalysisTrackPolicy.shouldLookupCache("content://audio/new", "content://audio/new"))
+        assertTrue(SetAnalysisTrackPolicy.shouldLookupCache(null, "content://audio/new"))
+        assertFalse(SetAnalysisTrackPolicy.shouldLookupCache(null, null))
     }
 
     @Test fun revisitingAPreviouslyActiveTrackTriggersCacheLookupAgain() {
-        assertTrue(SetAnalysisTrackPolicy.shouldLoadAnalysis("content://audio/previous", true, null))
-        assertFalse(SetAnalysisTrackPolicy.shouldLoadAnalysis("content://audio/previous", true, "content://audio/previous"))
-    }
-
-    @Test fun activeAnalysisIsCancelledWhenThePlayerMovesToAnotherTrack() {
-        assertTrue(SetAnalysisTrackPolicy.shouldCancel("content://audio/1", "content://audio/2"))
-        assertTrue(SetAnalysisTrackPolicy.shouldCancel("content://audio/1", null))
-        assertFalse(SetAnalysisTrackPolicy.shouldCancel("content://audio/1", "content://audio/1"))
-        assertFalse(SetAnalysisTrackPolicy.shouldCancel(null, "content://audio/2"))
+        assertTrue(SetAnalysisTrackPolicy.shouldLookupCache("content://audio/previous", null))
+        assertFalse(SetAnalysisTrackPolicy.shouldLookupCache("content://audio/previous", "content://audio/previous"))
     }
 
     @Test fun completedOldRequestCannotPublishAfterANewerRequestForTheSameTrackStarts() {
@@ -74,6 +63,22 @@ class SetAnalysisTrackPolicyTest {
         assertTrue(high.effectivePreGainDb(0f) == 18f)
         val invalid = AutomaticTrimState().apply("content://audio/2", Float.NaN)
         assertTrue(invalid.effectivePreGainDb(0f) == 0f)
+    }
+
+    @Test
+    fun cachedAnalysisStatusShowsIntegratedLoudnessPeakAndCurrentStaticGain() {
+        val result = SetAnalysisResult(
+            integratedLufs = -8.2f,
+            maxPeakDbfs = -1.2f,
+            durationMs = 120_000L,
+            samplesAnalyzed = 5_760_000L,
+            loudnessApplicable = true
+        )
+        assertEquals(
+            "Analysiert (−8,2 LUFS, Peak −1,2 dBFS, Gain +3,0 dB)",
+            formatSetAnalysisStatus(result, 3f)
+        )
+        assertEquals("Nicht analysiert", formatSetAnalysisStatus(null, 0f))
     }
 
     @Test fun onlyTheStillSelectedTrackCanPublishAnAnalysisResult() {
