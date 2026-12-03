@@ -17,7 +17,7 @@
 - [x] 19. Factory-Preset „DJ-Set Max“ mit −8 LUFS, 1 dB Limiter-Budget und −1 dBTP/10 ms/150 ms ergänzt.
 - [x] 20. Foreground-Batch-Worker ermittelt sichtbare Sets selbst, verarbeitet sequenziell, cached sofort und unterstützt Cancel/Unique KEEP.
 - [x] 21. Android-freie PendingAnalysisPolicy mit Fingerprint-/Cache-Regel, Fehler-Marker-Semantik und JVM-Tests; Worker nutzt sie.
-- [ ] 22. Set-Analyse-Status, Start/Abbruch, Fortschritt und Akku-Optimierungs-Link in Settings ergänzen.
+- [x] 22. Settings zeigt WorkManager-Status, Fortschritt, Start/Abbruch, Hintergrund-Hinweis und Akku-Optimierungs-Einstellungen.
 - [ ] 23. Dezentes Banner für ausstehende Analysen beim App-Start und nach Library-Reload ergänzen.
 - [ ] 24. Experimentellen System-Boost isoliert implementieren; bei Unsicherheit nur Weg A samt Service umsetzen.
 - [ ] 25. Release-Shrinking, Versionscode, optionales Signing, Cache-Migration und ProGuard-Regeln prüfen.

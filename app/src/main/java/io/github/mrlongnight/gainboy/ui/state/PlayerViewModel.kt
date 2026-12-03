@@ -37,6 +37,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val audioLibraryController = AudioLibraryController(application, viewModelScope)
     private val waveformController = WaveformController(application, viewModelScope)
     val audioLibraryState: StateFlow<AudioLibraryState> = audioLibraryController.state
+    val batchAnalysisController = SetAnalysisBatchController(application, viewModelScope)
     val waveformState: StateFlow<WaveformState> = waveformController.state
     val artworkState: StateFlow<ArtworkState> = waveformController.artworkState
     val limiterLatencyUs: Long

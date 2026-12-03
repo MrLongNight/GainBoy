@@ -1,5 +1,8 @@
 package io.github.mrlongnight.gainboy.ui.screens
 
+import android.content.Intent
+import android.provider.Settings
+
 import io.github.mrlongnight.gainboy.BuildConfig
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,10 +11,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.mrlongnight.gainboy.ui.controls.DspModuleCard
 import io.github.mrlongnight.gainboy.ui.controls.LookaheadLimiterPanel
@@ -29,6 +39,8 @@ import io.github.mrlongnight.gainboy.ui.visualizer.OutputMeters
 @Composable
 fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
     val settings = state.dspSettings
+    val batchState by viewModel.batchAnalysisController.state.collectAsState()
+    val context = LocalContext.current
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -36,6 +48,48 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
     ) {
         Text("EINSTELLUNGEN", color = GainBoyColors.Olive)
         PresetBar(state, viewModel)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("SET-ANALYSE", color = GainBoyColors.Olive)
+            Text(
+                when {
+                    batchState.isRunning && batchState.total == 0 -> "Analyse wird vorbereitet"
+                    !batchState.hasWork -> "Noch keine Batch-Analyse gestartet"
+                    batchState.total == 0 -> "Alle Sets analysiert"
+                    else -> "${batchState.completed} von ${batchState.total} Sets analysiert"
+                },
+                color = GainBoyColors.Text
+            )
+            if (batchState.total > 0) {
+                Text(batchState.currentTitle, color = GainBoyColors.Muted)
+                Text(
+                    "${batchState.completed}/${batchState.total} · ${batchState.percent}%",
+                    color = GainBoyColors.Muted
+                )
+                LinearProgressIndicator(
+                    progress = batchState.percent / 100f,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Button(
+                onClick = { viewModel.batchAnalysisController.start() },
+                enabled = !batchState.isRunning
+            ) {
+                Text("Analyse starten")
+            }
+            if (batchState.isRunning) {
+                Text("Läuft im Hintergrund weiter", color = GainBoyColors.Muted)
+                OutlinedButton(onClick = { viewModel.batchAnalysisController.cancel() }) {
+                    Text("Abbrechen")
+                }
+            }
+            TextButton(
+                onClick = {
+                    context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                }
+            ) {
+                Text("Akku-Optimierung")
+            }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("SET-LOUDNESS", color = GainBoyColors.Olive)
             Text(
