@@ -22,7 +22,6 @@ import io.github.mrlongnight.gainboy.dsp.model.DspPreset
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.service.DspEngineBridge
 import io.github.mrlongnight.gainboy.service.PlaybackService
-import kotlin.math.min
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collectLatest
@@ -163,9 +162,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
     private fun applyAutomaticAnalysisTrim(result: SetAnalysisResult) {
         val trackUri = _uiState.value.currentTrackUri ?: return
-        val integratedLufs = result.integratedLufs?.takeIf { result.loudnessApplicable } ?: return
-        val trimDb = min(-14f - integratedLufs, -result.maxPeakDbfs - 1f).coerceIn(-12f, 12f)
-        val applied = automaticTrimState.apply(trackUri, trimDb)
+        val applied = automaticTrimState.applyAnalysis(trackUri, result, _uiState.value.dspSettings)
         if (applied == automaticTrimState) {
             return
         }
@@ -281,6 +278,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun updateDspSettings(value: DspSettings) {
         _uiState.update { it.copy(dspSettings = value) }
+        automaticTrimState = automaticTrimState.applyAnalysis(_uiState.value, value)
         DspEngineBridge.setSettings(engineSettings(value))
         repository.saveDspSettingsDebounced(value)
     }

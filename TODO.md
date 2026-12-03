@@ -10,7 +10,7 @@
 - [x] 12. Bereits umgesetzt: MediaController-Callback nutzt ContextCompat.getMainExecutor(application); Handler in AudioLibraryController bleibt für ContentObserver.
 - [x] 13. Vollanalyse implementiert: sequenzieller Decode, K-Gewichtung, 400-ms/75%-Blöcke, Histogramm-Gates, Peak und JVM-Tests.
 - [x] 14. Raw integrated LUFS, Max-Peak, Dauer und Anwendbarkeit in Worker/Room gespeichert; Cache-Schema v3 mit destruktivem Fallback.
-- [ ] 15. Statischen Trim aus Ziel-Lautheit, Peak-Ceiling und aktuellen Settings berechnen; Settings-UI und Tests ergänzen.
+- [x] 15. Statischen Trim aus Rohwerten und aktuellen Settings berechnet; Ziel-Lautheit/allowedLimiterGrDb, UI und JVM-Tests ergänzt.
 - [ ] 16. Live-AutoLevel-Aufruf entfernen; AGC-Metering als statischen Trim anzeigen; unreferenzierte Stage/Tests löschen.
 - [ ] 17. AutomaticTrimState auf Trackwechsel-Cache-Lookup und geglättetes automaticTrimDb umstellen.
 - [ ] 18. Auto-Analyse beim Wiedergabestart entfernen; nur Cache-Lookup beim Trackwechsel und Statusanzeige behalten.

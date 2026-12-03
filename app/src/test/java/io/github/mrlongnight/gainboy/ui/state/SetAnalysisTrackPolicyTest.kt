@@ -57,6 +57,8 @@ class SetAnalysisTrackPolicyTest {
         assertTrue(applied.trackUri == uri)
         assertTrue(applied.effectivePreGainDb(0f) == -3f)
         assertTrue(applied.apply(uri, -3f) == applied)
+        val updated = applied.apply(uri, -1f)
+        assertTrue(updated.trimDb == -1f)
 
         // The UI/DataStore keep the user's base gain; only the engine receives the overlay.
         assertTrue(applied.effectivePreGainDb(2f) == -1f)

@@ -9,7 +9,9 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import io.github.mrlongnight.gainboy.data.AudioAnalysisCacheRepository
 import io.github.mrlongnight.gainboy.data.MediaStoreAudioFingerprintReader
+import io.github.mrlongnight.gainboy.dsp.SetAnalysisMath
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisResult
+import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.worker.AnalysisFailureStore
 import io.github.mrlongnight.gainboy.worker.SetAnalysisWorker
 import java.util.UUID
@@ -209,10 +211,29 @@ internal data class AutomaticTrimState(
     val trimDb: Float = 0f
 ) {
     fun apply(trackUri: String, recommendedTrimDb: Float): AutomaticTrimState {
-        if (this.trackUri == trackUri) return this
+        if (this.trackUri == trackUri && this.trimDb == recommendedTrimDb) return this
         val recommendation = if (recommendedTrimDb.isFinite()) recommendedTrimDb else 0f
         return copy(trackUri = trackUri, trimDb = recommendation)
     }
+
+    fun applyAnalysis(
+        trackUri: String?,
+        result: SetAnalysisResult,
+        settings: DspSettings
+    ): AutomaticTrimState {
+        val uri = trackUri?.takeIf { it.isNotBlank() } ?: return this
+        val trimDb = SetAnalysisMath.calculateStaticTrimDb(
+            result.integratedLufs,
+            result.maxPeakDbfs,
+            settings.targetLufs,
+            settings.limiter.ceilingDbtp,
+            settings.allowedLimiterGrDb
+        )
+        return apply(uri, trimDb)
+    }
+
+    fun applyAnalysis(state: PlayerUiState, settings: DspSettings): AutomaticTrimState =
+        applyAnalysis(state.currentTrackUri, state.analysisResult, settings)
 
     fun resetForTrack(currentUri: String?): AutomaticTrimState =
         if (trackUri != null && trackUri != currentUri) copy(trackUri = null, trimDb = 0f) else this

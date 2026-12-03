@@ -68,6 +68,33 @@ class SetAnalysisMathTest {
         assertEquals(-6.0206f, accumulator.result().maxPeakDbfs, 0.01f)
     }
 
+    @Test
+    fun quietSetGainIsLimitedToEighteenDecibels() {
+        assertEquals(
+            18f,
+            SetAnalysisMath.calculateStaticTrimDb(-30f, -30f, -8f, -1f, 1f),
+            0.001f
+        )
+    }
+
+    @Test
+    fun loudSetIsCutToTheConfiguredTargetLoudness() {
+        assertEquals(
+            -4f,
+            SetAnalysisMath.calculateStaticTrimDb(-4f, -4f, -8f, -1f, 1f),
+            0.001f
+        )
+    }
+
+    @Test
+    fun peakHeadroomLimitsGainAndIncludesAllowedLimiterReduction() {
+        assertEquals(
+            1.5f,
+            SetAnalysisMath.calculateStaticTrimDb(-18f, -2f, -8f, -1f, 1f),
+            0.001f
+        )
+    }
+
     private fun addSine(
         accumulator: LoudnessAccumulator,
         sampleRate: Int,

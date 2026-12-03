@@ -8,6 +8,8 @@ data class DspSettings(
     val masterBypass: Boolean = false,
     val preGainDb: Float = 0f,
     val outputTrimDb: Float = 0f,
+    val targetLufs: Float = -8f,
+    val allowedLimiterGrDb: Float = 1f,
     val autoLevel: AutoLevelSettings = AutoLevelSettings(),
     val staticEq: StaticEqSettings = StaticEqSettings(enabled = false),
     val dynamicBalancer: DynamicBalancerSettings = DynamicBalancerSettings(),

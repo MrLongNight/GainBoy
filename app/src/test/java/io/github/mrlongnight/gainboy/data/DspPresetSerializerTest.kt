@@ -18,6 +18,8 @@ class DspPresetSerializerTest {
             masterBypass = true,
             preGainDb = 4.5f,
             outputTrimDb = -3.25f,
+            targetLufs = -9.5f,
+            allowedLimiterGrDb = 2.5f,
             staticEq = StaticEqSettings(
                 enabled = false,
                 subBassShelfDb = 2.5f,
@@ -58,6 +60,8 @@ class DspPresetSerializerTest {
         assertEquals(2f, decoded.preGainDb, 0f)
         assertFalse(decoded.masterBypass)
         assertFalse("Missing advanced opt-in fields default to off", decoded.advancedDspEnabled)
+        assertEquals(-8f, decoded.targetLufs, 0f)
+        assertEquals(1f, decoded.allowedLimiterGrDb, 0f)
     }
 
     @Test fun corruptJsonFallsBackToDefaults() {

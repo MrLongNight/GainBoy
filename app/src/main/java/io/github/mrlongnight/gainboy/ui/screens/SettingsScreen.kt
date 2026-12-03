@@ -37,6 +37,31 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
     ) {
         Text("EINSTELLUNGEN", color = GainBoyColors.Olive)
         PresetBar(state, viewModel)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("SET-LOUDNESS", color = GainBoyColors.Olive)
+            Text(
+                "Ein fester Gain pro Set wird aus den gespeicherten Analysewerten berechnet.",
+                color = GainBoyColors.Muted
+            )
+            PrecisionSlider(
+                label = "Ziel-Lautheit",
+                value = settings.targetLufs,
+                valueRange = -14f..-6f,
+                unit = "LUFS",
+                defaultValue = -8f
+            ) { targetLufs ->
+                viewModel.updateDspSettings(settings.copy(targetLufs = targetLufs))
+            }
+            PrecisionSlider(
+                label = "Max. Limiter-Reduktion (0 = nie begrenzen)",
+                value = settings.allowedLimiterGrDb,
+                valueRange = 0f..6f,
+                unit = "dB",
+                defaultValue = 1f
+            ) { allowedLimiterGrDb ->
+                viewModel.updateDspSettings(settings.copy(allowedLimiterGrDb = allowedLimiterGrDb))
+            }
+        }
         LiveVisualizerHeader(viewModel)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("WELLENFORM", color = GainBoyColors.Olive)
