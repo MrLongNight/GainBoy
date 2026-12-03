@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mrlongnight.gainboy.BuildConfig
+import io.github.mrlongnight.gainboy.ui.controls.AppearanceSettingsPanel
 import io.github.mrlongnight.gainboy.ui.controls.DspModuleCard
 import io.github.mrlongnight.gainboy.ui.controls.DynamicBalancerPanel
 import io.github.mrlongnight.gainboy.ui.controls.LookaheadLimiterPanel
@@ -61,6 +62,13 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("EINSTELLUNGEN", color = GainBoyColors.Text, fontSize = 20.sp)
+
+        SettingsSection(
+            title = "DARSTELLUNG / DESIGN",
+            summary = "Modernes Design oder Game Boy Color Retro mit eigener Farbpalette"
+        ) {
+            AppearanceSettingsPanel(viewModel.uiAppearanceController)
+        }
 
         SettingsSection(
             title = "PRESETS & MASTER DSP",

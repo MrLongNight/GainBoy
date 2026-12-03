@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 /** Coordinates slow player state, persistence, Media3 transport, and a separate foreground meter loop. */
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = DspPreferencesRepository(application)
+    val uiAppearanceController = UiAppearanceController(repository, viewModelScope)
     private val audioLibraryController = AudioLibraryController(application, viewModelScope)
     private val waveformController = WaveformController(application, viewModelScope)
     val audioLibraryState: StateFlow<AudioLibraryState> = audioLibraryController.state

@@ -9,12 +9,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.runtime.getValue
 import io.github.mrlongnight.gainboy.ui.screens.AppRoot
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
+import io.github.mrlongnight.gainboy.ui.theme.ColorVariant
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyTheme
+import io.github.mrlongnight.gainboy.ui.theme.UiStyle
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 
@@ -55,7 +59,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent {
-            GainBoyTheme {
+            val appearance by viewModel.uiAppearanceController.settings.collectAsStateWithLifecycle()
+            GainBoyTheme(
+                uiStyle = UiStyle.fromStored(appearance.uiStyle),
+                colorVariant = ColorVariant.fromStored(appearance.colorVariant)
+            ) {
                 AppRoot(viewModel)
             }
         }

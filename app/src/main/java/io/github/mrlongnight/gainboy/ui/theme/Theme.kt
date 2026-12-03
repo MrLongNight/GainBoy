@@ -1,12 +1,66 @@
 package io.github.mrlongnight.gainboy.ui.theme
+
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-private val GainBoyScheme=darkColorScheme(
- primary=GainBoyColors.Olive,onPrimary=GainBoyColors.Background,secondary=GainBoyColors.Amber,
- background=GainBoyColors.Background,surface=GainBoyColors.Card,surfaceVariant=GainBoyColors.Outline,
- onBackground=GainBoyColors.Text,onSurface=GainBoyColors.Text,outline=GainBoyColors.Outline,error=GainBoyColors.Play
-)
-@Composable fun GainBoyTheme(content:@Composable ()->Unit){
- MaterialTheme(colorScheme=GainBoyScheme,typography=GainBoyTypography,content=content)
+import androidx.compose.runtime.CompositionLocalProvider
+
+@Composable
+fun GainBoyTheme(
+    uiStyle: UiStyle = UiStyle.MODERN,
+    colorVariant: ColorVariant = ColorVariant.DARK,
+    content: @Composable () -> Unit
+) {
+    val effectiveVariant = normalizeColorVariant(uiStyle, colorVariant)
+    val tokens = resolvePaletteTokens(uiStyle, effectiveVariant)
+    val palette = tokens.toGainBoyPalette()
+    val scheme = if (tokens.isLight) {
+        lightColorScheme(
+            primary = palette.olive,
+            onPrimary = palette.background,
+            secondary = palette.amber,
+            onSecondary = palette.background,
+            tertiary = palette.play,
+            background = palette.background,
+            surface = palette.card,
+            surfaceVariant = palette.outline,
+            onBackground = palette.text,
+            onSurface = palette.text,
+            onSurfaceVariant = palette.muted,
+            outline = palette.outline,
+            error = palette.play
+        )
+    } else {
+        darkColorScheme(
+            primary = palette.olive,
+            onPrimary = palette.background,
+            secondary = palette.amber,
+            onSecondary = palette.background,
+            tertiary = palette.play,
+            background = palette.background,
+            surface = palette.card,
+            surfaceVariant = palette.outline,
+            onBackground = palette.text,
+            onSurface = palette.text,
+            onSurfaceVariant = palette.muted,
+            outline = palette.outline,
+            error = palette.play
+        )
+    }
+
+    CompositionLocalProvider(
+        LocalGainBoyPalette provides palette,
+        LocalGainBoyUiStyle provides uiStyle
+    ) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = if (uiStyle == UiStyle.RETRO_GBC) {
+                GainBoyRetroTypography
+            } else {
+                GainBoyTypography
+            },
+            content = content
+        )
+    }
 }

@@ -128,6 +128,7 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 
 ### UI-Steuerungen (`ui/controls/`)
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/CommonControls.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/AppearanceSettingsPanel.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/DynamicBalancerPanel.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/LookaheadLimiterPanel.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/PresetBar.kt`
@@ -157,11 +158,13 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisBatchController.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisController.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SystemBoostController.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/UiAppearanceController.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/WaveformController.kt`
 
 ### UI-Theme (`ui/theme/`)
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/theme/Color.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/theme/Theme.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/ui/theme/ThemeTokens.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/theme/Type.kt`
 
 ### UI-Visualizer (`ui/visualizer/`)
@@ -204,6 +207,7 @@ Tests mirror the source package structure. Die folgenden Testdateien bilden die 
 - `app/src/test/java/io/github/mrlongnight/gainboy/service/DspEngineBridgeTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/systemboost/SystemBoostPolicyTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/PlayerUiArchitectureAuditTest.kt`
+- `app/src/test/java/io/github/mrlongnight/gainboy/ui/theme/GainBoyThemeTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/state/PendingAnalysisBannerPolicyTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/state/SavedQueueRestorePolicyTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisTrackPolicyTest.kt`
