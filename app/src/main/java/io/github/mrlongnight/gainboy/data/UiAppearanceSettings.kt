@@ -11,7 +11,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class UiAppearanceSettings(
     val uiStyle: String = DEFAULT_UI_STYLE,
-    val colorVariant: String = DEFAULT_COLOR_VARIANT
+    val colorVariant: String = DEFAULT_COLOR_VARIANT,
+    val bootAnimationEnabled: Boolean = true,
+    val bootSoundEnabled: Boolean = true
 ) {
     companion object {
         const val DEFAULT_UI_STYLE = "RETRO_GBC"

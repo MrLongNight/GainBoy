@@ -139,11 +139,13 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 
 ### UI-Screens (`ui/screens/`)
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/AppRoot.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/GainBoyBootAnimation.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/AudioLibraryPanel.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/LiveVisualizerHeader.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/PlayerNowPlaying.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/PlayerScreen.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/SettingsScreen.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/ui/GainBoyBootChime.kt`
 
 ### UI-State und Controller (`ui/state/`)
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/AudioLibraryController.kt`
@@ -194,6 +196,7 @@ Tests mirror the source package structure. Die folgenden Testdateien bilden die 
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/CalibrationTonePlanTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/DspPresetSerializerTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/UiAppearanceSettingsTest.kt`
+- `app/src/test/java/io/github/mrlongnight/gainboy/ui/screens/GainBoyBootAnimationTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/PendingAnalysisPolicyTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/WaveformPeakCodecTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/BiquadFilterTest.kt`

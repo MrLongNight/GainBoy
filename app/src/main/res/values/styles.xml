@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.GainBoy" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:colorAccent">#4DE1D2</item>
+    </style>
+
+    <style name="Theme.GainBoy.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/gainboy_boot_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.GainBoy</item>
+    </style>
+</resources>

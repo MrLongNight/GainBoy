@@ -42,6 +42,14 @@ class UiAppearanceController(
         persist(_settings.value.copy(uiStyle = style.name, colorVariant = nextVariant.name))
     }
 
+    fun setBootAnimationEnabled(enabled: Boolean) {
+        persist(_settings.value.copy(bootAnimationEnabled = enabled))
+    }
+
+    fun setBootSoundEnabled(enabled: Boolean) {
+        persist(_settings.value.copy(bootSoundEnabled = enabled))
+    }
+
     fun setColorVariant(variant: ColorVariant) {
         val style = UiStyle.fromStored(_settings.value.uiStyle)
         val valid = when (style) {
