@@ -1,7 +1,7 @@
 # GainBoy – TODO
 
 - [ ] 5. GainBoy-Specs_ToDo.md nach dem Commit von AGENTS.md und TODO.md löschen (falls im Repository vorhanden).
-- [ ] 6. Formatabhängigen Configure-Aufruf und allokationsfreien Seek-Flush in der DSP-Kette umsetzen und testen.
+- [x] 6. Bereits umgesetzt: Formatabhängiges Configure, allokationsfreier Seek-Flush und JVM-Tests in DspChain/CustomDspAudioProcessor.
 - [ ] 7. Wake-Lock für den PlaybackService konfigurieren und WAKE_LOCK deklarieren.
 - [ ] 8. POST_NOTIFICATIONS per Activity-Result-API anfordern; Ablehnung darf Playback/Analyse nicht blockieren.
 - [ ] 9. DSP-Settings-Initial-Load und distinctUntilChanged gegen veraltete Emissionen absichern.
