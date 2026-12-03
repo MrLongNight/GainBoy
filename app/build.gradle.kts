@@ -24,6 +24,7 @@ val releaseSigningConfigured = listOf(
 android {
     namespace = "io.github.mrlongnight.gainboy"
     compileSdk = 36
+    compileSdkMinor = 1
     signingConfigs {
         if (releaseSigningConfigured) {
             create("release") {
