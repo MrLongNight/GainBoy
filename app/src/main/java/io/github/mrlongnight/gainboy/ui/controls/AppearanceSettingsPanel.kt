@@ -3,7 +3,6 @@ package io.github.mrlongnight.gainboy.ui.controls
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -69,19 +68,19 @@ private fun ChoiceDropdown(
 ) {
     var expanded by rememberSaveable(label) { mutableStateOf(false) }
     Box(modifier = Modifier.fillMaxWidth()) {
-        OutlinedButton(
-            onClick = { expanded = true },
-            modifier = Modifier.fillMaxWidth(),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                if (isRetroGbc()) 0.dp else 8.dp
+        if (isRetroGbc()) {
+            RetroButton(
+                label = "$label: $selected  ▾",
+                onClick = { expanded = true },
+                modifier = Modifier.fillMaxWidth()
             )
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+        } else {
+            OutlinedButton(
+                onClick = { expanded = true },
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text("$label: $selected", color = GainBoyColors.Text)
-                Text("▾", color = GainBoyColors.Olive)
+                Text("$label: $selected")
+                Text("  ▾", color = GainBoyColors.Olive)
             }
         }
         DropdownMenu(

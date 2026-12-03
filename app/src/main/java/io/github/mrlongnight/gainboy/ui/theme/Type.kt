@@ -6,14 +6,33 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-val GainBoyTypography = Typography(
-    headlineLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 28.sp, lineHeight = 34.sp),
-    headlineMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 22.sp, lineHeight = 28.sp),
-    titleLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 18.sp, lineHeight = 24.sp),
-    titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp, lineHeight = 20.sp),
-    bodyLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 16.sp, lineHeight = 22.sp),
-    bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp),
-    labelLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 18.sp),
+private fun Typography.withFontFamily(fontFamily: FontFamily): Typography = copy(
+    displayLarge = displayLarge.copy(fontFamily = fontFamily),
+    displayMedium = displayMedium.copy(fontFamily = fontFamily),
+    displaySmall = displaySmall.copy(fontFamily = fontFamily),
+    headlineLarge = headlineLarge.copy(fontFamily = fontFamily),
+    headlineMedium = headlineMedium.copy(fontFamily = fontFamily),
+    headlineSmall = headlineSmall.copy(fontFamily = fontFamily),
+    titleLarge = titleLarge.copy(fontFamily = fontFamily),
+    titleMedium = titleMedium.copy(fontFamily = fontFamily),
+    titleSmall = titleSmall.copy(fontFamily = fontFamily),
+    bodyLarge = bodyLarge.copy(fontFamily = fontFamily),
+    bodyMedium = bodyMedium.copy(fontFamily = fontFamily),
+    bodySmall = bodySmall.copy(fontFamily = fontFamily),
+    labelLarge = labelLarge.copy(fontFamily = fontFamily),
+    labelMedium = labelMedium.copy(fontFamily = fontFamily),
+    labelSmall = labelSmall.copy(fontFamily = fontFamily)
+)
+
+/** The modern GainBoy look keeps its compact monospaced instrumentation typography. */
+val GainBoyTypography = Typography().withFontFamily(FontFamily.Monospace).copy(
+    headlineLarge = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 28.sp, lineHeight = 34.sp),
+    headlineMedium = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 22.sp, lineHeight = 28.sp),
+    titleLarge = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 18.sp, lineHeight = 24.sp),
+    titleMedium = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 15.sp, lineHeight = 20.sp),
+    bodyLarge = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 16.sp, lineHeight = 22.sp),
+    bodyMedium = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 20.sp),
+    labelLarge = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 18.sp),
     labelMedium = TextStyle(
         fontFamily = FontFamily.Monospace,
         fontSize = 12.sp,
@@ -23,7 +42,7 @@ val GainBoyTypography = Typography(
 )
 
 /** Monospace-heavy, high-contrast type that suggests a handheld pixel grid without a bitmap font. */
-val GainBoyRetroTypography = Typography(
+val GainBoyRetroTypography = Typography().withFontFamily(FontFamily.Monospace).copy(
     headlineLarge = TextStyle(
         fontFamily = FontFamily.Monospace,
         fontSize = 26.sp,
@@ -74,3 +93,6 @@ val GainBoyRetroTypography = Typography(
         fontWeight = FontWeight.Bold
     )
 )
+
+fun gainBoyTypographyFor(style: UiStyle): Typography =
+    if (style == UiStyle.RETRO_GBC) GainBoyRetroTypography else GainBoyTypography

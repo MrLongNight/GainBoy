@@ -55,11 +55,7 @@ fun GainBoyTheme(
     ) {
         MaterialTheme(
             colorScheme = scheme,
-            typography = if (uiStyle == UiStyle.RETRO_GBC) {
-                GainBoyRetroTypography
-            } else {
-                GainBoyTypography
-            },
+            typography = gainBoyTypographyFor(uiStyle),
             content = content
         )
     }

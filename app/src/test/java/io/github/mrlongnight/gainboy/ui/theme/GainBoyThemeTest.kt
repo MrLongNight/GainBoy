@@ -4,9 +4,22 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import org.junit.Test
 
 class GainBoyThemeTest {
+    @Test
+    fun bothStylesUseMonospacedFontsAndRetroUsesBoldPixelInspiredHeadings() {
+        val modern = gainBoyTypographyFor(UiStyle.MODERN)
+        val retro = gainBoyTypographyFor(UiStyle.RETRO_GBC)
+
+        assertEquals(FontFamily.Monospace, modern.bodySmall.fontFamily)
+        assertEquals(FontFamily.Monospace, modern.titleMedium.fontFamily)
+        assertEquals(FontFamily.Monospace, retro.bodySmall.fontFamily)
+        assertEquals(FontWeight.Bold, retro.headlineMedium.fontWeight)
+    }
+
     @Test
     fun modernDarkKeepsTheExistingGainBoyColorFoundation() {
         val palette = resolvePaletteTokens(UiStyle.MODERN, ColorVariant.DARK)
