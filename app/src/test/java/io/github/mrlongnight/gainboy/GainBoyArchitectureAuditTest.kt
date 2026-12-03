@@ -258,6 +258,19 @@ class GainBoyArchitectureAuditTest {
                 controller.contains("fun stop()") && controller.contains("unregisterObserver()"))
     }
 
+    @Test
+    fun routingMapListsEverySourceAndMirroredTestFile() {
+        val root = projectRoot()
+        val routingMap = File(root, "AGENTS.md").readText()
+        val sourceFiles = kotlinFiles(File(root, "app/src/main/java"))
+        val testFiles = kotlinFiles(File(root, "app/src/test/java"))
+        val missing = (sourceFiles + testFiles)
+            .map { it.relativeTo(root).invariantSeparatorsPath }
+            .filterNot { routingMap.contains(it) }
+
+        assertTrue("AGENTS.md is missing exact file assignments: " + missing, missing.isEmpty())
+    }
+
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
         while (!File(current, "settings.gradle.kts").isFile && current.parentFile != null) {
