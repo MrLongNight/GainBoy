@@ -8,7 +8,9 @@ import io.github.mrlongnight.gainboy.service.DspEngineBridge
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** Media3 adapter with reusable block buffers and frame-aligned input carry-over. */
+/**
+ * Media3 adapter with reusable block buffers and frame-aligned input carry-over.
+ */
 @UnstableApi
 class CustomDspAudioProcessor : BaseAudioProcessor() {
     private val chain = DspChain()
@@ -67,7 +69,8 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
                 return
             }
 
-            // The one-slot lease reuses BaseAudioProcessor's retained direct buffer without callback allocation.
+            // Reuse BaseAudioProcessor's retained direct buffer through the one-slot lease.
+// This avoids allocations in the audio callback.
             val output = acquireOutputBuffer(outputFrames * bytesPerFrame)
             if (pendingFrameReady) {
                 pendingFrame.clear()
