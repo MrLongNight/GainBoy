@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -68,21 +70,40 @@ fun PlayerNowPlaying(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val bitmap = artwork.bitmap
-                    if (bitmap != null) {
-                        Image(
-                            bitmap = bitmap.asImageBitmap(),
-                            contentDescription = "Album-Cover",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(coverSize)
-                        )
-                    } else {
-                        Surface(
-                            modifier = Modifier.size(coverSize),
-                            shape = RoundedCornerShape(0.dp),
-                            color = GainBoyColors.Background
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("♫", color = GainBoyColors.Olive, fontSize = 56.sp)
+                    Box(
+                        modifier = Modifier.size(coverSize)
+                            .background(GainBoyColors.Background)
+                            .drawBehind {
+                                if (isRetroGbc()) {
+                                    val frame = 5.dp.toPx()
+                                    drawRect(GainBoyColors.Outline)
+                                    drawRect(
+                                        GainBoyColors.Olive,
+                                        topLeft = androidx.compose.ui.geometry.Offset(frame, frame),
+                                        size = androidx.compose.ui.geometry.Size(
+                                            size.width - frame * 2f,
+                                            size.height - frame * 2f
+                                        )
+                                    )
+                                }
+                            }.padding(if (isRetroGbc()) 8.dp else 0.dp)
+                    ) {
+                        if (bitmap != null) {
+                            Image(
+                                bitmap = bitmap.asImageBitmap(),
+                                contentDescription = "Album-Cover",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxWidth().height(coverSize)
+                            )
+                        } else {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().height(coverSize),
+                                shape = RoundedCornerShape(0.dp),
+                                color = GainBoyColors.Background
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("♫", color = GainBoyColors.Olive, fontSize = 56.sp)
+                                }
                             }
                         }
                     }
@@ -176,6 +197,7 @@ private fun WaveformStrip(
     val progress = if (durationMs > 0L) {
         (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
     } else 0f
+    val retro = isRetroGbc()
     Canvas(
         modifier = Modifier.fillMaxWidth()
             .height(58.dp)
@@ -202,6 +224,16 @@ private fun WaveformStrip(
                 )
             }
     ) {
+        if (retro) {
+            drawRect(palette.card)
+            val frame = 3.dp.toPx()
+            drawRect(palette.olive, size = androidx.compose.ui.geometry.Size(size.width, frame))
+            drawRect(
+                palette.olive,
+                topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - frame),
+                size = androidx.compose.ui.geometry.Size(size.width, frame)
+            )
+        }
         val bars = waveform.bars
         if (bars.isEmpty()) {
             drawLine(
@@ -222,13 +254,25 @@ private fun WaveformStrip(
                 } else {
                     palette.outline
                 }
-                drawLine(
-                    color = color,
-                    start = androidx.compose.ui.geometry.Offset(x, (size.height - height) / 2f),
-                    end = androidx.compose.ui.geometry.Offset(x, (size.height + height) / 2f),
-                    strokeWidth = (slot * 0.68f).coerceAtLeast(1.dp.toPx()),
-                    cap = StrokeCap.Round
-                )
+                if (retro) {
+                    val pixelWidth = (slot * 0.72f).coerceAtLeast(2.dp.toPx())
+                    drawRect(
+                        color = color,
+                        topLeft = androidx.compose.ui.geometry.Offset(
+                            x - pixelWidth / 2f,
+                            (size.height - height) / 2f
+                        ),
+                        size = androidx.compose.ui.geometry.Size(pixelWidth, height)
+                    )
+                } else {
+                    drawLine(
+                        color = color,
+                        start = androidx.compose.ui.geometry.Offset(x, (size.height - height) / 2f),
+                        end = androidx.compose.ui.geometry.Offset(x, (size.height + height) / 2f),
+                        strokeWidth = (slot * 0.68f).coerceAtLeast(1.dp.toPx()),
+                        cap = StrokeCap.Round
+                    )
+                }
             }
             val cursorX = size.width * progress
             drawLine(
