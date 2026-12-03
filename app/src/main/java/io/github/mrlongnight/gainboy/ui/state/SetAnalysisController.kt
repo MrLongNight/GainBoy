@@ -222,6 +222,9 @@ internal object SetAnalysisTrackPolicy {
     fun shouldCancel(analysisUriKey: String?, currentUriKey: String?): Boolean =
         analysisUriKey != null && analysisUriKey != currentUriKey
 
+    fun mayStartAnalysis(isPlaying: Boolean, notificationPermissionResolved: Boolean): Boolean =
+        isPlaying && notificationPermissionResolved
+
     fun shouldLoadAnalysis(uriKey: String?, isPlaying: Boolean, activeUriKey: String?): Boolean =
         isPlaying && !uriKey.isNullOrBlank() && uriKey != activeUriKey
 

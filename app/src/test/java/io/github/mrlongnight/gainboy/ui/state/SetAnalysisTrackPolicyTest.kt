@@ -12,6 +12,13 @@ class SetAnalysisTrackPolicyTest {
         assertFalse(SetAnalysisTrackPolicy.shouldLoadAnalysis("content://audio/new", true, "content://audio/new"))
     }
 
+    @Test
+    fun analysisWaitsForNotificationPermissionResultButDenialDoesNotBlockIt() {
+        assertFalse(SetAnalysisTrackPolicy.mayStartAnalysis(true, false))
+        assertTrue(SetAnalysisTrackPolicy.mayStartAnalysis(true, true))
+        assertFalse(SetAnalysisTrackPolicy.mayStartAnalysis(false, true))
+    }
+
     @Test fun revisitingAPreviouslyActiveTrackTriggersCacheLookupAgain() {
         assertTrue(SetAnalysisTrackPolicy.shouldLoadAnalysis("content://audio/previous", true, null))
         assertFalse(SetAnalysisTrackPolicy.shouldLoadAnalysis("content://audio/previous", true, "content://audio/previous"))

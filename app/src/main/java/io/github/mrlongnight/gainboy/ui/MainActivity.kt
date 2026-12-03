@@ -12,50 +12,35 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import io.github.mrlongnight.gainboy.ui.screens.AppRoot
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyTheme
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    private var notificationPermissionRequested = false
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val viewModel = ViewModelProvider(this)[PlayerViewModel::class.java]
         val notificationPermissionLauncher = registerForActivityResult(
             ActivityResultContracts.RequestPermission()
-        ) { }
+        ) {
+            // A denial must not prevent playback or analysis.
+            viewModel.onNotificationPermissionRequestResolved()
+        }
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            viewModel.onNotificationPermissionRequestResolved()
+        }
         lifecycleScope.launch {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 viewModel.setUiForeground(true)
                 viewModel.refreshAudioPermission()
-                launch {
-                    viewModel.uiState
-                        .map { it.isPlaying }
-                        .distinctUntilChanged()
-                        .collect { isPlaying ->
-                            if (
-                                isPlaying &&
-                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                !notificationPermissionRequested
-                            ) {
-                                notificationPermissionRequested = true
-                                if (
-                                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-                                    PackageManager.PERMISSION_GRANTED
-                                ) {
-                                    // Playback has already started; denial must not stop the player.
-                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                            }
-                        }
-                }
                 try {
                     awaitCancellation()
                 } finally {

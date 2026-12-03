@@ -134,13 +134,18 @@ class GainBoyArchitectureAuditTest {
         val activity = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/MainActivity.kt").readText()
         assertTrue("Manifest must declare Android 13 notification permission", manifest.contains("POST_NOTIFICATIONS"))
         assertTrue(
-            "Notification permission is requested once after playback starts through Activity Result",
+            "Notification permission is requested through Activity Result before analysis",
             activity.contains("registerForActivityResult") &&
                 activity.contains("ActivityResultContracts.RequestPermission()") &&
                 activity.contains("Manifest.permission.POST_NOTIFICATIONS") &&
                 activity.contains("Build.VERSION_CODES.TIRAMISU") &&
-                activity.contains("viewModel.uiState") &&
-                activity.contains("notificationPermissionRequested")
+                activity.contains("notificationPermissionLauncher.launch") &&
+                activity.contains("onNotificationPermissionRequestResolved")
+        )
+        val analysisController = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisController.kt").readText()
+        assertTrue(
+            "Analysis is gated until the permission result, regardless of grant or denial",
+            analysisController.contains("isPlaying && notificationPermissionResolved")
         )
         assertTrue("Playback wake mode and wake-lock permission must be configured",
             service.contains("setWakeMode(C.WAKE_MODE_LOCAL)") && manifest.contains("android.permission.WAKE_LOCK"))

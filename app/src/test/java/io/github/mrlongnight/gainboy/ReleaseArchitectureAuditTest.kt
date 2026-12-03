@@ -73,14 +73,19 @@ class ReleaseArchitectureAuditTest {
         assertTrue("Manifest must declare Android 13 notification permission", manifest.contains("POST_NOTIFICATIONS"))
         assertTrue("Player screen must use the runtime audio permission contract", screen.contains("ActivityResultContracts.RequestPermission()"))
         assertTrue("Audio permission result must update UI state immediately", screen.contains("viewModel.onAudioPermissionResult(granted)"))
-        assertTrue("Notification permission must use Activity Result after playback starts",
-            activity.contains("ActivityResultContracts.RequestPermission()") &&
+        assertTrue("Notification permission must use Activity Result before analysis",
+            activity.contains("registerForActivityResult") &&
+                activity.contains("ActivityResultContracts.RequestPermission()") &&
                 activity.contains("Manifest.permission.POST_NOTIFICATIONS") &&
-                activity.contains("viewModel.uiState") &&
-                activity.contains("it.isPlaying"))
-        assertTrue("Notification permission is scoped to Android 13 and first playback",
-            activity.contains("Build.VERSION_CODES.TIRAMISU") &&
-                activity.contains("notificationPermissionRequested"))
+                activity.contains("notificationPermissionLauncher.launch") &&
+                activity.contains("Build.VERSION_CODES.TIRAMISU") &&
+                activity.contains("onNotificationPermissionRequestResolved"))
+        val viewModel = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt").readText()
+        val policy = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisController.kt").readText()
+        assertTrue("Analysis waits for the permission result, not for a grant",
+            viewModel.contains("notificationPermissionResolved") &&
+                viewModel.contains("SetAnalysisTrackPolicy.mayStartAnalysis") &&
+                policy.contains("isPlaying && notificationPermissionResolved"))
         assertTrue("Permission refresh must be tied to the resumed lifecycle", activity.contains("repeatOnLifecycle(Lifecycle.State.RESUMED)"))
     }
 

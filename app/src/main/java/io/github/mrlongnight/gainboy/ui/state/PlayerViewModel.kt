@@ -56,6 +56,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var cleared = false
     private var uiForeground = false
     private val uiPollingActive = MutableStateFlow(false)
+    private var notificationPermissionResolved = false
     private var pendingItems: List<MediaItem> = emptyList()
     private var pendingStartIndex = 0
     private var pendingAutoPlay = false
@@ -198,6 +199,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (granted) {
             audioLibraryController.refresh()
         }
+    }
+    fun onNotificationPermissionRequestResolved() {
+        if (notificationPermissionResolved) return
+        notificationPermissionResolved = true
+        updatePlayerUi()
     }
     fun refreshAudioPermission() {
         val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -382,7 +388,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         )
         setAnalysisController.onTrackChanged(
             if (isCalibrationTrack) null else currentUri,
-            if (isCalibrationTrack) false else player.isPlaying
+            if (isCalibrationTrack) false else
+                SetAnalysisTrackPolicy.mayStartAnalysis(player.isPlaying, notificationPermissionResolved)
         )
         _uiState.update { PlayerUiStateMapper.merge(it, player) }
     }
