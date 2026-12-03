@@ -1,0 +1,63 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "description": "Weekly, CI-gated dependency maintenance for GainBoy.",
+  "timezone": "Europe/Berlin",
+  "schedule": ["before 6am on Saturday"],
+  "updateNotScheduled": false,
+  "enabledManagers": ["gradle", "gradle-wrapper", "github-actions"],
+  "dependencyDashboard": true,
+  "prConcurrentLimit": 4,
+  "prHourlyLimit": 2,
+  "rebaseWhen": "behind-base-branch",
+  "semanticCommits": "enabled",
+  "pinDigests": true,
+  "minimumReleaseAge": "3 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "platformAutomerge": false,
+  "packageRules": [
+    {
+      "description": "Auto-merge stable minor and patch updates after the full CI workflow passes.",
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchCurrentVersion": "!/^0/",
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
+      "description": "Group GitHub Actions updates; auto-merge non-major tag and digest updates after CI.",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "GitHub Actions",
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
+      "description": "Android and Kotlin build toolchain changes require manual compatibility review.",
+      "matchPackageNames": [
+        "com.android.application",
+        "org.jetbrains.kotlin.android",
+        "org.jetbrains.kotlin.plugin.compose",
+        "org.jetbrains.kotlin.plugin.serialization",
+        "com.google.devtools.ksp",
+        "gradle",
+        "java-jdk"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "Gradle wrapper changes require manual compatibility review.",
+      "matchManagers": ["gradle-wrapper"],
+      "automerge": false
+    },
+    {
+      "description": "Compose BOM changes require explicit Compose and compileSdk compatibility review.",
+      "matchPackageNames": ["androidx.compose:compose-bom"],
+      "automerge": false
+    },
+    {
+      "description": "Major updates always require manual review.",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    }
+  ]
+}
