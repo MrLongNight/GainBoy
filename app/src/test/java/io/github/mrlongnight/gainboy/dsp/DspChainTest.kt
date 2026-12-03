@@ -40,6 +40,44 @@ class DspChainTest {
     }
 
     @Test
+    fun automaticTrimUsesAnIndependentThreeHundredMillisecondSmoothingTimeConstant() {
+        val chain = DspChain(
+            DspSettings(
+                automaticTrimDb = 6f,
+                limiter = LookaheadLimiterSettings(enabled = false)
+            )
+        )
+        chain.configure(48_000, 2)
+        val left = FloatArray(14_400) { 0.1f }
+        val right = left.copyOf()
+
+        chain.processBlock(left, right, left.size)
+
+        val measuredGain = left.last() / 0.1f
+        assertTrue("static trim should be partway through its 300-ms ramp", measuredGain in 1.5f..1.8f)
+    }
+
+    @Test
+    fun totalPreGainAllowsEighteenDecibelsAndCapsHigherCombinedGain() {
+        val chain = DspChain(
+            DspSettings(
+                preGainDb = 12f,
+                automaticTrimDb = 18f,
+                limiter = LookaheadLimiterSettings(enabled = false)
+            )
+        )
+        chain.configure(48_000, 2)
+        val left = FloatArray(96_000) { 0.01f }
+        val right = left.copyOf()
+
+        chain.processBlock(left, right, left.size)
+
+        val measuredGain = left.last() / 0.01f
+        assertTrue("total pre-gain must be able to reach +18 dB", measuredGain > 7.5f)
+        assertTrue("total pre-gain must not exceed +18 dB", measuredGain <= 7.95f)
+    }
+
+    @Test
     fun configureResetsStagesBeforeInstallingTheNewAudioFormat() {
         val source = File(projectRoot(), "app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt").readText()
         val configureStart = source.indexOf("fun configure(sampleRate: Int, channelCount: Int) {")

@@ -81,6 +81,7 @@ internal fun DspSettings.freezeForHandoff(): DspSettings {
     val eqBands = Collections.unmodifiableList(ArrayList(staticEq.bands))
     val targetCurve = Collections.unmodifiableList(ArrayList(dynamicBalancer.targetDb))
     return copy(
+        automaticTrimDb = (if (automaticTrimDb.isFinite()) automaticTrimDb else 0f).coerceIn(-12f, 18f),
         staticEq = staticEq.copy(bands = eqBands),
         dynamicBalancer = dynamicBalancer.copy(targetDb = targetCurve)
     )

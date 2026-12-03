@@ -211,8 +211,12 @@ internal data class AutomaticTrimState(
     val trimDb: Float = 0f
 ) {
     fun apply(trackUri: String, recommendedTrimDb: Float): AutomaticTrimState {
-        if (this.trackUri == trackUri && this.trimDb == recommendedTrimDb) return this
-        val recommendation = if (recommendedTrimDb.isFinite()) recommendedTrimDb else 0f
+        val recommendation = if (recommendedTrimDb.isFinite()) {
+            recommendedTrimDb.coerceIn(-12f, 18f)
+        } else {
+            0f
+        }
+        if (this.trackUri == trackUri && this.trimDb == recommendation) return this
         return copy(trackUri = trackUri, trimDb = recommendation)
     }
 
@@ -237,10 +241,10 @@ internal data class AutomaticTrimState(
         applyAnalysis(state.currentTrackUri, state.analysisResult, settings)
 
     fun resetForTrack(currentUri: String?): AutomaticTrimState =
-        if (trackUri != null && trackUri != currentUri) copy(trackUri = null, trimDb = 0f) else this
+        if (trackUri == currentUri) this else AutomaticTrimState(trackUri = currentUri)
 
     fun effectivePreGainDb(basePreGainDb: Float): Float =
-        ((if (basePreGainDb.isFinite()) basePreGainDb else 0f) + trimDb).coerceIn(-12f, 12f)
+        ((if (basePreGainDb.isFinite()) basePreGainDb else 0f) + trimDb).coerceIn(-12f, 18f)
 }
 
 internal object SetAnalysisTrackPolicy {

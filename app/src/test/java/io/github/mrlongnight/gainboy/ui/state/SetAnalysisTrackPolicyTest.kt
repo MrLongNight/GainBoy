@@ -62,13 +62,16 @@ class SetAnalysisTrackPolicyTest {
 
         // The UI/DataStore keep the user's base gain; only the engine receives the overlay.
         assertTrue(applied.effectivePreGainDb(2f) == -1f)
-        assertTrue(applied.resetForTrack("content://audio/2").effectivePreGainDb(2f) == 2f)
+        val reset = applied.resetForTrack("content://audio/2")
+        assertTrue(reset.trackUri == "content://audio/2")
+        assertTrue(reset.trimDb == 0f)
+        assertTrue(reset.effectivePreGainDb(2f) == 2f)
     }
 
     @Test fun automaticTrimClampsTheEffectiveEngineGainAndIgnoresNonFiniteRecommendations() {
-        val high = AutomaticTrimState().apply("content://audio/1", 8f)
-        assertTrue(high.effectivePreGainDb(8f) == 12f)
-        assertTrue(high.effectivePreGainDb(0f) == 8f)
+        val high = AutomaticTrimState().apply("content://audio/1", 18f)
+        assertTrue(high.effectivePreGainDb(8f) == 18f)
+        assertTrue(high.effectivePreGainDb(0f) == 18f)
         val invalid = AutomaticTrimState().apply("content://audio/2", Float.NaN)
         assertTrue(invalid.effectivePreGainDb(0f) == 0f)
     }

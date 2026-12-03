@@ -28,6 +28,7 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     private var configured = false
     private var advancedEnabledOnAudioThread = false
     private var preGain = 1f
+    private var automaticTrimGain = 1f
     private var outputTrim = 1f
     private var bypassed = false
     /** Snapshot used by the last audio block; EOS padding must use the same DSP configuration. */
@@ -89,6 +90,7 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
             configureAdvancedStages()
             configured = true
             preGain = 1f
+            automaticTrimGain = 1f
             outputTrim = 1f
             bypassed = false
             advancedEnabledOnAudioThread = false
@@ -148,9 +150,20 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
         updateAdvancedAudioThreadState(current.advancedDspEnabled)
         metering.captureInput(left, right, frameCount)
         val smoothing = 1f - exp(-frameCount.toFloat() / (sampleRate * GAIN_SMOOTHING_SECONDS))
-        val startPre = preGain
+        val startPreGain = preGain
         preGain += (dbToLinear(current.preGainDb) - preGain) * smoothing
-        applyGainRamp(left, right, frameCount, startPre, preGain)
+        val trimSmoothing = 1f - exp(
+            -frameCount.toFloat() / (sampleRate * AUTOMATIC_TRIM_SMOOTHING_SECONDS)
+        )
+        val startAutomaticTrimGain = automaticTrimGain
+        automaticTrimGain += (dbToLinear(current.automaticTrimDb) - automaticTrimGain) * trimSmoothing
+        val minimumCombinedGain = dbToLinear(MIN_TOTAL_PRE_GAIN_DB)
+        val maximumCombinedGain = dbToLinear(MAX_TOTAL_PRE_GAIN_DB)
+        val startCombinedGain = (startPreGain * startAutomaticTrimGain)
+            .coerceIn(minimumCombinedGain, maximumCombinedGain)
+        val targetCombinedGain = (preGain * automaticTrimGain)
+            .coerceIn(minimumCombinedGain, maximumCombinedGain)
+        applyGainRamp(left, right, frameCount, startCombinedGain, targetCombinedGain)
 
         if (current.advancedDspEnabled) {
             staticEq?.processBlock(left, right, frameCount, current)
@@ -216,6 +229,7 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
         agc?.reset()
         limiter.reset()
         preGain = 1f
+        automaticTrimGain = 1f
         outputTrim = 1f
         advancedEnabledOnAudioThread = false
     }
@@ -240,5 +254,8 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
 
     private companion object {
         const val GAIN_SMOOTHING_SECONDS = 0.02f
+        const val AUTOMATIC_TRIM_SMOOTHING_SECONDS = 0.3f
+        const val MIN_TOTAL_PRE_GAIN_DB = -12f
+        const val MAX_TOTAL_PRE_GAIN_DB = 18f
     }
 }
