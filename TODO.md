@@ -1,7 +1,7 @@
 # GainBoy – TODO
 
 - [x] 5. GainBoy-Specs_ToDo.md nach dem Commit von AGENTS.md und TODO.md gelöscht; AGENTS.md enthält jetzt eine dateigenaue Routing Map aller 106 Kotlin-Quell- und Testdateien mit Architekturtest gegen fehlende Einträge.
-- [x] 6. Bereits umgesetzt: Formatabhängiges Configure, allokationsfreier Seek-Flush und JVM-Tests in DspChain/CustomDspAudioProcessor.
+- [x] 6. Formatabhängiges Configure, allokationsfreier Seek-Flush und JVM-Tests; wiederverwendbarer Output-Buffer-Pool in eigene Datei ausgelagert, CustomDspAudioProcessor bleibt unter 250 Zeilen.
 - [x] 7. Bereits umgesetzt: setWakeMode(C.WAKE_MODE_LOCAL) und WAKE_LOCK sind konfiguriert.
 - [x] 8. Activity-Result-Abfrage vor Analyse; Ablehnung lässt Wiedergabe und Analyse weiterlaufen.
 - [x] 9. Bereits umgesetzt: DataStore wird nur per first() initial gelesen; kein weiterer Writer; alle abgeleiteten Flows sind distinctUntilChanged.
