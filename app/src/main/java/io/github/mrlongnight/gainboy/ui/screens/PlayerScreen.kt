@@ -18,7 +18,6 @@ import io.github.mrlongnight.gainboy.ui.controls.TactileChip
 import io.github.mrlongnight.gainboy.ui.state.PlayerUiState
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
-import java.util.Locale
 
 @Composable
 fun PlayerScreen(
@@ -52,33 +51,19 @@ fun PlayerScreen(
         modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
         headerContent = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("GAINBOY", color = GainBoyColors.Olive)
                 PlayerNowPlaying(
                     state = state,
                     waveform = waveform,
                     artwork = artwork,
                     viewModel = viewModel
                 )
-                state.analysisResult?.let { result ->
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            String.format(
-                                Locale.US,
-                                "%.1f LUFS · %.1f dB Peak",
-                                result.estimatedLufs,
-                                result.peakDbfs
-                            ),
-                            color = GainBoyColors.Text
-                        )
-                        Text(
-                            String.format(Locale.US, "AUTO-GAIN-EMPFEHLUNG %+.1f dB · AUTOMATISCH BERÜCKSICHTIGT", result.recommendedTrimDb),
-                            color = GainBoyColors.Olive
-                        )
+                state.analysisStatus
+                    ?.takeUnless { status ->
+                        status == "Analyse abgeschlossen" || status == "Analyse aus Cache"
                     }
-                }
-                state.analysisStatus?.let { status ->
-                    Text(status, color = GainBoyColors.Muted)
-                }
+                    ?.let { status ->
+                        Text(status, color = GainBoyColors.Muted)
+                    }
                 if (!state.hasAudioPermission) {
                     TactileChip(
                         "MUSIKZUGRIFF ERLAUBEN",

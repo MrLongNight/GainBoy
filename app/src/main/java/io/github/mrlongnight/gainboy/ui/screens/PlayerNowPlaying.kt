@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -55,21 +56,22 @@ fun PlayerNowPlaying(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                modifier = Modifier.fillMaxWidth().height(208.dp),
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
+                val artworkSize = maxWidth.coerceAtMost(360.dp)
                 val bitmap = artwork.bitmap
                 if (bitmap != null) {
                     Image(
                         bitmap = bitmap.asImageBitmap(),
                         contentDescription = "Album-Cover",
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(208.dp).clip(RoundedCornerShape(16.dp))
+                        modifier = Modifier.size(artworkSize).clip(RoundedCornerShape(16.dp))
                     )
                 } else {
                     Surface(
-                        modifier = Modifier.size(208.dp),
+                        modifier = Modifier.size(artworkSize),
                         shape = RoundedCornerShape(16.dp),
                         color = GainBoyColors.Background
                     ) {

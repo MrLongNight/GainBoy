@@ -67,6 +67,12 @@ class PlayerUiArchitectureAuditTest {
         assertTrue("The normal music screen must not require manual file picking",
             !player.contains("OpenMultipleDocuments") &&
                 !player.contains("DATEIEN / SET WÄHLEN"))
+        assertTrue("The player no longer shows app branding or a library heading",
+            !player.contains("Text(\"GAINBOY\")") && !library.contains("Text(\"BIBLIOTHEK\")"))
+        assertTrue("Album artwork expands responsively to the available width",
+            nowPlaying.contains("BoxWithConstraints") &&
+                nowPlaying.contains("maxWidth.coerceAtMost(360.dp)") &&
+                nowPlaying.contains("Modifier.size(artworkSize)"))
         assertTrue("The library queries the complete external audio collection",
             repository.contains("MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)") &&
                 repository.contains("resolver.query(collection, projection, null, null, sort)"))
@@ -104,9 +110,16 @@ class PlayerUiArchitectureAuditTest {
         assertTrue("The previous track's automatic trim is removed when the active track changes",
             viewModel.contains("automaticTrimState.resetForTrack(uriKey)") &&
                 viewModel.contains("engineSettings(_uiState.value.dspSettings)"))
-        assertTrue("The player only reports the automatic gain result",
-            player.contains("AUTO-GAIN") && !player.contains("TRIM") &&
+        assertTrue("Analysis trim remains automatic but its measurements and applied-gain notice are hidden",
+            Regex("""if\s*\(result\s*!=\s*null\)\s*\{\s*applyAutomaticAnalysisTrim\(result\)\s*\}""").containsMatchIn(viewModel) &&
+                !player.contains("analysisResult") &&
+                !player.contains("AUTO-GAIN") &&
+                !player.contains("LUFS") &&
                 !player.contains("applyAnalysisTrim"))
+        assertTrue("Successful analysis messages are hidden while progress and failures remain available",
+            player.contains("takeUnless") &&
+                player.contains("Analyse abgeschlossen") &&
+                player.contains("Analyse aus Cache"))
     }
 
     @Test

@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -43,16 +42,6 @@ fun AudioLibraryPanel(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item(key = "player-header") { headerContent() }
-        item(key = "library-heading") {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("BIBLIOTHEK", color = GainBoyColors.Olive)
-                Spacer(Modifier.weight(1f))
-                Text(state.tracks.size.toString(), color = GainBoyColors.Muted)
-            }
-        }
         if (state.loading) {
             item { Text("Musik wird gesucht …", color = GainBoyColors.Muted) }
         }
