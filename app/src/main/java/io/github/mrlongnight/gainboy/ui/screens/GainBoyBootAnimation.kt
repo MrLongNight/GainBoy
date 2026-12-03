@@ -221,14 +221,6 @@ private fun GameBoyGameIntro(progress: Float) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            Text(
-                "OPEN AIR  /  FOREST STAGE",
-                color = Color(0xFFFFD166),
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
-                fontSize = 9.sp,
-                letterSpacing = 1.sp
-            )
             Box(Modifier.fillMaxWidth().aspectRatio(1.48f)) {
                 Canvas(Modifier.fillMaxSize().border(2.dp, Color(0xFF0A142A))) {
                     scale(size.width / 160f, size.height / 108f, pivot = Offset.Zero) {
@@ -308,25 +300,9 @@ private fun GameBoyGameIntro(progress: Float) {
                             fontSize = 22.sp,
                             letterSpacing = 3.sp
                         )
-                        Text(
-                            "OPEN AIR SOUND",
-                            color = accent,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 8.sp,
-                            letterSpacing = 1.sp
-                        )
                     }
                 }
             }
-            Text(
-                "DJ SET  /  122 BPM  /  LIVE",
-                color = Color(0xFFB7D9D5),
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
-                fontSize = 9.sp,
-                letterSpacing = 1.sp
-            )
             Canvas(Modifier.fillMaxWidth().height(7.dp).padding(horizontal = 12.dp)) {
                 val count = 20
                 val gap = 2f

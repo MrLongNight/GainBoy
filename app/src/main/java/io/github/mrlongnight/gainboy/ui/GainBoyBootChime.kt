@@ -126,57 +126,102 @@ object GainBoyBootChime {
     internal fun createGameIntroSamples(): ShortArray {
         val frameCount = SAMPLE_RATE * GAME_INTRO_DURATION_MS / 1_000
         val samples = ShortArray(frameCount)
-        val bassNotes = doubleArrayOf(55.0, 55.0, 65.4, 55.0, 73.4, 55.0, 65.4, 82.4)
-        val beatFrames = SAMPLE_RATE / 2
-        val eighthFrames = SAMPLE_RATE / 4
+        val bassNotes = arrayOf(
+            doubleArrayOf(55.0, 55.0, 65.41, 82.41, 55.0, 73.42, 82.41, 73.42),
+            doubleArrayOf(43.65, 43.65, 65.41, 87.31, 43.65, 65.41, 87.31, 82.41),
+            doubleArrayOf(65.41, 65.41, 82.41, 98.0, 65.41, 82.41, 98.0, 110.0),
+            doubleArrayOf(49.0, 49.0, 73.42, 98.0, 49.0, 73.42, 98.0, 87.31)
+        )
+        val arpNotes = arrayOf(
+            doubleArrayOf(220.0, 261.63, 329.63, 392.0, 329.63, 261.63, 293.66, 329.63),
+            doubleArrayOf(174.61, 220.0, 261.63, 349.23, 261.63, 220.0, 246.94, 261.63),
+            doubleArrayOf(261.63, 329.63, 392.0, 493.88, 392.0, 329.63, 349.23, 392.0),
+            doubleArrayOf(196.0, 246.94, 293.66, 392.0, 293.66, 246.94, 261.63, 293.66)
+        )
+        val chords = arrayOf(
+            doubleArrayOf(110.0, 130.81, 164.81),
+            doubleArrayOf(87.31, 110.0, 130.81),
+            doubleArrayOf(130.81, 164.81, 196.0),
+            doubleArrayOf(98.0, 123.47, 146.83)
+        )
+        var bassPhase = 0.0
         var noiseState = 0x13579BDF
+        var previousNoise = 0.0
 
         for (index in samples.indices) {
             val seconds = index.toDouble() / SAMPLE_RATE
-            val beatPosition = index % beatFrames
-            val kickSeconds = beatPosition.toDouble() / SAMPLE_RATE
-            val kick = if (kickSeconds < 0.24) {
-                val frequency = 48.0 + 92.0 * exp(-kickSeconds * 24.0)
-                sin(2.0 * PI * frequency * kickSeconds) * exp(-kickSeconds * 18.0) * 0.48
+            val beatIndex = (seconds / 0.5).toInt()
+            val beatPosition = seconds - beatIndex * 0.5
+            val eighthIndex = (seconds / 0.25).toInt()
+            val eighthPosition = seconds - eighthIndex * 0.25
+            val barIndex = (seconds / 2.0).toInt().coerceAtMost(3)
+            val barPosition = seconds - barIndex * 2.0
+            val noteIndex = eighthIndex % 8
+
+            val kick = if (beatPosition < 0.30) {
+                val phase = 2.0 * PI * (
+                    48.0 * beatPosition +
+                        72.0 * (1.0 - exp(-beatPosition * 23.0)) / 23.0
+                    )
+                val body = sin(phase) * exp(-beatPosition * 10.5)
+                val attack = sin(2.0 * PI * 165.0 * beatPosition) *
+                    exp(-beatPosition * 72.0) * 0.075
+                (body * 0.62 + attack) * 0.72
             } else {
                 0.0
             }
 
-            val stepIndex = index / eighthFrames
-            val stepSeconds = (index % eighthFrames).toDouble() / SAMPLE_RATE
-            val bassFrequency = bassNotes[stepIndex % bassNotes.size]
-            val bassEnvelope = exp(-stepSeconds * 8.0)
-            val bass = (
-                sin(2.0 * PI * bassFrequency * stepSeconds) +
-                    sin(4.0 * PI * bassFrequency * stepSeconds) * 0.18
-                ) * bassEnvelope * 0.22
+            val bassFrequency = bassNotes[barIndex][noteIndex]
+            bassPhase += 2.0 * PI * bassFrequency / SAMPLE_RATE
+            val bassAttack = (eighthPosition / 0.012).coerceIn(0.0, 1.0)
+            val bassRelease = ((0.25 - eighthPosition) / 0.035).coerceIn(0.0, 1.0)
+            val bassShape = 0.62 + 0.38 * exp(-eighthPosition * 4.5)
+            val bassEnvelope = bassAttack * bassRelease * bassShape
+            val bassWave = sin(bassPhase) + sin(2.0 * bassPhase) * 0.22 +
+                sin(3.0 * bassPhase) * 0.045
+            val bass = bassWave * bassEnvelope * 0.23
+
+            val padAttack = (barPosition / 0.20).coerceIn(0.0, 1.0)
+            val padRelease = ((2.0 - barPosition) / 0.28).coerceIn(0.0, 1.0)
+            val padEnvelope = minOf(padAttack, padRelease)
+            var pad = 0.0
+            for (frequency in chords[barIndex]) {
+                val phase = 2.0 * PI * frequency * seconds
+                pad += sin(phase) + sin(phase * 2.0) * 0.10
+            }
+            pad *= padEnvelope * 0.020
+
+            val arpFrequency = arpNotes[barIndex][noteIndex]
+            val arpPhase = 2.0 * PI * arpFrequency * seconds
+            val arpAttack = (1.0 - exp(-eighthPosition * 180.0))
+            val arpEnvelope = arpAttack * exp(-eighthPosition * 8.5)
+            val arp = (sin(arpPhase) + sin(arpPhase * 2.0) * 0.18 +
+                sin(arpPhase * 3.0) * 0.045) * arpEnvelope * 0.058
 
             noiseState = noiseState * 1_664_525 + 1_013_904_223
             val noise = ((noiseState ushr 16) and 0x7fff) / 16_384.0 - 1.0
-            val hat = if (stepSeconds < 0.045) {
-                noise * exp(-stepSeconds * 72.0) * 0.065
+            val filteredNoise = noise - previousNoise * 0.92
+            previousNoise = noise
+
+            val offbeat = eighthIndex % 2 == 1
+            val hatDecay = if (offbeat) 23.0 else 78.0
+            val hatLevel = if (offbeat) 0.034 else 0.013
+            val hat = filteredNoise * exp(-eighthPosition * hatDecay) * hatLevel
+            val clapBeat = beatIndex % 4 == 1 || beatIndex % 4 == 3
+            val clap = if (clapBeat && beatPosition < 0.17) {
+                filteredNoise * exp(-beatPosition * 27.0) * 0.072
             } else {
                 0.0
             }
 
-            val chordSeconds = stepSeconds
-            val chord = if (stepIndex % 8 == 0 && chordSeconds < 0.72) {
-                val chordEnvelope = exp(-chordSeconds * 3.8)
-                (
-                    sin(2.0 * PI * 110.0 * chordSeconds) +
-                        sin(2.0 * PI * 138.6 * chordSeconds) +
-                        sin(2.0 * PI * 164.8 * chordSeconds)
-                    ) * chordEnvelope * 0.045
-            } else {
-                0.0
-            }
-
-            val fadeIn = (seconds / 0.04).coerceIn(0.0, 1.0)
-            val fadeOut = ((frameCount.toDouble() / SAMPLE_RATE - seconds) / 0.14)
+            val sidechain = 0.78 + 0.22 * (1.0 - exp(-beatPosition * 8.0))
+            val fadeIn = (seconds / 0.08).coerceIn(0.0, 1.0)
+            val fadeOut = ((frameCount.toDouble() / SAMPLE_RATE - seconds) / 0.18)
                 .coerceIn(0.0, 1.0)
-            val mixed = ((kick + bass + hat + chord) * minOf(fadeIn, fadeOut))
-                .coerceIn(-0.95, 0.95)
-            samples[index] = (mixed * Short.MAX_VALUE).toInt().toShort()
+            val mixed = (kick + bass + (pad + arp) * sidechain + hat + clap) *
+                minOf(fadeIn, fadeOut)
+            val limited = kotlin.math.tanh(mixed * 1.35) * 0.72
+            samples[index] = (limited * Short.MAX_VALUE).toInt().toShort()
         }
         return samples
     }

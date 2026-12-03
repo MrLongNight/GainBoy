@@ -3,6 +3,7 @@ package io.github.mrlongnight.gainboy.ui
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.sqrt
 
 class GainBoyBootChimeTest {
     @Test
@@ -28,13 +29,27 @@ class GainBoyBootChimeTest {
     }
 
     @Test
-    fun gameIntroSoundtrackContainsAudibleSamplesForTheFullColorSequence() {
+    fun gameIntroSoundtrackUsesItsFullMusicalDurationAndHasHealthyDynamics() {
         val samples = GainBoyBootChime.createGameIntroSamples()
         val durationMs = samples.size * 1_000L / GainBoyBootChime.SAMPLE_RATE
         val peak = samples.maxOf { kotlin.math.abs(it.toInt()) }
+        val rms = sqrt(samples.sumOf { sample ->
+            sample.toDouble() * sample.toDouble()
+        } / samples.size)
+
         assertEquals(GainBoyBootChime.GAME_INTRO_DURATION_MS.toLong(), durationMs)
-        assertTrue(peak > 1_000)
+        assertTrue("The soundtrack should have audible musical energy", rms > 1_000.0)
+        assertTrue("The soundtrack should retain clear peaks", peak > 5_000)
+        assertTrue("The soundtrack must not hard-clip", peak < Short.MAX_VALUE)
         assertTrue(samples.any { it > 0 })
         assertTrue(samples.any { it < 0 })
+    }
+
+    @Test
+    fun gameIntroSoundtrackIsDeterministicAcrossPlaybackRuns() {
+        val firstPlayback = GainBoyBootChime.createGameIntroSamples()
+        val secondPlayback = GainBoyBootChime.createGameIntroSamples()
+
+        assertTrue(firstPlayback.contentEquals(secondPlayback))
     }
 }
