@@ -31,7 +31,7 @@ class SetAnalysisBatchController(
     val state: StateFlow<SetAnalysisBatchUiState> =
         workManager.getWorkInfosForUniqueWorkFlow(SetAnalysisBatchWorker.UNIQUE_WORK_NAME)
             .map(::toUiState)
-            .stateIn(scope, SharingStarted.WhileSubscribed(5_000), SetAnalysisBatchUiState())
+            .stateIn(scope, SharingStarted.Eagerly, SetAnalysisBatchUiState())
 
     fun start() {
         SetAnalysisBatchWork.enqueue(appContext)

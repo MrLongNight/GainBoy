@@ -53,6 +53,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(analysisStatus = formatSetAnalysisStatus(result, trimDb), analysisResult = result)
         }
     }
+    private val pendingAnalysisBannerController = PendingAnalysisBannerController(
+        application, viewModelScope, audioLibraryState, uiState, batchAnalysisController.state
+    ) { count -> _uiState.update { it.copy(pendingAnalysisCount = count) } }
     private var controller: MediaController? = null
     private var cleared = false
     private var uiForeground = false
@@ -299,6 +302,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
     }
+    fun dismissPendingAnalysisBanner() = pendingAnalysisBannerController.dismiss()
     fun setActiveTab(tab: PlayerTab) {
         _uiState.update { it.copy(activeTab = tab) }
     }

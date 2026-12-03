@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 data class AudioLibraryState(
     val tracks: List<AudioLibraryTrack> = emptyList(),
     val loading: Boolean = false,
+    val loaded: Boolean = false,
     val error: String? = null,
     val folderPath: String = "",
     val showAllTracks: Boolean = false
@@ -127,6 +128,7 @@ class AudioLibraryController(context: Context, private val scope: CoroutineScope
         _state.value = _state.value.copy(
             tracks = visible,
             loading = loading,
+            loaded = hasLoaded,
             error = when {
                 visible.isNotEmpty() -> null
                 allTracks.isNotEmpty() -> "Alle Audiodateien sind ausgeblendet"

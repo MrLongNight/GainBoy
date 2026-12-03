@@ -21,6 +21,7 @@ data class PlayerUiState(
     val activeTab: PlayerTab = PlayerTab.PLAYER,
     val analysisStatus: String? = null,
     val analysisResult: SetAnalysisResult? = null,
+    val pendingAnalysisCount: Int? = null,
     val isCalibrationToneActive: Boolean = false,
     val hasAudioPermission: Boolean = false,
     val waveformWindowDurationMs: Long = 30_000L

@@ -18,7 +18,7 @@
 - [x] 20. Foreground-Batch-Worker ermittelt sichtbare Sets selbst, verarbeitet sequenziell, cached sofort und unterstützt Cancel/Unique KEEP.
 - [x] 21. Android-freie PendingAnalysisPolicy mit Fingerprint-/Cache-Regel, Fehler-Marker-Semantik und JVM-Tests; Worker nutzt sie.
 - [x] 22. Settings zeigt WorkManager-Status, Fortschritt, Start/Abbruch, Hintergrund-Hinweis und Akku-Optimierungs-Einstellungen.
-- [ ] 23. Dezentes Banner für ausstehende Analysen beim App-Start und nach Library-Reload ergänzen.
+- [x] 23. Pending-Analyse-Banner erscheint nach Permission/Library-Load und ContentObserver-Reload; Später blendet bis Count-Änderung/App-Neustart aus.
 - [ ] 24. Experimentellen System-Boost isoliert implementieren; bei Unsicherheit nur Weg A samt Service umsetzen.
 - [ ] 25. Release-Shrinking, Versionscode, optionales Signing, Cache-Migration und ProGuard-Regeln prüfen.
 - [ ] 26. Dependency-Updates einzeln und nur mit sicher bekannten Versionen durchführen; SDK-Anhebung nur bei gesicherter Play-Anforderung.

@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,6 +64,26 @@ fun PlayerScreen(
                     ?.let { status ->
                         Text(status, color = GainBoyColors.Muted)
                     }
+                state.pendingAnalysisCount?.takeIf { it > 0 }?.let { count ->
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "$count neue Sets noch nicht analysiert",
+                            color = GainBoyColors.Muted
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TactileChip(
+                                "ANALYSE STARTEN",
+                                active = true,
+                                onClick = viewModel.batchAnalysisController::start
+                            )
+                            TactileChip(
+                                "SPÄTER",
+                                active = false,
+                                onClick = viewModel::dismissPendingAnalysisBanner
+                            )
+                        }
+                    }
+                }
                 if (!state.hasAudioPermission) {
                     TactileChip(
                         "MUSIKZUGRIFF ERLAUBEN",
