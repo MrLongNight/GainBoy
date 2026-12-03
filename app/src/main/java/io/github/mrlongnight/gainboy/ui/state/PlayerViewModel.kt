@@ -23,8 +23,8 @@ import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.service.DspEngineBridge
 import io.github.mrlongnight.gainboy.service.PlaybackService
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,6 +55,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var controller: MediaController? = null
     private var cleared = false
     private var uiForeground = false
+    private val uiPollingActive = MutableStateFlow(false)
     private var pendingItems: List<MediaItem> = emptyList()
     private var pendingStartIndex = 0
     private var pendingAutoPlay = false
@@ -85,6 +86,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     )
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
+            refreshUiPollingState(player.isPlaying)
             updatePlayerUi()
         }
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -102,6 +104,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 runCatching { controllerFuture.get() }.onSuccess { connected ->
                     controller = connected
                     connected.addListener(playerListener)
+                    refreshUiPollingState(connected.isPlaying)
                     if (pendingItems.isNotEmpty()) {
                         loadMediaItemsNow(pendingItems, pendingStartIndex)
                         pendingItems = emptyList()
@@ -139,11 +142,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         viewModelScope.launch {
-            while (isActive) {
-                if (uiForeground || controller?.isPlaying == true) {
-                    updatePlayerUi()
+            uiPollingActive.collectLatest { active ->
+                if (active) {
+                    while (true) {
+                        updatePlayerUi()
+                        delay(250L)
+                    }
                 }
-                delay(250L)
             }
         }
     }
@@ -293,7 +298,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun readMeteringSnapshot(): DspMetering = _meteringState.value
     fun setUiForeground(foreground: Boolean) {
         uiForeground = foreground
+        refreshUiPollingState()
         meteringController.setForeground(foreground)
+    }
+
+    private fun refreshUiPollingState(isPlaying: Boolean = controller?.isPlaying == true) {
+        uiPollingActive.value = uiForeground || isPlaying
     }
     override fun onCleared() {
         cleared = true

@@ -302,11 +302,12 @@ class PlayerUiArchitectureAuditTest {
     fun playerUiPollingRunsOnlyInForegroundOrWhilePlaying() {
         val viewModel = source(projectRoot(), "ui/state/PlayerViewModel.kt")
 
-        assertTrue("The periodic player snapshot is conditional on foreground or playback",
-            viewModel.contains("uiForeground || controller?.isPlaying == true") &&
+        assertTrue("The periodic player snapshot only runs inside an active foreground/playback collection",
+            viewModel.contains("uiPollingActive.collectLatest") &&
+                viewModel.contains("uiForeground || isPlaying") &&
                 viewModel.contains("delay(250L)"))
         assertTrue("Background changes still arrive through the Media3 listener",
-            Regex("""override fun onEvents\s*\(player: Player, events: Player.Events\)\s*\{\s*updatePlayerUi\(\)\s*\}""").containsMatchIn(viewModel))
+            Regex("""override fun onEvents\\s*\\(player: Player, events: Player.Events\\)\\s*\\{\\s*refreshUiPollingState\\(player.isPlaying\\)\\s*updatePlayerUi\\(\\)\\s*\\}""").containsMatchIn(viewModel))
     }
 
     @Test
