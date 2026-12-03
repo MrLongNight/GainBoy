@@ -95,7 +95,8 @@ APK and report artifacts are retained for 30 days. Artifact names include the co
 
 ## Documentation for coding agents
 
-- [Agent instructions](AGENTS.md) — mandatory engineering constraints, build gates and source routing map.
+- [Agent instructions](AGENTS.md) — compact mandatory engineering constraints and build gates.
+- [Source routing map](docs/SOURCE_ROUTING_MAP.md) — exact Kotlin source/test file ownership and paths.
 - [Architecture reference](docs/ARCHITECTURE.md) — current component boundaries and data flows.
 - [Device validation](docs/DEVICE_VALIDATION.md) — checks that CI and JVM tests cannot prove.
 - [Open work](TODO.md) — current issues and deferred work.
