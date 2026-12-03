@@ -213,7 +213,7 @@ class PlayerUiArchitectureAuditTest {
         assertTrue("Waveform supports tap and drag scrubbing",
             nowPlaying.contains("detectTapGestures") && nowPlaying.contains("detectHorizontalDragGestures"))
         assertTrue("Waveform shows played and remaining portions",
-            nowPlaying.contains("GainBoyColors.Olive") && nowPlaying.contains("GainBoyColors.Outline"))
+            nowPlaying.contains("palette.olive") && nowPlaying.contains("palette.outline"))
         assertTrue("Player exposes previous, play/pause and next",
             nowPlaying.contains("viewModel::previous") &&
                 nowPlaying.contains("viewModel::playPause") &&
