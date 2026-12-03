@@ -70,6 +70,7 @@
 - Analyse: `dsp/SetAudioAnalyzer.kt` decodiert lokal sequenziell; `dsp/LoudnessAccumulator.kt` und `dsp/SetAnalysisMath.kt` berechnen BS.1770-4-Lautheit; `dsp/SetAnalysisResult.kt` enthält das Ergebnis.
 - `data/`: Preferences/DataStore, Preset-Serialisierung, Room-Analyse-Cache, Library, Fingerprints und Artwork/Waveform-Daten.
 - `service/`: Media3-Playback-Service und Audio-Engine-Bridge.
+- `systemboost/`: isolierter experimenteller System-Audio-Enhancer-Service, Kopfhörer-Erkennung und Aktivierungs-Policy.
 - `worker/`: persistente Hintergrund- und Set-Analyse-Worker.
 - `ui/state/`: ViewModels, Player-Zustand und Lifecycle-/Feature-Controller.
 - `ui/screens/`: Player-, Settings- und App-Navigationsoberflächen.

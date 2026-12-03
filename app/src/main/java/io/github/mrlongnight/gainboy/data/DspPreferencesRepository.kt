@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.mrlongnight.gainboy.dsp.model.DspPreset
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import io.github.mrlongnight.gainboy.systemboost.SystemBoostPreferences
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -66,6 +67,13 @@ class DspPreferencesRepository(context: Context) {
         (prefs[DspPreferenceKeys.waveformWindowSeconds] ?: DEFAULT_WAVEFORM_WINDOW_SECONDS)
             .coerceIn(MIN_WAVEFORM_WINDOW_SECONDS, MAX_WAVEFORM_WINDOW_SECONDS)
     }.distinctUntilChanged()
+    val systemBoostPreferences = preferences.map { prefs ->
+        SystemBoostPreferences(
+            enabled = prefs[DspPreferenceKeys.systemBoostEnabled] ?: false,
+            gainDb = (prefs[DspPreferenceKeys.systemBoostGainDb] ?: SystemBoostPreferences.DEFAULT_GAIN_DB)
+                .coerceIn(0f, 12f)
+        )
+    }.distinctUntilChanged()
 
     init {
         writerJob = ioScope.launch {
@@ -97,6 +105,14 @@ class DspPreferencesRepository(context: Context) {
 
     suspend fun saveWaveformWindowSeconds(value: Int) {
         safeEdit { it[DspPreferenceKeys.waveformWindowSeconds] = value.coerceIn(MIN_WAVEFORM_WINDOW_SECONDS, MAX_WAVEFORM_WINDOW_SECONDS) }
+    }
+    suspend fun updateSystemBoostPreferences(value: SystemBoostPreferences) {
+        val gainDb = (if (value.gainDb.isFinite()) value.gainDb else SystemBoostPreferences.DEFAULT_GAIN_DB)
+            .coerceIn(0f, 12f)
+        safeEdit {
+            it[DspPreferenceKeys.systemBoostEnabled] = value.enabled
+            it[DspPreferenceKeys.systemBoostGainDb] = gainDb
+        }
     }
 
     suspend fun saveHiddenAudioUris(value: List<String>) {

@@ -6,6 +6,7 @@ import android.provider.Settings
 import io.github.mrlongnight.gainboy.BuildConfig
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,11 +16,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -40,6 +43,7 @@ import io.github.mrlongnight.gainboy.ui.visualizer.OutputMeters
 fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
     val settings = state.dspSettings
     val batchState by viewModel.batchAnalysisController.state.collectAsState()
+    val systemBoostState by viewModel.systemBoostController.state.collectAsState()
     val context = LocalContext.current
 
     Column(
@@ -89,6 +93,33 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
             ) {
                 Text("Akku-Optimierung")
             }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("SYSTEM-BOOST (EXPERIMENTELL)", color = GainBoyColors.Olive)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("System-Boost", color = GainBoyColors.Text)
+                Switch(
+                    checked = systemBoostState.enabled,
+                    onCheckedChange = viewModel.systemBoostController::setEnabled
+                )
+            }
+            Slider(
+                value = systemBoostState.gainDb,
+                onValueChange = viewModel.systemBoostController::setGainDb,
+                valueRange = 0f..12f,
+                steps = 11,
+                enabled = systemBoostState.enabled
+            )
+            Text("+${systemBoostState.gainDb.toInt()} dB", color = GainBoyColors.Muted)
+            Text(systemBoostState.status, color = GainBoyColors.Muted)
+            Text(
+                "Experimentell – funktioniert nicht bei jedem Gerät/jeder App",
+                color = GainBoyColors.Muted
+            )
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("SET-LOUDNESS", color = GainBoyColors.Olive)
