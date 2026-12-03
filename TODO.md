@@ -6,7 +6,7 @@
 - [ ] 8. POST_NOTIFICATIONS per Activity-Result-API anfordern; Ablehnung darf Playback/Analyse nicht blockieren.
 - [x] 9. Bereits umgesetzt: DataStore wird nur per first() initial gelesen; kein weiterer Writer; alle abgeleiteten Flows sind distinctUntilChanged.
 - [x] 10. Bereits umgesetzt: 250-ms-Polling nur bei uiForeground || isPlaying; Player.Listener aktualisiert event-getrieben.
-- [ ] 11. DspEngineBridge-Settings/Chain-Handoff synchronisieren; processBlock lock-frei lassen.
+- [x] 11. Bereits umgesetzt: setSettings/attachChain sind @Synchronized; processBlock bleibt lock-frei; JVM-Test vorhanden.
 - [ ] 12. Main-Looper-Posts durch ContextCompat.getMainExecutor(application) ersetzen.
 - [ ] 13. Vollständige BS.1770-4-Analyse mit konstantem Speicher, Histogramm-Gating und JVM-Tests implementieren.
 - [ ] 14. Integrated LUFS, Max-Peak und Dauer als Rohwerte im Room-Cache speichern; Cache-Schema migrieren.
