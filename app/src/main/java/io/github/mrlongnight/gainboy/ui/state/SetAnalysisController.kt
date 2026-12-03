@@ -57,7 +57,7 @@ internal class SetAnalysisController(
                 }
 
                 val cachedResult = audioCache.resultFrom(cachedEntry)
-                if (!isCurrentRequest(requestGeneration, uriKey)) return@launch
+                if (!isCurrentRequest(requestGeneration, requestUriKey)) return@launch
                 if (cachedResult == null || !cachedResult.loudnessApplicable) {
                     onState("Nicht analysiert", null)
                 } else {
@@ -66,7 +66,7 @@ internal class SetAnalysisController(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                if (isCurrentRequest(requestGeneration, uriKey)) {
+                if (isCurrentRequest(requestGeneration, requestUriKey)) {
                     onState("Nicht analysiert", null)
                 }
             } finally {
