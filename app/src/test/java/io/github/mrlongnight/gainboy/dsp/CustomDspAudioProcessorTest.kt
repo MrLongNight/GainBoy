@@ -101,7 +101,6 @@ class CustomDspAudioProcessorTest {
     @Test fun largeInputUsesFixedReusableOutputBufferWithoutDroppingFrames() {
         DspEngineBridge.setSettings(
             DspSettings(
-                autoLevel = AutoLevelSettings(enabled = false),
                 limiter = LookaheadLimiterSettings(enabled = false)
             )
         )
@@ -143,7 +142,6 @@ class CustomDspAudioProcessorTest {
     @Test fun newFormatRemainsPendingUntilFlushAndOldBuffersKeepTheirOriginalLayout() {
         DspEngineBridge.setSettings(
             DspSettings(
-                autoLevel = AutoLevelSettings(enabled = false),
                 limiter = LookaheadLimiterSettings(enabled = false)
             )
         )
@@ -226,7 +224,6 @@ class CustomDspAudioProcessorTest {
 
     @Test fun endOfStreamDrainsLookaheadSamplesAndPreservesTheTrackTail() {
         val settings = DspSettings(
-            autoLevel = AutoLevelSettings(enabled = false),
             limiter = LookaheadLimiterSettings(ceilingDbtp = 0f, lookaheadMs = 5f)
         )
         DspEngineBridge.setSettings(settings)
