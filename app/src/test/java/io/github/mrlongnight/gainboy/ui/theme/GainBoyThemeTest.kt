@@ -21,6 +21,12 @@ class GainBoyThemeTest {
     }
 
     @Test
+    fun unknownStoredAppearanceValuesFallBackToGameBoyColor() {
+        assertEquals(UiStyle.RETRO_GBC, UiStyle.fromStored("unknown"))
+        assertEquals(ColorVariant.GBC_TEAL, ColorVariant.fromStored("unknown"))
+    }
+
+    @Test
     fun modernDarkKeepsTheExistingGainBoyColorFoundation() {
         val palette = resolvePaletteTokens(UiStyle.MODERN, ColorVariant.DARK)
 

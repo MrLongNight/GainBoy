@@ -6,7 +6,7 @@ enum class UiStyle {
 
     companion object {
         fun fromStored(value: String): UiStyle =
-            values().firstOrNull { it.name == value } ?: MODERN
+            values().firstOrNull { it.name == value } ?: RETRO_GBC
     }
 }
 
@@ -19,7 +19,7 @@ enum class ColorVariant {
 
     companion object {
         fun fromStored(value: String): ColorVariant =
-            values().firstOrNull { it.name == value } ?: DARK
+            values().firstOrNull { it.name == value } ?: GBC_TEAL
     }
 }
 

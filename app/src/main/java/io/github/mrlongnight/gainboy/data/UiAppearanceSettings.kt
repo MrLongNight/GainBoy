@@ -14,7 +14,7 @@ data class UiAppearanceSettings(
     val colorVariant: String = DEFAULT_COLOR_VARIANT
 ) {
     companion object {
-        const val DEFAULT_UI_STYLE = "MODERN"
-        const val DEFAULT_COLOR_VARIANT = "DARK"
+        const val DEFAULT_UI_STYLE = "RETRO_GBC"
+        const val DEFAULT_COLOR_VARIANT = "GBC_TEAL"
     }
 }

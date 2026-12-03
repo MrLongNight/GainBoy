@@ -57,13 +57,20 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
     val batchState by viewModel.batchAnalysisController.state.collectAsState()
     val systemBoostState by viewModel.systemBoostController.state.collectAsState()
     val context = LocalContext.current
+    var selectedTab by rememberSaveable { mutableStateOf(SettingsTab.DISPLAY) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("EINSTELLUNGEN", color = GainBoyColors.Text, fontSize = 20.sp)
-
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SettingsTab.values().forEach { tab ->
+                TactileChip(label = tab.label, active = selectedTab == tab,
+                    onClick = { selectedTab = tab }, modifier = Modifier.weight(1f))
+            }
+        }
+        if (selectedTab == SettingsTab.DISPLAY) {
         SettingsSection(
             title = "DARSTELLUNG / DESIGN",
             summary = "Modernes Design oder Game Boy Color Retro mit eigener Farbpalette"
@@ -71,6 +78,8 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
             AppearanceSettingsPanel(viewModel.uiAppearanceController)
         }
 
+        }
+        if (selectedTab == SettingsTab.AUDIO) {
         SettingsSection(
             title = "PRESETS & MASTER DSP",
             summary = "Klangprofil wählen und Master-Verarbeitung schalten",
@@ -109,6 +118,8 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
             LookaheadLimiterPanel(state, viewModel)
         }
 
+        }
+        if (selectedTab == SettingsTab.ANALYSIS) {
         SettingsSection(
             title = "ANALYSE & ANZEIGE",
             summary = "Musikanalyse, Live-Meter, Visualizer und Wellenform"
@@ -176,6 +187,8 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
             }
         }
 
+        }
+        if (selectedTab == SettingsTab.SYSTEM) {
         SettingsSection(
             title = "KOPFHÖRER-VERSTÄRKUNG",
             summary = "Zusätzliche Lautstärke für die Kopfhörerausgabe (experimentell)"
@@ -262,11 +275,16 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
             }
         }
 
+        }
         Text(
             "Version ${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}",
             color = GainBoyColors.Muted
         )
     }
+}
+
+private enum class SettingsTab(val label: String) {
+    DISPLAY("DESIGN"), AUDIO("AUDIO"), ANALYSIS("ANALYSE"), SYSTEM("SYSTEM")
 }
 
 @Composable

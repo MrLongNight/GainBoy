@@ -8,8 +8,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 
 @Composable
 fun GainBoyTheme(
-    uiStyle: UiStyle = UiStyle.MODERN,
-    colorVariant: ColorVariant = ColorVariant.DARK,
+    uiStyle: UiStyle = UiStyle.RETRO_GBC,
+    colorVariant: ColorVariant = ColorVariant.GBC_TEAL,
     content: @Composable () -> Unit
 ) {
     val effectiveVariant = normalizeColorVariant(uiStyle, colorVariant)

@@ -5,9 +5,9 @@ import org.junit.Test
 
 class UiAppearanceSettingsTest {
     @Test
-    fun defaultsPreserveTheCurrentModernDarkAppearance() {
+    fun defaultsStartInTheGameBoyColorAppearance() {
         assertEquals(
-            UiAppearanceSettings(uiStyle = "MODERN", colorVariant = "DARK"),
+            UiAppearanceSettings(uiStyle = "RETRO_GBC", colorVariant = "GBC_TEAL"),
             UiAppearanceSettings()
         )
     }
@@ -33,11 +33,11 @@ class UiAppearanceSettingsTest {
         )
 
         assertEquals("RETRO_GBC", decoded.uiStyle)
-        assertEquals("DARK", decoded.colorVariant)
+        assertEquals("GBC_TEAL", decoded.colorVariant)
     }
 
     @Test
-    fun corruptJsonFallsBackToModernDarkDefaults() {
+    fun corruptJsonFallsBackToGameBoyColorDefaults() {
         assertEquals(
             UiAppearanceSettings(),
             DspPresetSerializer.decodeUiAppearanceSettings("{broken-json")
