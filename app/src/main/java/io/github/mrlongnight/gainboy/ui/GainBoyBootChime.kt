@@ -12,7 +12,7 @@ import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
 
-/** Synthesizes and streams the boot cues without relying on a preloaded static AudioTrack buffer. */
+/** Synthesizes and streams the boot cues; only explicit device mute or zero media volume suppresses them. */
 object GainBoyBootChime {
     internal const val SAMPLE_RATE = 22_050
     internal const val GAME_INTRO_DURATION_MS = 6_500
@@ -41,8 +41,7 @@ object GainBoyBootChime {
         if (
             audioManager.ringerMode == AudioManager.RINGER_MODE_SILENT ||
             audioManager.isStreamMute(AudioManager.STREAM_MUSIC) ||
-            audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 ||
-            audioManager.isMusicActive
+            audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) == 0
         ) {
             return
         }
