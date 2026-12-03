@@ -172,6 +172,24 @@ Es werden keine vollständigen PCM-Dateien oder Audio-Rohdaten als Analyse-Cache
 - Die sessionbasierte Integrationsvariante („Weg B“) ist nicht implementiert und bleibt explizit außerhalb des aktuellen Funktionsumfangs.
 - Vor Release ist die Deklaration des konkreten `specialUse`-Zwecks in der Play Console zu prüfen.
 
+## Code-Anker im Quellcode
+
+Die folgenden Pfade sind relativ zu `app/src/main/java/io/github/mrlongnight/gainboy/`, sofern nicht anders angegeben.
+
+| Grenze | Maßgebliche Dateien |
+|---|---|
+| Android-Einstieg und Navigation | `ui/MainActivity.kt`, `ui/screens/AppRoot.kt`, `ui/state/PlayerViewModel.kt` |
+| Media3-Playback und DSP-Adapter | `service/PlaybackService.kt`, `dsp/CustomDspAudioProcessor.kt`, `service/DspEngineBridge.kt` |
+| DSP-Reihenfolge und Stufen | `dsp/DspChain.kt`, `dsp/stages/StaticEqStage.kt`, `dsp/stages/DynamicBalancerStage.kt`, `dsp/stages/SidechainAgcStage.kt`, `dsp/stages/LookaheadLimiterStage.kt`, `dsp/stages/MeteringTapStage.kt` |
+| Stereo- und Detail-Metering | `dsp/model/StereoRmsEvents.kt`, `ui/state/PlayerMeteringController.kt`, `ui/visualizer/OutputMeters.kt` |
+| Bibliothek und Analyse | `data/AudioLibraryRepository.kt`, `dsp/SetAudioAnalyzer.kt`, `worker/SetAnalysisWorker.kt`, `worker/SetAnalysisBatchWorker.kt` |
+| Analyse-Cache | `data/AudioAnalysisCacheRepository.kt`, `data/AudioAnalysisDatabase.kt`, `data/MediaStoreAudioFingerprintReader.kt` |
+| Nutzerpräferenzen | `data/DspPreferencesRepository.kt`, `data/UiAppearanceSettings.kt`, `ui/state/UiAppearanceController.kt` |
+| System Boost | `systemboost/SystemBoostService.kt`, `systemboost/SystemBoostPolicy.kt`, `systemboost/SystemBoostPreferences.kt` |
+| Theme-Tokens | `ui/theme/ThemeTokens.kt` |
+
+Diese Anker belegen die beschriebenen Hauptgrenzen; die vollständige Kotlin-Dateiliste ist separat in `docs/SOURCE_ROUTING_MAP.md` geführt und automatisiert geprüft.
+
 ## Architektur- und Testgrenzen
 
 - `dsp/math/` und `dsp/stages/` enthalten plattformunabhängige DSP-Mathematik und Stufen.
