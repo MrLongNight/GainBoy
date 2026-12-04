@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -33,7 +34,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 /** Coordinates slow player state, persistence, Media3 transport, and a separate foreground meter loop. */
-@OptIn(UnstableApi::class)
+@OptIn(markerClass = [UnstableApi::class])
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = DspPreferencesRepository(application)
     val uiAppearanceController = UiAppearanceController(repository, viewModelScope)
