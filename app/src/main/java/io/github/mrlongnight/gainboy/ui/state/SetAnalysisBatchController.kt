@@ -7,7 +7,9 @@ import io.github.mrlongnight.gainboy.worker.SetAnalysisBatchWork
 import io.github.mrlongnight.gainboy.worker.SetAnalysisBatchWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -29,7 +31,7 @@ data class SetAnalysisBatchUiState(
 /** WorkManager-backed state and controls for the single unique batch analysis. */
 class SetAnalysisBatchController(
     context: Context,
-    scope: CoroutineScope
+    private val scope: CoroutineScope
 ) {
     private val appContext = context.applicationContext
     private val workManager = WorkManager.getInstance(appContext)
@@ -39,9 +41,12 @@ class SetAnalysisBatchController(
             .map(::toUiState)
             .stateIn(scope, SharingStarted.Eagerly, SetAnalysisBatchUiState())
 
-    /** Enqueue only sets whose fingerprint has no matching analysis cache. */
-    fun startMissingOnly() {
-        SetAnalysisBatchWork.enqueueMissing(appContext)
+    /** Wait for the permission-gated library refresh before scanning missing cache entries. */
+    fun startMissingOnlyAfterLibraryLoad(libraryState: StateFlow<AudioLibraryState>) {
+        scope.launch {
+            libraryState.first { it.loaded && !it.loading }
+            SetAnalysisBatchWork.enqueueMissing(appContext)
+        }
     }
 
     /** Replace the current batch and analyze every visible set, including cached sets. */

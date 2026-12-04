@@ -66,7 +66,7 @@ class SetAnalysisArchitectureAuditTest {
         val settings = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/SettingsScreen.kt").readText()
         assertTrue("Startup analysis begins only after the permission-gated library load completes",
             viewModel.contains("scheduleStartupAnalysisAfterLibraryLoad()") &&
-                viewModel.contains("batchAnalysisController.startMissingOnly()"))
+                viewModel.contains("batchAnalysisController.startMissingOnlyAfterLibraryLoad(audioLibraryState)"))
         assertTrue("Settings offers a full re-analysis rather than a missing-only start",
             settings.contains("batchAnalysisController::forceReanalysis"))
         assertTrue("Queued and running states are distinct and failures are not counted as successes",
