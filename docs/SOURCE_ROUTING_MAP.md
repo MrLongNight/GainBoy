@@ -154,6 +154,7 @@ Tests mirror the source package structure. Die folgenden Testdateien bilden die 
 - `app/src/test/java/io/github/mrlongnight/gainboy/service/DspEngineBridgeTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/systemboost/SystemBoostPolicyTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/PlayerUiArchitectureAuditTest.kt`
+- `app/src/test/java/io/github/mrlongnight/gainboy/ui/PlayerUiSettingsAuditTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/controls/RetroControlsTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/theme/GainBoyThemeTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/state/PendingAnalysisBannerPolicyTest.kt`
