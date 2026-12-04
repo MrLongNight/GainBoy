@@ -141,6 +141,25 @@ class SetAnalysisArchitectureAuditTest {
                 !cache.contains("diagnostics"))
     }
 
+    @Test
+    fun analysisWorkersWriteSuccessfulDiagnosticsAndFailureReasonsToPipelineLog() {
+        val root = projectRoot()
+        val singleWorker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisWorker.kt").readText()
+        val batchWorker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWorker.kt").readText()
+        val reporter = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisLogReporter.kt").readText()
+
+        assertTrue("Single-set worker logs successful analysis diagnostics and causes",
+            singleWorker.contains("SetAnalysisLogReporter.analysisSucceeded") &&
+                singleWorker.contains("SetAnalysisLogReporter.analysisFailed"))
+        assertTrue("Batch worker logs successful analysis diagnostics and causes",
+            batchWorker.contains("SetAnalysisLogReporter.analysisSucceeded") &&
+                batchWorker.contains("SetAnalysisLogReporter.analysisFailed"))
+        assertTrue("The reporter writes only through the background PipelineLog facade",
+            reporter.contains("PipelineLog.record(context") &&
+                reporter.contains("analysis=failure") &&
+                reporter.contains("analysis=success"))
+    }
+
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
         while (!File(current, "settings.gradle.kts").isFile && current.parentFile != null) {

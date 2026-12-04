@@ -27,9 +27,9 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `db6acef` | [#501](https://github.com/MrLongNight/GainBoy/actions/runs/47441017004) | `IN_PROGRESS` | Lint-Schritt mit `!cancelled()` und vollständige Testausgabe. |
-| `c65ffae` | [#502](https://github.com/MrLongNight/GainBoy/actions/runs/47441355128) | `IN_PROGRESS` | PipelineLog, Dateirotation und JVM-Tests. |
-| `31779bc` | [#503](https://github.com/MrLongNight/GainBoy/actions/runs/47441748683) | `IN_PROGRESS` | Histogramm-Diagnostik für −10 LU / −15 LU / ohne relatives Gate. |
+| `90276df` | [#504](https://github.com/MrLongNight/GainBoy/actions/runs/47442282574) | `IN_PROGRESS` | Laufzeitdiagnostik am Analyseergebnis, ohne Persistenz in Room. |
+
+#501, #502 und #503 wurden mit `SUCCESS` abgeschlossen und daher aus der offenen Tabelle entfernt. Der frühere Audit-Fehler aus #498/#499 (400-Zeilen-Limit) wurde durch den Test-Split in `a2e7376` behoben und durch #500 vollständig `SUCCESS` bestätigt.
 
 Der frühere Testfehler aus #498/#499 (400-Zeilen-Audit) wurde durch den Test-Split in `a2e7376` behoben und durch #500 vollständig SUCCESS bestätigt. #499 war ein Lauf auf dem Stand vor diesem Fix; er ist damit erledigt und wird nicht weiter als offener Fehler geführt.
 
@@ -53,21 +53,21 @@ Der frühere Testfehler aus #498/#499 (400-Zeilen-Audit) wurde durch den Test-Sp
 ## Phase 0 — Basis schaffen
 
 - [x] **0.1 AGENTS.md + Scope:** Abschnitt „Aktiver Umbau“ ergänzen: verweist auf dieses Dokument und nennt die Vorrangregel (Master-Bypass-, Advanced-DSP- und DSP-Reihenfolge-Invarianten gelten nicht mehr; Neufassung in Phase 8). `docs/SCOPE.md` anlegen: „GainBoy normalisiert die Lautstärke unterschiedlich lauter DJ-Sets automatisch auf ein einheitliches Ziel-Niveau. Bei Abweichungen wird der Algorithmus korrigiert, nicht der Nutzer.“ plus Entscheidungen E1–E7.
-- [ ] **0.2 CI-Signal verbessern** (eigener Commit): In `.github/workflows/android.yml` den Lint-Schritt mit `if: ${{ !cancelled() }}` versehen (er läuft sonst nicht, wenn Tests fehlschlagen). In `app/build.gradle.kts` Testfehler mit voller Meldung ins Log schreiben (`testOptions.unitTests.all { it.testLogging { events("failed"); exceptionFormat = FULL } }`), damit die Audit-Meldungen im CI-Log stehen. Strings, die `GainBoyArchitectureAuditTest` in der Gradle-Datei prüft, nicht verändern.
+- [x] **0.2 CI-Signal verbessern** (eigener Commit): In `.github/workflows/android.yml` den Lint-Schritt mit `if: ${{ !cancelled() }}` versehen (er läuft sonst nicht, wenn Tests fehlschlagen). In `app/build.gradle.kts` Testfehler mit voller Meldung ins Log schreiben (`testOptions.unitTests.all { it.testLogging { events("failed"); exceptionFormat = FULL } }`), damit die Audit-Meldungen im CI-Log stehen. Strings, die `GainBoyArchitectureAuditTest` in der Gradle-Datei prüft, nicht verändern.
 - [x] **0.3 Grüne Baseline:** `PlayerUiArchitectureAuditTest.kt` hat 408 Zeilen. Die vier Settings-Tests (`playerAndSettingsAreTheOnlyDestinations…`, `settingsKeepAutoLevel…`, `settingsDynamicsExpose…`, `experimentalDspControls…`) in neue `PlayerUiSettingsAuditTest.kt` verschieben (eigene private Helfer `source()`/`projectRoot()`), Routing Map ergänzen. Sonst nichts ändern. CI bestätigt die Baseline über die CI-Laufstatus-Tabelle; die weitere Task-Arbeit wird nicht bis zum Ergebnis angehalten.
 
 
-**Stand 1.2:** −15-LU- und ungegate'te Lautheit, verworfener Blockanteil sowie Buffer-Timing, Decoder-/Dateimetadaten und Laufzeitdiagnostik sind in den Analyseergebnissen vorhanden. Noch offen ist die Ausgabe der vollständigen Diagnose inkl. des aus den aktuellen DSP-Einstellungen berechneten Trims samt aktiver Grenze in `PipelineLog`.
+**Stand 1.2:** Vollständige Analyse-Diagnostik wird am Laufzeitergebnis mitgeführt und in beiden WorkManager-Analysepfaden außerhalb des Audio-Threads in `PipelineLog` geschrieben. Die Room-Persistenz bleibt unverändert.
 
 ## Phase 1 — Logging und Messinstrumentierung
 
 Zuerst, damit Messdaten früh entstehen und der Nutzer parallel zum Aufräumen messen kann.
 
-- [ ] **1.1 `PipelineLog`** (neu in `data/`, nie im Audio-Thread): ein einzelner Hintergrund-Writer. Rotation: zwei Dateien à max. 512 KB. Kopfzeile mit `BuildConfig.VERSION_NAME`/`VERSION_CODE`, Gerät, Android-Version. Reine Format-/Rotationslogik in eigener, testbarer Klasse.
-- [ ] **1.2 Analyse-Log pro Set** (Worker/Analyzer): URI-Schema, Mime, Kanäle, Samplerate, Dauer, Dateigröße; Decodername und Hardware/Software; Wallzeit **und** CPU-Zeit; Echtzeitfaktor; Zeitanteile (Extractor-Read, Input-Wait, Output-Wait, Akkumulation) und Zahl der Timeouts; integrated LUFS mit relativem Gate −10 LU, −15 LU und ohne relatives Gate (alle aus demselben Histogramm in `LoudnessAccumulator.result()`, kein zweiter Decodelauf); Anteil der vom relativen Gate verworfenen Blöcke; max. Peak; berechneter Trim samt aktiver Grenze; Fehler mit Ursache. Neues Feld `SetAnalysisResult.diagnostics` (nur Laufzeit, nicht in Room). Zeit pro Puffer messen, nie pro Sample. Neue Logik in neue Dateien (Analyzer-Limit!).
+- [x] **1.1 `PipelineLog`** (neu in `data/`, nie im Audio-Thread): ein einzelner Hintergrund-Writer. Rotation: zwei Dateien à max. 512 KB. Kopfzeile mit `BuildConfig.VERSION_NAME`/`VERSION_CODE`, Gerät, Android-Version. Reine Format-/Rotationslogik in eigener, testbarer Klasse.
+- [x] **1.2 Analyse-Log pro Set** (Worker/Analyzer): URI-Schema, Mime, Kanäle, Samplerate, Dauer, Dateigröße; Decodername und Hardware/Software; Wallzeit **und** CPU-Zeit; Echtzeitfaktor; Zeitanteile (Extractor-Read, Input-Wait, Output-Wait, Akkumulation) und Zahl der Timeouts; integrated LUFS mit relativem Gate −10 LU, −15 LU und ohne relatives Gate (alle aus demselben Histogramm in `LoudnessAccumulator.result()`, kein zweiter Decodelauf); Anteil der vom relativen Gate verworfenen Blöcke; max. Peak; berechneter Trim samt aktiver Grenze; Fehler mit Ursache. Neues Feld `SetAnalysisResult.diagnostics` (nur Laufzeit, nicht in Room). Zeit pro Puffer messen, nie pro Sample. Neue Logik in neue Dateien (Analyzer-Limit!).
 - [ ] **1.3 Wiedergabe-Log:** Ereignisse bei Trackwechsel (URI-Hash, analysiert ja/nein) und Trim-Änderung (Ziel-Trim, Pre-Gain, Grenze); 1-Hz-Sample der Limiter-Reduktion (Maximum seit dem letzten Sample), nur während der Wiedergabe. Gesampelt im ViewModel-Polling, nicht im Audio-Thread. Ist Metering im Hintergrund inaktiv, nur Ereignisse loggen.
 - [ ] **1.4 Export:** Button „Logfile exportieren“ im SYSTEM-Tab. Über `FileProvider` (Manifest-`<provider>` mit `exported=false`, `grantUriPermissions=true`, `res/xml/file_paths.xml`) und `ACTION_SEND` mit `FLAG_GRANT_READ_URI_PERMISSION`. Kein Log-Text im Intent (Binder-Limit).
-- [ ] **1.5 Tests:** Rotation und Formatierung als JVM-Tests.
+- [x] **1.5 Tests:** Rotation und Formatierung als JVM-Tests.
 
 * **✋ Messlauf 1:** Debug-APK aus dem CI-Artefakt installieren, ein langes Set (idealerweise 2 h) und ein kurzes Set per „ALLE SETS NEU ANALYSIEREN“ analysieren, Log exportieren und als `docs/measurements/messlauf-1.txt` ins Repo legen (oder dem Agent geben). Dabei prüfen, ob der Export-Button das Share-Sheet öffnet.
 

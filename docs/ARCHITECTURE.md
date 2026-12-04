@@ -178,7 +178,9 @@ Es werden keine vollständigen PCM-Dateien oder Audio-Rohdaten als Analyse-Cache
 - `PipelineLog` nimmt Ereignisse ausschließlich außerhalb des Audio-Threads entgegen und schreibt sie über genau einen Hintergrund-Writer.
 - `PipelineLogStore` kapselt UTF-8-Formatierung und Rotation ohne Android-Abhängigkeit, damit die Dateilogik mit JVM-Tests geprüft werden kann.
 - Es bleiben höchstens zwei Dateien mit jeweils maximal 512 KB erhalten: die aktuelle Datei und die vorherige Rotationsdatei.
-- Der Log-Kopf enthält App-Version, Build-Nummer, Gerätemodell und Android-Version. Export und konkrete Analyse-/Playback-Ereignisse werden in den folgenden Umsetzungsschritten ergänzt.
+- Der Log-Kopf enthält App-Version, Build-Nummer, Gerätemodell und Android-Version.
+- Beide WorkManager-Analysepfade protokollieren vollständige Diagnosewerte erfolgreicher Set-Analysen und bereinigte Fehlerursachen; die Trim-Grenze wird aus den aktuellen DSP-Einstellungen berechnet.
+- Der Reporter nutzt ausschließlich `PipelineLog.record()` außerhalb des Audio-Threads. Der Analyzer selbst schreibt keine Logs.
 
 ## System Boost (experimentell)
 
@@ -200,6 +202,7 @@ Die folgenden Pfade sind relativ zu `app/src/main/java/io/github/mrlongnight/gai
 | Stereo- und Detail-Metering | `dsp/model/StereoRmsEvents.kt`, `ui/state/PlayerMeteringController.kt`, `ui/visualizer/OutputMeters.kt` |
 | Bibliothek und Analyse | `data/AudioLibraryRepository.kt`, `dsp/SetAudioAnalyzer.kt`, `worker/SetAnalysisWorker.kt`, `worker/SetAnalysisBatchWorker.kt` |
 | Analyse-Diagnostik | `dsp/SetAnalysisDiagnostics.kt`, `dsp/SetAnalyzerPcmAccumulator.kt` |
+| Analyse-Log Reporter | `worker/SetAnalysisLogReporter.kt`, `dsp/SetAnalysisGainDiagnostics.kt` |
 | Analyse-Cache | `data/AudioAnalysisCacheRepository.kt`, `data/AudioAnalysisDatabase.kt`, `data/MediaStoreAudioFingerprintReader.kt` |
 | Nutzerpräferenzen | `data/DspPreferencesRepository.kt`, `data/UiAppearanceSettings.kt`, `ui/state/UiAppearanceController.kt` |
 | Pipeline-Protokoll | `data/PipelineLog.kt`, `data/PipelineLogStore.kt` |

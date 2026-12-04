@@ -39,7 +39,8 @@ class SetAnalysisBatchWorker(
         setForeground(createForegroundInfo("Bibliothek wird geprüft"))
         setProgress(progressData(0, 0, 0, "Bibliothek wird geprüft", 0, phase = PHASE_CHECKING))
         val forceReanalysis = inputData.getBoolean(KEY_FORCE_REANALYSIS, false)
-        val hiddenUris = loadHiddenUris()
+        val analysisPreferences = loadAnalysisPreferences()
+        val hiddenUris = analysisPreferences.hiddenUris
         val tracks = AudioLibraryRepository(applicationContext.contentResolver).loadTracks()
         val cache = AudioAnalysisCacheRepository(applicationContext)
         val candidates = ArrayList<PendingAnalysisTrack>(tracks.size)
@@ -114,6 +115,9 @@ class SetAnalysisBatchWorker(
                     item.track.uri
                 )
                 if (currentFingerprint == item.fingerprint) {
+                    SetAnalysisLogReporter.analysisSucceeded(
+                        applicationContext, item.track.uri, result, analysisPreferences.dspSettings
+                    )
                     cache.saveLoudness(item.track.uri, item.fingerprint, result)
                     AnalysisFailureStore.clear(applicationContext, item.track.uri)
                     succeeded++
@@ -124,6 +128,7 @@ class SetAnalysisBatchWorker(
                 failed++
                 val reason = failure.message?.take(MAX_FAILURE_MESSAGE_LENGTH)
                     ?: failure.javaClass.simpleName
+                SetAnalysisLogReporter.analysisFailed(applicationContext, item.track.uri, reason)
                 val currentFingerprint = MediaStoreAudioFingerprintReader.read(
                     applicationContext,
                     item.track.uri
@@ -164,10 +169,18 @@ class SetAnalysisBatchWorker(
         return if (failed == total) Result.failure(finalProgress) else Result.success(finalProgress)
     }
 
-    private suspend fun loadHiddenUris(): Set<String> {
+    private suspend fun loadAnalysisPreferences(): AnalysisPreferences {
         val preferences = DspPreferencesRepository(applicationContext)
         return try {
-            preferences.hiddenAudioUris.first().toSet()
+            val hiddenUris = preferences.hiddenAudioUris.first().toSet()
+            val dspSettings = try {
+                preferences.dspSettings.first()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            AnalysisPreferences(hiddenUris, dspSettings)
         } finally {
             preferences.close()
         }
@@ -228,6 +241,11 @@ class SetAnalysisBatchWorker(
     private data class PendingTrack(
         val track: AudioLibraryTrack,
         val fingerprint: AudioSourceFingerprint
+    )
+
+    private data class AnalysisPreferences(
+        val hiddenUris: Set<String>,
+        val dspSettings: io.github.mrlongnight.gainboy.dsp.model.DspSettings?
     )
 
     companion object {

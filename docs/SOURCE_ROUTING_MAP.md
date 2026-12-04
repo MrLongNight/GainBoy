@@ -57,6 +57,7 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisProgress.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisDiagnostics.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisGainDiagnostics.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalyzerPcmAccumulator.kt`
 
 
@@ -126,6 +127,7 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 
 ### Hintergrund-Worker (`worker/`)
 - `app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWorker.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisLogReporter.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisWorker.kt`
 
 ### Tests (Pure JVM und Architektur-Gates)
@@ -156,6 +158,7 @@ Tests mirror the source package structure. Die folgenden Testdateien bilden die 
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMathTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisProgressTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/LoudnessAccumulatorDiagnosticsTest.kt`
+- `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisGainDiagnosticsTest.kt
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SidechainAgcStageTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/StaticEqStageTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/service/DspEngineBridgeTest.kt`
