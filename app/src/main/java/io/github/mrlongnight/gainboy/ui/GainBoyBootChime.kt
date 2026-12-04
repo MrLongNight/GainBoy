@@ -8,6 +8,7 @@ import android.media.AudioTrack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -15,7 +16,7 @@ import kotlin.math.sin
 /** Synthesizes and streams the boot cues; only explicit device mute or zero media volume suppresses them. */
 object GainBoyBootChime {
     internal const val SAMPLE_RATE = 22_050
-    internal const val GAME_INTRO_DURATION_MS = 6_500
+    internal const val GAME_INTRO_DURATION_MS = 7_300
     private const val AMPLITUDE = 0.17
     private const val STREAM_CHUNK_SAMPLES = 2_048
     private const val ORIGINAL_BOOT_FIRST_TONE_HZ = 1_048.576
@@ -30,6 +31,10 @@ object GainBoyBootChime {
 
     suspend fun playGameIntroIfAllowed(context: Context) = withContext(Dispatchers.IO) {
         playSamplesIfAllowed(context, createGameIntroSamples())
+    }
+
+    suspend fun playPixelTransitionIfAllowed(context: Context) = withContext(Dispatchers.IO) {
+        playSamplesIfAllowed(context, createPixelTransitionSamples())
     }
 
     private suspend fun playSamplesIfAllowed(context: Context, samples: ShortArray) {
@@ -82,8 +87,11 @@ object GainBoyBootChime {
                 if (written <= 0) return
                 offset += written
             }
-            val bufferedMs = bufferSize * 1_000L / (SAMPLE_RATE * Short.SIZE_BYTES)
-            delay(bufferedMs + 100L)
+            withTimeout(samples.size * 1_000L / SAMPLE_RATE + 1_000L) {
+                while (track.playbackHeadPosition.toLong() < samples.size.toLong()) {
+                    delay(10L)
+                }
+            }
         } finally {
             if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
                 track.stop()
@@ -225,4 +233,34 @@ object GainBoyBootChime {
         }
         return samples
     }
+    internal fun createPixelTransitionSamples(): ShortArray {
+        val durationMs = 1_200
+        val samples = ShortArray(SAMPLE_RATE * durationMs / 1_000)
+        var noiseState = 0x2468ACE1
+        val notes = doubleArrayOf(880.0, 659.25, 523.25, 783.99, 392.0, 261.63)
+        for (index in samples.indices) {
+            val seconds = index.toDouble() / SAMPLE_RATE
+            val progress = index.toDouble() / (samples.size - 1)
+            val step = (seconds / 0.075).toInt()
+            val stepPosition = seconds - step * 0.075
+            val note = notes[step % notes.size]
+            val envelope = exp(-stepPosition * 28.0)
+            val phase = 2.0 * PI * note * seconds
+            val digitalTone = (sin(phase) + sin(phase * 2.0) * 0.22) * envelope * 0.22
+            noiseState = noiseState * 1_664_525 + 1_013_904_223
+            val noise = ((noiseState ushr 16) and 0x7fff) / 16_384.0 - 1.0
+            val pixelClick = if (stepPosition < 0.009) {
+                noise * exp(-stepPosition * 500.0) * 0.075
+            } else {
+                0.0
+            }
+            val fadeIn = (seconds / 0.025).coerceIn(0.0, 1.0)
+            val fadeOut = ((1.0 - progress) / 0.035).coerceIn(0.0, 1.0)
+            val value = kotlin.math.tanh((digitalTone + pixelClick) * fadeIn * fadeOut * 1.4) * 0.68
+            samples[index] = (value * Short.MAX_VALUE).toInt().toShort()
+        }
+        samples[samples.lastIndex] = 0
+        return samples
+    }
+
 }

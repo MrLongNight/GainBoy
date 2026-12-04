@@ -63,10 +63,10 @@ internal object GainBoyBootAnimationTiming {
     const val HOLD_MS = 500L
     const val EXIT_MS = 200L
     const val LOGO_PHASE_DURATION_MS = 2_200L
-    const val GAME_INTRO_DURATION_MS = 6_500L
+    const val GAME_INTRO_DURATION_MS = 8_500L
     const val GAME_TITLE_APPEAR_MS = 3_600L
     const val GAME_TITLE_REVEAL_MS = 400L
-    const val PIXEL_TRANSITION_START_MS = 5_300L
+    const val PIXEL_TRANSITION_START_MS = 7_300L
     const val PIXEL_TRANSITION_DURATION_MS = 1_200L
     const val TOTAL_DURATION_MS = LOGO_PHASE_DURATION_MS + GAME_INTRO_DURATION_MS
     fun titleRevealProgressAt(elapsedMs: Long): Float =
@@ -98,6 +98,7 @@ fun GainBoyBootAnimation(
     bootSoundEnabled: Boolean,
     onChime: suspend () -> Unit,
     onGameIntroSound: suspend () -> Unit,
+    onTransitionSound: suspend () -> Unit,
     onFinished: () -> Unit
 ) {
     val backgroundAlpha = remember { Animatable(0f) }
@@ -137,7 +138,13 @@ fun GainBoyBootAnimation(
         logoScreenAlpha.animateTo(0f, tween(GainBoyBootAnimationTiming.EXIT_MS.toInt()))
         showGameIntro = true
         coroutineScope {
-            if (bootSoundEnabled) launch { onGameIntroSound() }
+            if (bootSoundEnabled) {
+                launch { onGameIntroSound() }
+                launch {
+                    delay(GainBoyBootAnimationTiming.PIXEL_TRANSITION_START_MS)
+                    onTransitionSound()
+                }
+            }
             introProgress.animateTo(
                 1f,
                 tween(GainBoyBootAnimationTiming.GAME_INTRO_DURATION_MS.toInt(), easing = LinearEasing)
@@ -221,6 +228,25 @@ private fun GameBoyGameIntro(progress: Float) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
+            if (titleReveal > 0f) {
+                Text(
+                    "GAINBOY",
+                    color = Color(0xFFFFF1C7),
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 34.sp,
+                    letterSpacing = 4.sp,
+                    modifier = Modifier
+                        .graphicsLayer {
+                            alpha = titleReveal
+                            scaleX = 0.94f + titleReveal * 0.06f
+                            scaleY = 0.94f + titleReveal * 0.06f
+                        }
+                        .background(Color(0xEE192545))
+                        .border(2.dp, Color(0xFFFFD166))
+                        .padding(horizontal = 18.dp, vertical = 5.dp)
+                )
+            }
             Box(Modifier.fillMaxWidth().aspectRatio(1.48f)) {
                 Canvas(Modifier.fillMaxSize().border(2.dp, Color(0xFF0A142A))) {
                     scale(size.width / 160f, size.height / 108f, pivot = Offset.Zero) {
@@ -275,31 +301,6 @@ private fun GameBoyGameIntro(progress: Float) {
                         drawRaveDancer(39, 103, Color(0xFFFFD166), beat, 1)
                         drawRaveDancer(121, 103, Color(0xFF56A7D8), beat, 2)
                         drawRaveDancer(142, 100, Color(0xFFB88BE8), beat, 3)
-                    }
-                }
-                if (titleReveal > 0f) {
-                    Column(
-                        Modifier.align(Alignment.TopCenter)
-                            .padding(top = 10.dp)
-                            .graphicsLayer {
-                                alpha = titleReveal
-                                scaleX = 0.96f + titleReveal * 0.04f
-                                scaleY = 0.96f + titleReveal * 0.04f
-                            }
-                            .background(Color(0xEE192545))
-                            .border(2.dp, Color(0xFFFFD166))
-                            .padding(horizontal = 12.dp, vertical = 5.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            "GAINBOY",
-                            color = Color(0xFFFFF1C7),
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 22.sp,
-                            letterSpacing = 3.sp
-                        )
                     }
                 }
             }

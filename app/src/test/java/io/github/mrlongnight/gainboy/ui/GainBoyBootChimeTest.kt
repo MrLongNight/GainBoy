@@ -37,12 +37,22 @@ class GainBoyBootChimeTest {
             sample.toDouble() * sample.toDouble()
         } / samples.size)
 
-        assertEquals(GainBoyBootChime.GAME_INTRO_DURATION_MS.toLong(), durationMs)
+        assertEquals(7_300L, durationMs)
         assertTrue("The soundtrack should have audible musical energy", rms > 1_000.0)
         assertTrue("The soundtrack should retain clear peaks", peak > 5_000)
         assertTrue("The soundtrack must not hard-clip", peak < Short.MAX_VALUE)
         assertTrue(samples.any { it > 0 })
         assertTrue(samples.any { it < 0 })
+    }
+
+    @Test
+    fun pixelTransitionSoundIsShortDeterministicAndFadesToSilence() {
+        val samples = GainBoyBootChime.createPixelTransitionSamples()
+        assertEquals(1_200L, samples.size * 1_000L / GainBoyBootChime.SAMPLE_RATE)
+        assertTrue(samples.any { it > 0 })
+        assertTrue(samples.any { it < 0 })
+        assertEquals(0.toShort(), samples.last())
+        assertTrue(samples.contentEquals(GainBoyBootChime.createPixelTransitionSamples()))
     }
 
     @Test

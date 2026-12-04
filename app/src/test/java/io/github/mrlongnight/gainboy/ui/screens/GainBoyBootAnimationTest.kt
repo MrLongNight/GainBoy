@@ -18,9 +18,11 @@ class GainBoyBootAnimationTest {
     }
 
     @Test
-    fun openAirGameIntroKeepsItsOriginalSixPointFiveSecondDuration() {
-        assertEquals(6_500L, GainBoyBootAnimationTiming.GAME_INTRO_DURATION_MS)
-        assertEquals(8_700L, GainBoyBootAnimationTiming.TOTAL_DURATION_MS)
+    fun gameIntroAddsTwoSecondsAndKeepsTheTransitionAtTheEnd() {
+        assertEquals(8_500L, GainBoyBootAnimationTiming.GAME_INTRO_DURATION_MS)
+        assertEquals(10_700L, GainBoyBootAnimationTiming.TOTAL_DURATION_MS)
+        assertEquals(7_300L, GainBoyBootAnimationTiming.PIXEL_TRANSITION_START_MS)
+        assertEquals(1_200L, GainBoyBootAnimationTiming.PIXEL_TRANSITION_DURATION_MS)
     }
 
     @Test
@@ -33,10 +35,10 @@ class GainBoyBootAnimationTest {
 
     @Test
     fun pixelTransitionStartsAfterTitleHoldAndRevealsAppByIntroEnd() {
-        assertEquals(0f, GainBoyBootAnimationTiming.pixelTransitionProgressAt(5_299L), 0f)
-        assertEquals(0f, GainBoyBootAnimationTiming.pixelTransitionProgressAt(5_300L), 0f)
-        assertEquals(0.5f, GainBoyBootAnimationTiming.pixelTransitionProgressAt(5_900L), 0.001f)
-        assertEquals(1f, GainBoyBootAnimationTiming.pixelTransitionProgressAt(6_500L), 0f)
+        assertEquals(0f, GainBoyBootAnimationTiming.pixelTransitionProgressAt(7_299L), 0f)
+        assertEquals(0f, GainBoyBootAnimationTiming.pixelTransitionProgressAt(7_300L), 0f)
+        assertEquals(0.5f, GainBoyBootAnimationTiming.pixelTransitionProgressAt(7_900L), 0.001f)
+        assertEquals(1f, GainBoyBootAnimationTiming.pixelTransitionProgressAt(8_500L), 0f)
     }
 
     @Test

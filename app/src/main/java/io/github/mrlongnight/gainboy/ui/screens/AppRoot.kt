@@ -92,6 +92,7 @@ fun AppRoot(viewModel: PlayerViewModel) {
                 bootSoundEnabled = appearance.bootSoundEnabled,
                 onChime = { GainBoyBootChime.playIfAllowed(context) },
                 onGameIntroSound = { GainBoyBootChime.playGameIntroIfAllowed(context) },
+                onTransitionSound = { GainBoyBootChime.playPixelTransitionIfAllowed(context) },
                 onFinished = { bootAnimationVisible = false }
             )
         }
