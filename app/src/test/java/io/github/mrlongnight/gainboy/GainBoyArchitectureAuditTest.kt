@@ -178,7 +178,8 @@ class GainBoyArchitectureAuditTest {
     @Test
     fun routingMapCoversSourceDirectoriesAndMirroredTests() {
         val root = projectRoot()
-        val map = File(root, "AGENTS.md").readText()
+        val agentGuide = File(root, "AGENTS.md").readText()
+        val routingMap = File(root, "docs/SOURCE_ROUTING_MAP.md").readText()
         val requiredDirectories = listOf(
             "dsp/math",
             "dsp/stages",
@@ -193,9 +194,10 @@ class GainBoyArchitectureAuditTest {
             "ui/visualizer"
         )
         assertTrue(
-            "AGENTS.md must describe source directories rather than individual Kotlin files",
-            requiredDirectories.all { map.contains(it) } &&
-                map.contains("Tests mirror the source package structure")
+            "AGENTS.md must reference the complete source routing map",
+            agentGuide.contains("docs/SOURCE_ROUTING_MAP.md") &&
+                requiredDirectories.all { routingMap.contains(it) } &&
+                routingMap.contains("Tests mirror the source package structure")
         )
     }
 
