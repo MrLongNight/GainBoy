@@ -27,11 +27,10 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `1389778` | [#499](https://github.com/MrLongNight/GainBoy/actions/runs/47440754295) | `IN_PROGRESS` | CI-Lauf zur Aktualisierung der CI-Steuerung; startete vor dem Test-Split `a2e7376`. |
-| `a2e7376` | [#500](https://github.com/MrLongNight/GainBoy/actions/runs/47440861882) | `IN_PROGRESS` | Folge-CI mit Test-Split; verifiziert die Korrektur des 400-Zeilen-Audits. |
-| `1389778` | [#499](https://github.com/MrLongNight/GainBoy/actions/runs/47440754295) | `IN_PROGRESS` | CI-Lauf zur Aktualisierung der CI-Steuerung; startete vor dem Test-Split `a2e7376`. |
+| `db6acef` | [#501](https://github.com/MrLongNight/GainBoy/actions/runs/47441017004) | `IN_PROGRESS` | CI-Signal-Änderung: Lint-unabhängigkeit und vollständige Testausgabe. |
+| `c65ffae` | [#502](https://github.com/MrLongNight/GainBoy/actions/runs/47441355128) | `IN_PROGRESS` | PipelineLog mit Rotation und JVM-Tests. |
 
-Der frühere Fehler aus Run #498 (400-Zeilen-Audit) wurde im Fix-Commit `a2e7376` behoben; Run #500 ist die Verifikation dieses Fixes.
+Der frühere Testfehler aus #498/#499 (400-Zeilen-Audit) wurde durch den Test-Split in `a2e7376` behoben und durch #500 vollständig SUCCESS bestätigt. #499 war ein Lauf auf dem Stand vor diesem Fix; er ist damit erledigt und wird nicht weiter als offener Fehler geführt.
 
 **Pflege-Regeln:**
 - Direkt nach einem Commit den zugehörigen Run in diese Tabelle aufnehmen, sobald GitHub eine Run-ID liefert. Danach sofort weiterarbeiten.
@@ -54,7 +53,10 @@ Der frühere Fehler aus Run #498 (400-Zeilen-Audit) wurde im Fix-Commit `a2e7376
 
 - [x] **0.1 AGENTS.md + Scope:** Abschnitt „Aktiver Umbau“ ergänzen: verweist auf dieses Dokument und nennt die Vorrangregel (Master-Bypass-, Advanced-DSP- und DSP-Reihenfolge-Invarianten gelten nicht mehr; Neufassung in Phase 8). `docs/SCOPE.md` anlegen: „GainBoy normalisiert die Lautstärke unterschiedlich lauter DJ-Sets automatisch auf ein einheitliches Ziel-Niveau. Bei Abweichungen wird der Algorithmus korrigiert, nicht der Nutzer.“ plus Entscheidungen E1–E7.
 - [ ] **0.2 CI-Signal verbessern** (eigener Commit): In `.github/workflows/android.yml` den Lint-Schritt mit `if: ${{ !cancelled() }}` versehen (er läuft sonst nicht, wenn Tests fehlschlagen). In `app/build.gradle.kts` Testfehler mit voller Meldung ins Log schreiben (`testOptions.unitTests.all { it.testLogging { events("failed"); exceptionFormat = FULL } }`), damit die Audit-Meldungen im CI-Log stehen. Strings, die `GainBoyArchitectureAuditTest` in der Gradle-Datei prüft, nicht verändern.
-- [ ] **0.3 Grüne Baseline:** `PlayerUiArchitectureAuditTest.kt` hat 408 Zeilen. Die vier Settings-Tests (`playerAndSettingsAreTheOnlyDestinations…`, `settingsKeepAutoLevel…`, `settingsDynamicsExpose…`, `experimentalDspControls…`) in neue `PlayerUiSettingsAuditTest.kt` verschieben (eigene private Helfer `source()`/`projectRoot()`), Routing Map ergänzen. Sonst nichts ändern. CI bestätigt die Baseline über die CI-Laufstatus-Tabelle; die weitere Task-Arbeit wird nicht bis zum Ergebnis angehalten.
+- [x] **0.3 Grüne Baseline:** `PlayerUiArchitectureAuditTest.kt` hat 408 Zeilen. Die vier Settings-Tests (`playerAndSettingsAreTheOnlyDestinations…`, `settingsKeepAutoLevel…`, `settingsDynamicsExpose…`, `experimentalDspControls…`) in neue `PlayerUiSettingsAuditTest.kt` verschieben (eigene private Helfer `source()`/`projectRoot()`), Routing Map ergänzen. Sonst nichts ändern. CI bestätigt die Baseline über die CI-Laufstatus-Tabelle; die weitere Task-Arbeit wird nicht bis zum Ergebnis angehalten.
+
+
+**Stand 1.2:** Commit in Vorbereitung ergänzt die −15-LU- und ungegate'te Lautheit sowie den Anteil verworfener Blöcke direkt aus demselben Histogramm. Buffer-Timing, Decoder-/Dateimetadaten und Trim-/Grenzdiagnostik bleiben offen.
 
 ## Phase 1 — Logging und Messinstrumentierung
 
