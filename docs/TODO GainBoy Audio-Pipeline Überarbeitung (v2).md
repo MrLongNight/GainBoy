@@ -28,6 +28,7 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
 | `935c84b` | [#506](https://github.com/MrLongNight/GainBoy/actions/runs/47443517980) | `IN_PROGRESS` | Playback-Ereignisse, Trim-/Pre-Gain-Wechsel und 1-Hz-Limiter-Sampling. |
+| `0c2afd1` | [#507](https://github.com/MrLongNight/GainBoy/actions/runs/47444053777) | `IN_PROGRESS` | Pipeline-Log-Export im SYSTEM-Tab mit eingeschränktem FileProvider. |
 
 #501–#505 wurden mit `SUCCESS` abgeschlossen und daher aus der offenen Tabelle entfernt. Die vorherigen Audit-Fehler #498/#499 sind mit #500 (SUCCESS) verifiziert behoben.
 
