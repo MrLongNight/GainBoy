@@ -27,8 +27,11 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `c337eec` | [#498](https://github.com/MrLongNight/GainBoy/actions/runs/47437102586) | `FAILURE` | `noKotlinSourceExceedsTheHardFourHundredLineLimit`: 408 Zeilen. Test-Split in Fix-Commit `a2e7376` enthalten; grüne Folge-CI steht noch aus. |
 | `1389778` | [#499](https://github.com/MrLongNight/GainBoy/actions/runs/47440754295) | `IN_PROGRESS` | CI-Lauf zur Aktualisierung der CI-Steuerung; startete vor dem Test-Split `a2e7376`. |
+| `a2e7376` | [#500](https://github.com/MrLongNight/GainBoy/actions/runs/47440861882) | `IN_PROGRESS` | Folge-CI mit Test-Split; verifiziert die Korrektur des 400-Zeilen-Audits. |
+| `1389778` | [#499](https://github.com/MrLongNight/GainBoy/actions/runs/47440754295) | `IN_PROGRESS` | CI-Lauf zur Aktualisierung der CI-Steuerung; startete vor dem Test-Split `a2e7376`. |
+
+Der frühere Fehler aus Run #498 (400-Zeilen-Audit) wurde im Fix-Commit `a2e7376` behoben; Run #500 ist die Verifikation dieses Fixes.
 
 **Pflege-Regeln:**
 - Direkt nach einem Commit den zugehörigen Run in diese Tabelle aufnehmen, sobald GitHub eine Run-ID liefert. Danach sofort weiterarbeiten.

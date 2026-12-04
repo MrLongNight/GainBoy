@@ -166,6 +166,13 @@ GainBoy trennt zwei Metering-Pfade, damit hochfrequente Audio-Telemetrie nicht d
 
 Es werden keine vollständigen PCM-Dateien oder Audio-Rohdaten als Analyse-Cache persistiert.
 
+## Pipeline-Protokoll
+
+- `PipelineLog` nimmt Ereignisse ausschließlich außerhalb des Audio-Threads entgegen und schreibt sie über genau einen Hintergrund-Writer.
+- `PipelineLogStore` kapselt UTF-8-Formatierung und Rotation ohne Android-Abhängigkeit, damit die Dateilogik mit JVM-Tests geprüft werden kann.
+- Es bleiben höchstens zwei Dateien mit jeweils maximal 512 KB erhalten: die aktuelle Datei und die vorherige Rotationsdatei.
+- Der Log-Kopf enthält App-Version, Build-Nummer, Gerätemodell und Android-Version. Export und konkrete Analyse-/Playback-Ereignisse werden in den folgenden Umsetzungsschritten ergänzt.
+
 ## System Boost (experimentell)
 
 - `SystemBoostService` verwendet einen globalen `LoudnessEnhancer` außerhalb des Media3-Playback-Pfads.
@@ -187,6 +194,7 @@ Die folgenden Pfade sind relativ zu `app/src/main/java/io/github/mrlongnight/gai
 | Bibliothek und Analyse | `data/AudioLibraryRepository.kt`, `dsp/SetAudioAnalyzer.kt`, `worker/SetAnalysisWorker.kt`, `worker/SetAnalysisBatchWorker.kt` |
 | Analyse-Cache | `data/AudioAnalysisCacheRepository.kt`, `data/AudioAnalysisDatabase.kt`, `data/MediaStoreAudioFingerprintReader.kt` |
 | Nutzerpräferenzen | `data/DspPreferencesRepository.kt`, `data/UiAppearanceSettings.kt`, `ui/state/UiAppearanceController.kt` |
+| Pipeline-Protokoll | `data/PipelineLog.kt`, `data/PipelineLogStore.kt` |
 | System Boost | `systemboost/SystemBoostService.kt`, `systemboost/SystemBoostPolicy.kt`, `systemboost/SystemBoostPreferences.kt` |
 | Theme-Tokens | `ui/theme/ThemeTokens.kt` |
 
