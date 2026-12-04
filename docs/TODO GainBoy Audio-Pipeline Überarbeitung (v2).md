@@ -27,7 +27,8 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `c337eec` | [#498](https://github.com/MrLongNight/GainBoy/actions/runs/47437102586) | `FAILURE` | `noKotlinSourceExceedsTheHardFourHundredLineLimit`: `PlayerUiArchitectureAuditTest.kt` hat 408 Zeilen. Ursache im Task 0.3 durch Aufteilen der vier Settings-Audits beheben. |
+| `c337eec` | [#498](https://github.com/MrLongNight/GainBoy/actions/runs/47437102586) | `FAILURE` | `noKotlinSourceExceedsTheHardFourHundredLineLimit`: 408 Zeilen. Test-Split in Fix-Commit `a2e7376` enthalten; grüne Folge-CI steht noch aus. |
+| `1389778` | [#499](https://github.com/MrLongNight/GainBoy/actions/runs/47440754295) | `IN_PROGRESS` | CI-Lauf zur Aktualisierung der CI-Steuerung; startete vor dem Test-Split `a2e7376`. |
 
 **Pflege-Regeln:**
 - Direkt nach einem Commit den zugehörigen Run in diese Tabelle aufnehmen, sobald GitHub eine Run-ID liefert. Danach sofort weiterarbeiten.
