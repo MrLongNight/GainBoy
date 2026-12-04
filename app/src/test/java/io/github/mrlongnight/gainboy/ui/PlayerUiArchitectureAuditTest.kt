@@ -204,7 +204,23 @@ class PlayerUiArchitectureAuditTest {
         val artwork = source(root, "data/AudioArtworkRepository.kt")
         val nowPlaying = source(root, "ui/screens/PlayerNowPlaying.kt")
         val waveform = source(root, "ui/state/WaveformController.kt")
+        val planner = source(root, "data/AudioWaveformWindowPlanner.kt")
         val viewModel = source(root, "ui/state/PlayerViewModel.kt")
+
+        assertTrue("Waveform is placed below the artwork row and uses the full player width",
+            nowPlaying.indexOf("WaveformStrip(") > nowPlaying.indexOf("val visibleStartMs") &&
+                nowPlaying.indexOf("val visibleStartMs") > nowPlaying.indexOf("BoxWithConstraints") &&
+                nowPlaying.contains("Modifier.fillMaxWidth().padding(horizontal = 14.dp)"))
+        assertTrue("Waveform cursor and scrubbing use the excerpt bounds, not the complete set duration",
+            nowPlaying.contains("progressForPosition") &&
+                nowPlaying.contains("positionAtFraction") &&
+                nowPlaying.contains("windowStartMs = visibleStartMs") &&
+                nowPlaying.contains("windowEndMs = visibleEndMs"))
+        assertTrue("Playback requests and decodes a bounded moving excerpt",
+            waveform.contains("AudioWaveformWindowPlanner.playbackWindow") &&
+                waveform.contains("windowStartUs = windowStartMs * 1_000L") &&
+                waveform.contains("windowEndUs = windowEndMs * 1_000L") &&
+                planner.contains("MAX_PLAYBACK_WINDOW_MS = 120_000L"))
 
         assertTrue("Artwork is extracted from local embedded metadata",
             artwork.contains("MediaMetadataRetriever") && artwork.contains("embeddedPicture"))
