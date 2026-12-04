@@ -195,12 +195,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun skipBack30Seconds() = seekBy(-30_000L)
     fun skipForward30Seconds() = seekBy(30_000L)
-    fun previous() {
-        controller?.seekToPreviousMediaItem()
-    }
-    fun next() {
-        controller?.seekToNextMediaItem()
-    }
+    fun previous() { controller?.seekToPreviousMediaItem() }
+    fun next() { controller?.seekToNextMediaItem() }
     fun loadTracks(uris: List<Uri>) = queueController.loadTracks(uris)
     fun onAudioPermissionResult(granted: Boolean) {
         _uiState.update { it.copy(hasAudioPermission = granted) }
