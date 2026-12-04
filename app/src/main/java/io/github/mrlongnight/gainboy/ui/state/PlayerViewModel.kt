@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 /** Coordinates slow player state, persistence, Media3 transport, and a separate foreground meter loop. */
@@ -220,7 +221,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(hasAudioPermission = granted) }
         if (granted) {
             audioLibraryController.refresh()
-            scheduleStartupAnalysisAfterLibraryLoad()
+            batchAnalysisController.startMissingOnlyAfterLibraryLoad(audioLibraryState)
         }
     }
     fun refreshAudioLibrary() = audioLibraryController.refresh()
