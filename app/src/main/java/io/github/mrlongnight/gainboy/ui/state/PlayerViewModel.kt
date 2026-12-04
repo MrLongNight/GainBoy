@@ -33,9 +33,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-/** Coordinates slow player state, persistence, Media3 transport, and a separate foreground meter loop. */
-@OptIn(markerClass = [UnstableApi::class])
-class PlayerViewModel(application: Application) : AndroidViewModel(application) {
+@OptIn(markerClass = [UnstableApi::class]) class PlayerViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = DspPreferencesRepository(application)
     val uiAppearanceController = UiAppearanceController(repository, viewModelScope)
     private val audioLibraryController = AudioLibraryController(application, viewModelScope)
@@ -52,7 +50,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val _meteringState = MutableStateFlow<DspMetering>(DspMetering.EMPTY)
     val meteringState: StateFlow<DspMetering> = _meteringState.asStateFlow()
     private var automaticTrimState = AutomaticTrimState()
-    private val setAnalysisController = SetAnalysisController(application, viewModelScope) { _, result ->
+    private val pipelinePlaybackLogger = PlaybackPipelineLogger(writeEvent = { event -> io.github.mrlongnight.gainboy.data.PipelineLog.record(application, event) })
+    private val setAnalysisController = SetAnalysisController(application, viewModelScope) { trackUri, _, result ->
+        pipelinePlaybackLogger.onTrackAnalysis(trackUri?.toString(), result)
         val trimDb = result?.let(::applyAutomaticAnalysisTrim) ?: 0f
         _uiState.update {
             it.copy(analysisStatus = formatSetAnalysisStatus(result, trimDb), analysisResult = result)
@@ -309,7 +309,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun setActiveTab(tab: PlayerTab) {
         _uiState.update { it.copy(activeTab = tab) }
     }
-    /** Call from Activity/Compose lifecycle; telemetry work stops completely when UI is backgrounded. */
     fun readMeteringSnapshot(): DspMetering = _meteringState.value
     fun setUiForeground(foreground: Boolean) {
         uiForeground = foreground
@@ -395,5 +394,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         )
         setAnalysisController.onTrackChanged(if (isCalibrationTrack) null else currentUri)
         _uiState.update { PlayerUiStateMapper.merge(it, player) }
+        pipelinePlaybackLogger.onPlaybackSnapshot(uriKey.takeUnless { isCalibrationTrack }, automaticTrimState.trimDb, _uiState.value.dspSettings, player.isPlaying, uiForeground, _meteringState.value.limiterGainReductionDb)
     }
 }

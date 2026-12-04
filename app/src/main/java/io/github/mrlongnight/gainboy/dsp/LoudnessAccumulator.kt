@@ -97,29 +97,31 @@ class LoudnessAccumulator(
             bin++
         }
         if (absoluteCount == 0L) {
-            return Result(null, peakDbfs, sampleCount, frameCount, true)
+            return Result(
+                integratedLufs = null,
+                maxPeakDbfs = peakDbfs,
+                samplesAnalyzed = sampleCount,
+                framesAnalyzed = frameCount,
+                applicable = true
+            )
         }
 
         val preliminaryLufs = SetAnalysisMath.loudnessFromMeanSquare(absoluteEnergy / absoluteCount)
-        val relativeGateLufs = max(ABSOLUTE_GATE_LUFS, preliminaryLufs - RELATIVE_GATE_LU)
-        var gatedCount = 0L
-        var gatedEnergy = 0.0
-        bin = 0
-        while (bin < HISTOGRAM_BINS) {
-            val binCenter = MIN_HISTOGRAM_LUFS + (bin + 0.5) * HISTOGRAM_BIN_WIDTH
-            if (binCenter >= relativeGateLufs) {
-                gatedCount += histogramCounts[bin]
-                gatedEnergy += histogramEnergy[bin]
-            }
-            bin++
-        }
-
-        val integrated = if (gatedCount > 0L) {
-            SetAnalysisMath.loudnessFromMeanSquare(gatedEnergy / gatedCount).toFloat()
-        } else {
-            null
-        }
-        return Result(integrated, peakDbfs, sampleCount, frameCount, true)
+        val minus10 = calculateGatedLoudness(preliminaryLufs - RELATIVE_GATE_10_LU)
+        val minus15 = calculateGatedLoudness(preliminaryLufs - RELATIVE_GATE_15_LU)
+        val discardedBlocks = absoluteCount - minus10.blockCount
+        return Result(
+            integratedLufs = minus10.integratedLufs,
+            maxPeakDbfs = peakDbfs,
+            samplesAnalyzed = sampleCount,
+            framesAnalyzed = frameCount,
+            applicable = true,
+            integratedLufsMinus15 = minus15.integratedLufs,
+            integratedLufsWithoutRelativeGate = preliminaryLufs.toFloat(),
+            relativeGateDiscardedBlocks = discardedBlocks,
+            relativeGateTotalBlocks = absoluteCount,
+            relativeGateDiscardedBlockRatio = (discardedBlocks.toDouble() / absoluteCount).toFloat()
+        )
     }
 
     private fun recordFrameEnergy(frameEnergy: Double) {
@@ -148,12 +150,43 @@ class LoudnessAccumulator(
         histogramEnergy[index] += meanSquare
     }
 
+    private fun calculateGatedLoudness(relativeGateLufs: Double): GatedLoudness {
+        val gateThreshold = max(ABSOLUTE_GATE_LUFS, relativeGateLufs)
+        var gatedCount = 0L
+        var gatedEnergy = 0.0
+        var bin = 0
+        while (bin < HISTOGRAM_BINS) {
+            val binCenter = MIN_HISTOGRAM_LUFS + (bin + 0.5) * HISTOGRAM_BIN_WIDTH
+            if (binCenter >= gateThreshold) {
+                gatedCount += histogramCounts[bin]
+                gatedEnergy += histogramEnergy[bin]
+            }
+            bin++
+        }
+        val integrated = if (gatedCount > 0L) {
+            SetAnalysisMath.loudnessFromMeanSquare(gatedEnergy / gatedCount).toFloat()
+        } else {
+            null
+        }
+        return GatedLoudness(integrated, gatedCount)
+    }
+
+    private data class GatedLoudness(
+        val integratedLufs: Float?,
+        val blockCount: Long
+    )
+
     data class Result(
         val integratedLufs: Float?,
         val maxPeakDbfs: Float,
         val samplesAnalyzed: Long,
         val framesAnalyzed: Long,
-        val applicable: Boolean
+        val applicable: Boolean,
+        val integratedLufsMinus15: Float? = null,
+        val integratedLufsWithoutRelativeGate: Float? = null,
+        val relativeGateDiscardedBlocks: Long = 0L,
+        val relativeGateTotalBlocks: Long = 0L,
+        val relativeGateDiscardedBlockRatio: Float = 0f
     )
 
     private class ChannelFilter(sampleRate: Int) {
@@ -223,7 +256,8 @@ class LoudnessAccumulator(
         const val MIN_HISTOGRAM_LUFS = -70.0
         const val HISTOGRAM_BINS = 800
         const val ABSOLUTE_GATE_LUFS = -70.0
-        const val RELATIVE_GATE_LU = 10.0
+        const val RELATIVE_GATE_10_LU = 10.0
+        const val RELATIVE_GATE_15_LU = 15.0
         const val MIN_PEAK = 1e-6
         const val DENORMAL_LIMIT = 1e-30
         const val HIGH_SHELF_FREQUENCY = 1_681.974450955533

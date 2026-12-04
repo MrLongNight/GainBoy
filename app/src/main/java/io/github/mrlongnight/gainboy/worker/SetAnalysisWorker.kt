@@ -45,6 +45,7 @@ class SetAnalysisWorker(
             null
         }
         val sourceFingerprint = MediaStoreAudioFingerprintReader.read(applicationContext, uri)
+        val dspSettings = SetAnalysisLogReporter.readDspSettings(applicationContext)
         return try {
             val result = SetAudioAnalyzer().analyze(applicationContext, uri) { percent, _ ->
                 setProgressAsync(
@@ -54,6 +55,7 @@ class SetAnalysisWorker(
                     )
                 )
             }
+            SetAnalysisLogReporter.analysisSucceeded(applicationContext, uri, result, dspSettings)
             AnalysisFailureStore.clear(applicationContext, uri)
             if (cache != null && sourceFingerprint != null &&
                 MediaStoreAudioFingerprintReader.read(applicationContext, uri) == sourceFingerprint
@@ -86,6 +88,7 @@ class SetAnalysisWorker(
         } catch (failure: Exception) {
             val reason = failure.message?.take(MAX_FAILURE_MESSAGE_LENGTH)
                 ?: failure.javaClass.simpleName
+            SetAnalysisLogReporter.analysisFailed(applicationContext, uri, reason)
             AnalysisFailureStore.markNotAnalyzable(applicationContext, uri, reason)
             if (cache != null && sourceFingerprint != null &&
                 MediaStoreAudioFingerprintReader.read(applicationContext, uri) == sourceFingerprint

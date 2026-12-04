@@ -16,9 +16,17 @@
 | Gesamtes lokales Gate | `./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug` |
 
 - GitHub Actions `Android CI` führt Build/Tests und danach `lintDebug` aus; beide Schritte sind blockierend.
-- Vor dem nächsten Arbeitsschritt den CI-Status des vorherigen Commits einmal prüfen; laufende Jobs weder pollen noch als bestanden werten.
+- Nach jedem Commit unmittelbar mit dem nächsten eindeutig spezifizierten Task fortfahren; nicht auf CI warten oder pollen.
+- Bei jedem folgenden Commit die Status aller offenen CI-Läufe in der Tabelle der aktiven Audio-Pipeline-TODO einmalig prüfen. Bei einem fehlgeschlagenen Lauf den Job-Log auswerten und die konkrete Ursache im unmittelbar nächsten passenden Commit beheben.
+- Der Android-CI-Workflow muss SHA-spezifische Concurrency-Gruppen und `cancel-in-progress: false` verwenden, damit Folge-Commits bereits laufende Prüfungen nicht abbrechen.
+- Höchstens drei offene, aktive oder fehlgeschlagene Läufe in der CI-Tabelle führen; erfolgreich verifizierte bzw. behobene Läufe daraus entfernen.
 - Kein Build-, Test-, Lint- oder Geräte-Gate als bestanden melden, wenn es nicht tatsächlich ausgeführt wurde.
 - Physische Geräteprüfungen sind separat; bei fehlender Hardware `NOT VERIFIED` dokumentieren, niemals aus JVM-Tests ableiten.
+
+## Aktiver Umbau
+Die aktuelle Audio-Pipeline-Überarbeitung ist in [TODO GainBoy Audio-Pipeline Überarbeitung (v2)](<docs/TODO GainBoy Audio-Pipeline Überarbeitung (v2).md>) verbindlich beschrieben.
+
+Solange dieses Dokument offen ist, hat es Vorrang vor den nachfolgenden bisherigen Audio-Invarianten zu Master-Bypass, Advanced-DSP und DSP-Reihenfolge. Diese drei Vorgaben gelten für die laufende Überarbeitung nicht; die endgültigen Invarianten werden in Phase 8 des Aufgabendokuments neu formuliert. Alle übrigen Regeln dieses Leitfadens, insbesondere Echtzeit-, Threading-, Persistenz- und CI-Regeln, bleiben gültig.
 
 ## Audio-, DSP- und Threading-Invarianten
 - `dsp/math/` und `dsp/stages/` bleiben reines JVM-Kotlin ohne Android-/AndroidX-Abhängigkeiten.

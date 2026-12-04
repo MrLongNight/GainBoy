@@ -144,6 +144,13 @@ GainBoy trennt zwei Metering-Pfade, damit hochfrequente Audio-Telemetrie nicht d
 - Visualizer erhalten Provider-Lambdas; detaillierte Messwerte werden erst innerhalb der Canvas-/Draw-Phase gelesen.
 - Screens und Navigation dürfen keine rohen hochfrequenten DSP-Snapshots sammeln.
 
+### Laufzeitdiagnostik der Set-Analyse
+
+- `SetAudioAnalyzer` hängt pro erfolgreicher Analyse ein `SetAnalysisDiagnostics`-Objekt an `SetAnalysisResult`.
+- Die Laufzeitdaten umfassen URI-Schema, MIME, Kanäle, Samplerate, Dauer, Dateigröße, Decoder und Hardware-Kennzeichen, Wallzeit, Prozess-CPU-Zeit, Echtzeitfaktor, Zeitanteile pro Buffer-Operation und Timeout-Zahl.
+- `LoudnessAccumulator.result()` berechnet −10-LU-, −15-LU- und ungegate'te Lautheit sowie verworfene Blockanteile aus demselben Histogramm. Der produktive Wert bleibt weiterhin der −10-LU-Wert.
+- Diagnosewerte sind bewusst flüchtig und werden nicht in Room persistiert. Die CPU-Angabe stammt aus der Prozess-CPU-Uhr; parallele App-Arbeit kann diesen Wert mit beeinflussen.
+
 ## Set-Analyse, Bibliothek und Speicherung
 
 - `AudioLibraryRepository` liest lokale Tracks aus MediaStore.
@@ -166,6 +173,17 @@ GainBoy trennt zwei Metering-Pfade, damit hochfrequente Audio-Telemetrie nicht d
 
 Es werden keine vollständigen PCM-Dateien oder Audio-Rohdaten als Analyse-Cache persistiert.
 
+## Pipeline-Protokoll
+- Der SYSTEM-Tab exportiert aktuelle und vorherige Logdatei chronologisch als eine Cache-Textdatei. `FileProvider` teilt nur den dedizierten `cache/pipeline-logs/`-Pfad über `ACTION_SEND` und temporäre Lese-Berechtigung; der Logtext wird nicht als Intent-Extra übertragen.
+
+- `PipelineLog` nimmt Ereignisse ausschließlich außerhalb des Audio-Threads entgegen und schreibt sie über genau einen Hintergrund-Writer.
+- `PipelineLogStore` kapselt UTF-8-Formatierung und Rotation ohne Android-Abhängigkeit, damit die Dateilogik mit JVM-Tests geprüft werden kann.
+- Es bleiben höchstens zwei Dateien mit jeweils maximal 512 KB erhalten: die aktuelle Datei und die vorherige Rotationsdatei.
+- Der Log-Kopf enthält App-Version, Build-Nummer, Gerätemodell und Android-Version.
+- Beide WorkManager-Analysepfade protokollieren vollständige Diagnosewerte erfolgreicher Set-Analysen und bereinigte Fehlerursachen; die Trim-Grenze wird aus den aktuellen DSP-Einstellungen berechnet.
+- Der Reporter nutzt ausschließlich `PipelineLog.record()` außerhalb des Audio-Threads. Der Analyzer selbst schreibt keine Logs.
+- Trackwechsel und Cache-Verfügbarkeit werden im Analyse-Controller protokolliert. Der ViewModel-Polling-Pfad schreibt Trim/Pre-Gain/Gain-Grenze bei Änderungen und höchstens einmal pro Sekunde die maximale Limiter-Reduktion; ohne aktives Vordergrund-Metering entfallen die Limiter-Samples.
+
 ## System Boost (experimentell)
 
 - `SystemBoostService` verwendet einen globalen `LoudnessEnhancer` außerhalb des Media3-Playback-Pfads.
@@ -185,8 +203,12 @@ Die folgenden Pfade sind relativ zu `app/src/main/java/io/github/mrlongnight/gai
 | DSP-Reihenfolge und Stufen | `dsp/DspChain.kt`, `dsp/stages/StaticEqStage.kt`, `dsp/stages/DynamicBalancerStage.kt`, `dsp/stages/SidechainAgcStage.kt`, `dsp/stages/LookaheadLimiterStage.kt`, `dsp/stages/MeteringTapStage.kt` |
 | Stereo- und Detail-Metering | `dsp/model/StereoRmsEvents.kt`, `ui/state/PlayerMeteringController.kt`, `ui/visualizer/OutputMeters.kt` |
 | Bibliothek und Analyse | `data/AudioLibraryRepository.kt`, `dsp/SetAudioAnalyzer.kt`, `worker/SetAnalysisWorker.kt`, `worker/SetAnalysisBatchWorker.kt` |
+| Analyse-Diagnostik | `dsp/SetAnalysisDiagnostics.kt`, `dsp/SetAnalyzerPcmAccumulator.kt` |
+| Analyse-Log Reporter | `worker/SetAnalysisLogReporter.kt`, `dsp/SetAnalysisGainDiagnostics.kt` |
 | Analyse-Cache | `data/AudioAnalysisCacheRepository.kt`, `data/AudioAnalysisDatabase.kt`, `data/MediaStoreAudioFingerprintReader.kt` |
 | Nutzerpräferenzen | `data/DspPreferencesRepository.kt`, `data/UiAppearanceSettings.kt`, `ui/state/UiAppearanceController.kt` |
+| Playback-Logging | `ui/state/PlaybackPipelineLogger.kt`, `ui/state/PlayerViewModel.kt` |
+| Pipeline-Protokoll | `data/PipelineLog.kt`, `data/PipelineLogStore.kt` |
 | System Boost | `systemboost/SystemBoostService.kt`, `systemboost/SystemBoostPolicy.kt`, `systemboost/SystemBoostPreferences.kt` |
 | Theme-Tokens | `ui/theme/ThemeTokens.kt` |
 

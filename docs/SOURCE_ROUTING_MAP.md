@@ -22,6 +22,8 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/data/DspPresetSerializer.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/data/UiAppearanceSettings.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/data/MediaStoreAudioFingerprintReader.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/data/PipelineLog.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/data/PipelineLogStore.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/data/PendingAnalysisCounter.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/data/PendingAnalysisPolicy.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/data/WaveformPeakCodec.kt`
@@ -54,6 +56,10 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisResult.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisProgress.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisDiagnostics.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisGainDiagnostics.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalyzerPcmAccumulator.kt`
+
 
 ### Media3-Playback (`service/`)
 - `app/src/main/java/io/github/mrlongnight/gainboy/service/DspEngineBridge.kt`
@@ -71,6 +77,7 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/CommonControls.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/RetroControls.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/AppearanceSettingsPanel.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/PipelineLogExportPanel.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/DynamicBalancerPanel.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/LookaheadLimiterPanel.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/PresetBar.kt`
@@ -94,6 +101,7 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PendingAnalysisBannerController.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PendingAnalysisBannerPolicy.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerMeteringController.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlaybackPipelineLogger.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerQueueController.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerUiState.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerUiStateMapper.kt`
@@ -121,6 +129,7 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 
 ### Hintergrund-Worker (`worker/`)
 - `app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWorker.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisLogReporter.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisWorker.kt`
 
 ### Tests (Pure JVM und Architektur-Gates)
@@ -138,6 +147,7 @@ Tests mirror the source package structure. Die folgenden Testdateien bilden die 
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/UiAppearanceSettingsTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/screens/GainBoyBootAnimationTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/GainBoyBootChimeTest.kt`
+- `app/src/test/java/io/github/mrlongnight/gainboy/data/PipelineLogStoreTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/PendingAnalysisPolicyTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/WaveformPeakCodecTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/BiquadFilterTest.kt`
@@ -149,13 +159,17 @@ Tests mirror the source package structure. Die folgenden Testdateien bilden die 
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/MeteringTapStageTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMathTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisProgressTest.kt`
+- `app/src/test/java/io/github/mrlongnight/gainboy/dsp/LoudnessAccumulatorDiagnosticsTest.kt`
+- `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisGainDiagnosticsTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SidechainAgcStageTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/StaticEqStageTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/service/DspEngineBridgeTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/systemboost/SystemBoostPolicyTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/PlayerUiArchitectureAuditTest.kt`
+- `app/src/test/java/io/github/mrlongnight/gainboy/ui/PlayerUiSettingsAuditTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/controls/RetroControlsTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/theme/GainBoyThemeTest.kt`
+- `app/src/test/java/io/github/mrlongnight/gainboy/ui/state/PlaybackPipelineLoggerTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/state/PendingAnalysisBannerPolicyTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/state/SavedQueueRestorePolicyTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisTrackPolicyTest.kt`

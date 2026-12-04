@@ -124,6 +124,72 @@ class SetAnalysisArchitectureAuditTest {
                 worker.contains("MediaStoreAudioFingerprintReader.read(applicationContext, track.uri)"))
     }
 
+    @Test
+    fun analyzerDiagnosticsAreRuntimeOnlyAndNotPartOfTheRoomSchema() {
+        val root = projectRoot()
+        val result = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisResult.kt").readText()
+        val entity = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisEntities.kt").readText()
+        val cache = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisCacheRepository.kt").readText()
+
+        assertTrue("Analysis diagnostics are attached to the runtime result with a default",
+            result.contains("val diagnostics: SetAnalysisDiagnostics? = null"))
+        assertTrue("Room cache entities do not persist timing or decoder diagnostics",
+            !entity.contains("SetAnalysisDiagnostics") && !entity.contains("diagnostics"))
+        assertTrue("The Room cache persists only stable loudness result fields",
+            cache.contains("integratedLufs = result.integratedLufs") &&
+                cache.contains("maxPeakDbfs = result.maxPeakDbfs") &&
+                !cache.contains("diagnostics"))
+    }
+
+    @Test
+    fun analysisWorkersWriteSuccessfulDiagnosticsAndFailureReasonsToPipelineLog() {
+        val root = projectRoot()
+        val singleWorker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisWorker.kt").readText()
+        val batchWorker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWorker.kt").readText()
+        val reporter = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisLogReporter.kt").readText()
+
+        assertTrue("Single-set worker logs successful analysis diagnostics and causes",
+            singleWorker.contains("SetAnalysisLogReporter.analysisSucceeded") &&
+                singleWorker.contains("SetAnalysisLogReporter.analysisFailed"))
+        assertTrue("Batch worker logs successful analysis diagnostics and causes",
+            batchWorker.contains("SetAnalysisLogReporter.analysisSucceeded") &&
+                batchWorker.contains("SetAnalysisLogReporter.analysisFailed"))
+        assertTrue("The reporter writes only through the background PipelineLog facade",
+            reporter.contains("PipelineLog.record(context") &&
+                reporter.contains("analysis=failure") &&
+                reporter.contains("analysis=success"))
+    }
+
+    @Test
+    fun playbackLoggingIsViewModelPolledAndNeverRunsFromDspCallbacks() {
+        val root = projectRoot()
+        val viewModel = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt").readText()
+        val logger = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlaybackPipelineLogger.kt").readText()
+        val chain = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt").readText()
+
+        assertTrue("Track analysis logs the URI only after the current cache lookup returns",
+            viewModel.contains("pipelinePlaybackLogger.onTrackAnalysis(trackUri?.toString(), result)"))
+        assertTrue("Limiter samples use the existing ViewModel polling loop",
+            viewModel.contains("pipelinePlaybackLogger.onPlaybackSnapshot(") &&
+                logger.contains("LIMITER_SAMPLE_INTERVAL_MS = 1_000L"))
+        assertTrue("Background metering inactivity suppresses limiter samples",
+            logger.contains("if (!isPlaying || !meteringActive)"))
+        assertTrue("DSP audio processing does not call the log writer",
+            !chain.contains("PipelineLog") && !chain.contains("PlaybackPipelineLogger"))
+    }
+
+    @Test
+    fun playbackLoggerUsesTheExplicitEventWriterConstructorParameter() {
+        val root = projectRoot()
+        val viewModel = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt").readText()
+        val logger = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlaybackPipelineLogger.kt").readText()
+
+        assertTrue("The event writer must be bound by name so a trailing lambda cannot bind to the clock",
+            viewModel.contains("PlaybackPipelineLogger(writeEvent = { event ->") &&
+                logger.contains("private val writeEvent: (String) -> Unit") &&
+                logger.contains("private val elapsedRealtimeMs: () -> Long"))
+    }
+
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
         while (!File(current, "settings.gradle.kts").isFile && current.parentFile != null) {
