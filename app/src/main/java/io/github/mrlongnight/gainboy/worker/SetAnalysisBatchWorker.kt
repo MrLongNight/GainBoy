@@ -89,26 +89,29 @@ class SetAnalysisBatchWorker(
         var completed = 0
         var succeeded = 0
         var failed = 0
+        val progressThrottler = AnalysisProgressThrottler()
         for (item in pending) {
             currentCoroutineContext().ensureActive()
             setForeground(createForegroundInfo("${item.track.title} (${completed + 1}/$total)"))
             try {
                 val result = SetAudioAnalyzer().analyze(applicationContext, item.track.uri) { trackPercent, _ ->
-                    val overallPercent = ((completed * 100f + trackPercent) / total)
-                        .toInt()
-                        .coerceIn(0, 100)
-                    setProgressAsync(
-                        progressData(
-                            completed,
-                            total,
-                            overallPercent,
-                            item.track.title,
-                            trackPercent,
-                            succeeded = succeeded,
-                            failed = failed,
-                            phase = PHASE_RUNNING
+                    if (progressThrottler.shouldPublish(trackPercent)) {
+                        val overallPercent = ((completed * 100f + trackPercent) / total)
+                            .toInt()
+                            .coerceIn(0, 100)
+                        setProgressAsync(
+                            progressData(
+                                completed,
+                                total,
+                                overallPercent,
+                                item.track.title,
+                                trackPercent,
+                                succeeded = succeeded,
+                                failed = failed,
+                                phase = PHASE_RUNNING
+                            )
                         )
-                    )
+                    }
                 }
                 val currentFingerprint = MediaStoreAudioFingerprintReader.read(
                     applicationContext,

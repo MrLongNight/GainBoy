@@ -22,7 +22,7 @@ class GainBoyArchitectureAuditTest {
         val root = projectRoot()
         val requiredFiles = mapOf(
             "app/src/main/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessor.kt" to 250,
-            "app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt" to 250
+            "app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt" to 200
         )
         val oversized = requiredFiles.mapNotNull { (path, limit) ->
             val count = File(root, path).readLines().size
