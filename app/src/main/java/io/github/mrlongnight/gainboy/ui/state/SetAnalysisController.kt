@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 internal class SetAnalysisController(
     context: Context,
     private val scope: CoroutineScope,
-    private val onState: (String?, SetAnalysisResult?) -> Unit
+    private val onState: (Uri?, String?, SetAnalysisResult?) -> Unit
 ) {
     private val appContext = context.applicationContext
     private val audioCache by lazy { AudioAnalysisCacheRepository(appContext) }
@@ -35,7 +35,7 @@ internal class SetAnalysisController(
         job?.cancel()
 
         if (uri == null) {
-            onState("Nicht analysiert", null)
+            onState(null, "Nicht analysiert", null)
             job = null
             return
         }
@@ -52,22 +52,22 @@ internal class SetAnalysisController(
                     cachedEntry.sourceFingerprint != fingerprint.cacheKey() ||
                     !cachedEntry.analyzable
                 ) {
-                    onState("Nicht analysiert", null)
+                    onState(uri, "Nicht analysiert", null)
                     return@launch
                 }
 
                 val cachedResult = audioCache.resultFrom(cachedEntry)
                 if (!isCurrentRequest(requestGeneration, requestUriKey)) return@launch
                 if (cachedResult == null || !cachedResult.loudnessApplicable) {
-                    onState("Nicht analysiert", null)
+                    onState(uri, "Nicht analysiert", null)
                 } else {
-                    onState("Analysiert", cachedResult)
+                    onState(uri, "Analysiert", cachedResult)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 if (isCurrentRequest(requestGeneration, requestUriKey)) {
-                    onState("Nicht analysiert", null)
+                    onState(uri, "Nicht analysiert", null)
                 }
             } finally {
                 if (activeGeneration == requestGeneration) job = null

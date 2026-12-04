@@ -181,6 +181,7 @@ Es werden keine vollständigen PCM-Dateien oder Audio-Rohdaten als Analyse-Cache
 - Der Log-Kopf enthält App-Version, Build-Nummer, Gerätemodell und Android-Version.
 - Beide WorkManager-Analysepfade protokollieren vollständige Diagnosewerte erfolgreicher Set-Analysen und bereinigte Fehlerursachen; die Trim-Grenze wird aus den aktuellen DSP-Einstellungen berechnet.
 - Der Reporter nutzt ausschließlich `PipelineLog.record()` außerhalb des Audio-Threads. Der Analyzer selbst schreibt keine Logs.
+- Trackwechsel und Cache-Verfügbarkeit werden im Analyse-Controller protokolliert. Der ViewModel-Polling-Pfad schreibt Trim/Pre-Gain/Gain-Grenze bei Änderungen und höchstens einmal pro Sekunde die maximale Limiter-Reduktion; ohne aktives Vordergrund-Metering entfallen die Limiter-Samples.
 
 ## System Boost (experimentell)
 
@@ -205,6 +206,7 @@ Die folgenden Pfade sind relativ zu `app/src/main/java/io/github/mrlongnight/gai
 | Analyse-Log Reporter | `worker/SetAnalysisLogReporter.kt`, `dsp/SetAnalysisGainDiagnostics.kt` |
 | Analyse-Cache | `data/AudioAnalysisCacheRepository.kt`, `data/AudioAnalysisDatabase.kt`, `data/MediaStoreAudioFingerprintReader.kt` |
 | Nutzerpräferenzen | `data/DspPreferencesRepository.kt`, `data/UiAppearanceSettings.kt`, `ui/state/UiAppearanceController.kt` |
+| Playback-Logging | `ui/state/PlaybackPipelineLogger.kt`, `ui/state/PlayerViewModel.kt` |
 | Pipeline-Protokoll | `data/PipelineLog.kt`, `data/PipelineLogStore.kt` |
 | System Boost | `systemboost/SystemBoostService.kt`, `systemboost/SystemBoostPolicy.kt`, `systemboost/SystemBoostPreferences.kt` |
 | Theme-Tokens | `ui/theme/ThemeTokens.kt` |

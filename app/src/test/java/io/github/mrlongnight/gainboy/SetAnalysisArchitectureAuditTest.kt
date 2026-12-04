@@ -160,6 +160,24 @@ class SetAnalysisArchitectureAuditTest {
                 reporter.contains("analysis=success"))
     }
 
+    @Test
+    fun playbackLoggingIsViewModelPolledAndNeverRunsFromDspCallbacks() {
+        val root = projectRoot()
+        val viewModel = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt").readText()
+        val logger = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlaybackPipelineLogger.kt").readText()
+        val chain = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt").readText()
+
+        assertTrue("Track analysis logs the URI only after the current cache lookup returns",
+            viewModel.contains("pipelinePlaybackLogger.onTrackAnalysis(trackUri?.toString(), result)"))
+        assertTrue("Limiter samples use the existing ViewModel polling loop",
+            viewModel.contains("pipelinePlaybackLogger.onPlaybackSnapshot(") &&
+                logger.contains("LIMITER_SAMPLE_INTERVAL_MS = 1_000L"))
+        assertTrue("Background metering inactivity suppresses limiter samples",
+            logger.contains("if (!isPlaying || !meteringActive)"))
+        assertTrue("DSP audio processing does not call the log writer",
+            !chain.contains("PipelineLog") && !chain.contains("PlaybackPipelineLogger"))
+    }
+
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
         while (!File(current, "settings.gradle.kts").isFile && current.parentFile != null) {
