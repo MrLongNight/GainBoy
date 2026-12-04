@@ -144,6 +144,13 @@ GainBoy trennt zwei Metering-Pfade, damit hochfrequente Audio-Telemetrie nicht d
 - Visualizer erhalten Provider-Lambdas; detaillierte Messwerte werden erst innerhalb der Canvas-/Draw-Phase gelesen.
 - Screens und Navigation dürfen keine rohen hochfrequenten DSP-Snapshots sammeln.
 
+### Laufzeitdiagnostik der Set-Analyse
+
+- `SetAudioAnalyzer` hängt pro erfolgreicher Analyse ein `SetAnalysisDiagnostics`-Objekt an `SetAnalysisResult`.
+- Die Laufzeitdaten umfassen URI-Schema, MIME, Kanäle, Samplerate, Dauer, Dateigröße, Decoder und Hardware-Kennzeichen, Wallzeit, Prozess-CPU-Zeit, Echtzeitfaktor, Zeitanteile pro Buffer-Operation und Timeout-Zahl.
+- `LoudnessAccumulator.result()` berechnet −10-LU-, −15-LU- und ungegate'te Lautheit sowie verworfene Blockanteile aus demselben Histogramm. Der produktive Wert bleibt weiterhin der −10-LU-Wert.
+- Diagnosewerte sind bewusst flüchtig und werden nicht in Room persistiert. Die CPU-Angabe stammt aus der Prozess-CPU-Uhr; parallele App-Arbeit kann diesen Wert mit beeinflussen.
+
 ## Set-Analyse, Bibliothek und Speicherung
 
 - `AudioLibraryRepository` liest lokale Tracks aus MediaStore.
@@ -192,6 +199,7 @@ Die folgenden Pfade sind relativ zu `app/src/main/java/io/github/mrlongnight/gai
 | DSP-Reihenfolge und Stufen | `dsp/DspChain.kt`, `dsp/stages/StaticEqStage.kt`, `dsp/stages/DynamicBalancerStage.kt`, `dsp/stages/SidechainAgcStage.kt`, `dsp/stages/LookaheadLimiterStage.kt`, `dsp/stages/MeteringTapStage.kt` |
 | Stereo- und Detail-Metering | `dsp/model/StereoRmsEvents.kt`, `ui/state/PlayerMeteringController.kt`, `ui/visualizer/OutputMeters.kt` |
 | Bibliothek und Analyse | `data/AudioLibraryRepository.kt`, `dsp/SetAudioAnalyzer.kt`, `worker/SetAnalysisWorker.kt`, `worker/SetAnalysisBatchWorker.kt` |
+| Analyse-Diagnostik | `dsp/SetAnalysisDiagnostics.kt`, `dsp/SetAnalyzerPcmAccumulator.kt` |
 | Analyse-Cache | `data/AudioAnalysisCacheRepository.kt`, `data/AudioAnalysisDatabase.kt`, `data/MediaStoreAudioFingerprintReader.kt` |
 | Nutzerpräferenzen | `data/DspPreferencesRepository.kt`, `data/UiAppearanceSettings.kt`, `ui/state/UiAppearanceController.kt` |
 | Pipeline-Protokoll | `data/PipelineLog.kt`, `data/PipelineLogStore.kt` |

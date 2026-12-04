@@ -22,8 +22,9 @@ class LoudnessAccumulatorDiagnosticsTest {
         assertNotNull(result.integratedLufsWithoutRelativeGate)
         assertTrue(kotlin.math.abs(result.integratedLufs!! - result.integratedLufsMinus15!!) > 0.5f)
         assertEquals(
-            result.relativeGateTotalBlocks - result.relativeGateDiscardedBlocks,
-            countAcceptedMinusTen(result.relativeGateTotalBlocks, result.relativeGateDiscardedBlocks)
+            result.relativeGateDiscardedBlocks.toFloat() / result.relativeGateTotalBlocks.toFloat(),
+            result.relativeGateDiscardedBlockRatio,
+            0.0001f
         )
         assertTrue(result.relativeGateDiscardedBlocks > 0L)
         assertTrue(result.relativeGateTotalBlocks > result.relativeGateDiscardedBlocks)
@@ -60,9 +61,6 @@ class LoudnessAccumulatorDiagnosticsTest {
         assertEquals(0L, result.relativeGateTotalBlocks)
         assertEquals(0f, result.relativeGateDiscardedBlockRatio)
     }
-
-    private fun countAcceptedMinusTen(totalBlocks: Long, discardedBlocks: Long): Long =
-        totalBlocks - discardedBlocks
 
     private fun addSine(
         accumulator: LoudnessAccumulator,

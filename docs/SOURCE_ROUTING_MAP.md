@@ -56,6 +56,8 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisResult.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisProgress.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisDiagnostics.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalyzerPcmAccumulator.kt`
 
 
 ### Media3-Playback (`service/`)

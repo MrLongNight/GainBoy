@@ -6,5 +6,7 @@ data class SetAnalysisResult(
     val maxPeakDbfs: Float,
     val durationMs: Long,
     val samplesAnalyzed: Long,
-    val loudnessApplicable: Boolean
+    val loudnessApplicable: Boolean,
+    /** Runtime diagnostics only; never included in the Room cache entity. */
+    val diagnostics: SetAnalysisDiagnostics? = null
 )

@@ -124,6 +124,23 @@ class SetAnalysisArchitectureAuditTest {
                 worker.contains("MediaStoreAudioFingerprintReader.read(applicationContext, track.uri)"))
     }
 
+    @Test
+    fun analyzerDiagnosticsAreRuntimeOnlyAndNotPartOfTheRoomSchema() {
+        val root = projectRoot()
+        val result = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisResult.kt").readText()
+        val entity = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisEntities.kt").readText()
+        val cache = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisCacheRepository.kt").readText()
+
+        assertTrue("Analysis diagnostics are attached to the runtime result with a default",
+            result.contains("val diagnostics: SetAnalysisDiagnostics? = null"))
+        assertTrue("Room cache entities do not persist timing or decoder diagnostics",
+            !entity.contains("SetAnalysisDiagnostics") && !entity.contains("diagnostics"))
+        assertTrue("The Room cache persists only stable loudness result fields",
+            cache.contains("integratedLufs = result.integratedLufs") &&
+                cache.contains("maxPeakDbfs = result.maxPeakDbfs") &&
+                !cache.contains("diagnostics"))
+    }
+
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
         while (!File(current, "settings.gradle.kts").isFile && current.parentFile != null) {

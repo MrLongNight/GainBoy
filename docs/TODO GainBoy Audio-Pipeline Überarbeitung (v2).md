@@ -27,8 +27,9 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `db6acef` | [#501](https://github.com/MrLongNight/GainBoy/actions/runs/47441017004) | `IN_PROGRESS` | CI-Signal-Änderung: Lint-unabhängigkeit und vollständige Testausgabe. |
-| `c65ffae` | [#502](https://github.com/MrLongNight/GainBoy/actions/runs/47441355128) | `IN_PROGRESS` | PipelineLog mit Rotation und JVM-Tests. |
+| `db6acef` | [#501](https://github.com/MrLongNight/GainBoy/actions/runs/47441017004) | `IN_PROGRESS` | Lint-Schritt mit `!cancelled()` und vollständige Testausgabe. |
+| `c65ffae` | [#502](https://github.com/MrLongNight/GainBoy/actions/runs/47441355128) | `IN_PROGRESS` | PipelineLog, Dateirotation und JVM-Tests. |
+| `31779bc` | [#503](https://github.com/MrLongNight/GainBoy/actions/runs/47441748683) | `IN_PROGRESS` | Histogramm-Diagnostik für −10 LU / −15 LU / ohne relatives Gate. |
 
 Der frühere Testfehler aus #498/#499 (400-Zeilen-Audit) wurde durch den Test-Split in `a2e7376` behoben und durch #500 vollständig SUCCESS bestätigt. #499 war ein Lauf auf dem Stand vor diesem Fix; er ist damit erledigt und wird nicht weiter als offener Fehler geführt.
 
@@ -56,7 +57,7 @@ Der frühere Testfehler aus #498/#499 (400-Zeilen-Audit) wurde durch den Test-Sp
 - [x] **0.3 Grüne Baseline:** `PlayerUiArchitectureAuditTest.kt` hat 408 Zeilen. Die vier Settings-Tests (`playerAndSettingsAreTheOnlyDestinations…`, `settingsKeepAutoLevel…`, `settingsDynamicsExpose…`, `experimentalDspControls…`) in neue `PlayerUiSettingsAuditTest.kt` verschieben (eigene private Helfer `source()`/`projectRoot()`), Routing Map ergänzen. Sonst nichts ändern. CI bestätigt die Baseline über die CI-Laufstatus-Tabelle; die weitere Task-Arbeit wird nicht bis zum Ergebnis angehalten.
 
 
-**Stand 1.2:** Commit in Vorbereitung ergänzt die −15-LU- und ungegate'te Lautheit sowie den Anteil verworfener Blöcke direkt aus demselben Histogramm. Buffer-Timing, Decoder-/Dateimetadaten und Trim-/Grenzdiagnostik bleiben offen.
+**Stand 1.2:** −15-LU- und ungegate'te Lautheit, verworfener Blockanteil sowie Buffer-Timing, Decoder-/Dateimetadaten und Laufzeitdiagnostik sind in den Analyseergebnissen vorhanden. Noch offen ist die Ausgabe der vollständigen Diagnose inkl. des aus den aktuellen DSP-Einstellungen berechneten Trims samt aktiver Grenze in `PipelineLog`.
 
 ## Phase 1 — Logging und Messinstrumentierung
 
