@@ -27,8 +27,9 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
+| `1b3f77b` | [#511](https://github.com/MrLongNight/GainBoy/actions/runs/47448468686) | `IN_PROGRESS` | Non-blocking MediaCodec-Drain, zeitbasierter Idle-Abbruch, WorkManager-Progress-Throttling und synthetische Lautheits-Regressionstests. |
 
-Die alten Fehlerläufe #506–#508 betrafen Commits vor dem Logger-Fix und sind durch #509 (`SUCCESS`) sowie den Main-Merge #510 (`SUCCESS`) erledigt. Aktueller Ausgangspunkt der Performance-Arbeit ist Main `9114de6`.
+#506–#508 waren Fehler auf älteren Commits vor dem Logger-Fix; #509 und der Main-Merge #510 haben diesen Fix mit `SUCCESS` bestätigt. Aktueller Performance-Commit: `1b3f77b`.
 
 **Pflege-Regeln:**
 - Direkt nach einem Commit den zugehörigen Run in diese Tabelle aufnehmen, sobald GitHub eine Run-ID liefert. Danach sofort weiterarbeiten.
