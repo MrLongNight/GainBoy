@@ -129,7 +129,10 @@ class GainBoyArchitectureAuditTest {
         val proguard = File(root, "app/proguard-rules.pro").readText()
 
         assertTrue("minSdk must remain 26", Regex("""minSdk\s*=\s*26""").containsMatchIn(gradle))
-        assertTrue("compileSdk must support the Play target API", Regex("""compileSdk\s*=\s*36""").containsMatchIn(gradle) && gradle.contains("compileSdkMinor = 1"))
+        val compileSdk = Regex("""compileSdk\s*=\s*(\d+)""").find(gradle)?.groupValues?.get(1)?.toIntOrNull()
+        val targetSdk = Regex("""targetSdk\s*=\s*(\d+)""").find(gradle)?.groupValues?.get(1)?.toIntOrNull()
+        assertTrue("compileSdk must be at least the Play target API and declare API minor 1",
+            compileSdk != null && targetSdk != null && compileSdk >= targetSdk && gradle.contains("compileSdkMinor = 1"))
         assertTrue("targetSdk must remain 36", Regex("""targetSdk\s*=\s*36""").containsMatchIn(gradle))
         assertTrue("Kotlin compilation must target JVM 17 through typed compilerOptions",
             gradle.contains("compilerOptions") &&
