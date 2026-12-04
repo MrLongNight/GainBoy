@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- targetSdk 36 meets the current Google Play submission requirement; API 37 runtime behavior is not yet device-validated. -->
+    <issue id="OldTargetApi" severity="ignore">
+        <ignore path="app/build.gradle.kts" />
+    </issue>
+    <!-- Newer AGP/Gradle candidates are intentionally held until a Kotlin-compatible toolchain can be upgraded together. -->
+    <issue id="AndroidGradlePluginVersion" severity="ignore">
+        <ignore path="gradle/libs.versions.toml" />
+        <ignore path="gradle/wrapper/gradle-wrapper.properties" />
+    </issue>
+    <!-- Compose BOM and Kotlin plugin releases are subject to the repository's 3-day minimum release age. -->
+    <issue id="GradleDependency" severity="ignore">
+        <ignore path="gradle/libs.versions.toml" />
+    </issue>
+    <issue id="NewerVersionAvailable" severity="ignore">
+        <ignore path="gradle/libs.versions.toml" />
+    </issue>
+</lint>

@@ -48,8 +48,8 @@ fun AudioLibraryPanel(
     currentTrackUri: String?,
     onPlayTrack: (AudioLibraryTrack) -> Unit,
     onHideTrack: (AudioLibraryTrack) -> Unit,
-    permissionGranted: Boolean = true,
     modifier: Modifier = Modifier,
+    permissionGranted: Boolean = true,
     headerContent: @Composable () -> Unit
 ) {
     val artworkRepository = remember { AudioArtworkRepository() }

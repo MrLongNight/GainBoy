@@ -33,7 +33,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 /** Coordinates slow player state, persistence, Media3 transport, and a separate foreground meter loop. */
-@OptIn(UnstableApi::class)
+@UnstableApi
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = DspPreferencesRepository(application)
     val uiAppearanceController = UiAppearanceController(repository, viewModelScope)
@@ -329,7 +329,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         MediaController.releaseFuture(controllerFuture)
         controller = null
         repository.close()
-        super.onCleared()
     }
     private fun seekBy(deltaMs: Long) {
         controller?.let { player ->

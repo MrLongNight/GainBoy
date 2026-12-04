@@ -1,0 +1,15 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group android:scaleX="0.62" android:scaleY="0.62" android:pivotX="512" android:pivotY="512">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M170,64 H854 Q890,64 890,100 V454 Q890,560 784,560 H170 Q134,560 134,524 V100 Q134,64 170,64 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M264,134 H760 V520 H264 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M278,318 h18 v18 h-18z M296,294 h18 v66 h-18z M314,274 h18 v106 h-18z M332,308 h18 v38 h-18z M350,252 h18 v150 h-18z M368,232 h18 v190 h-18z M386,212 h18 v230 h-18z M404,252 h18 v150 h-18z M422,296 h18 v64 h-18z M440,274 h18 v108 h-18z M458,296 h18 v62 h-18z M476,318 h18 v18 h-18z M494,296 h18 v62 h-18z M512,252 h18 v150 h-18z M530,232 h18 v190 h-18z M548,212 h18 v230 h-18z M566,296 h18 v64 h-18z M584,318 h18 v18 h-18z M602,274 h18 v108 h-18z M620,318 h18 v18 h-18z M638,252 h18 v150 h-18z M656,230 h18 v194 h-18z M674,252 h18 v150 h-18z M692,318 h18 v18 h-18z M710,296 h18 v64 h-18z M728,318 h18 v18 h-18z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M126,605 h52 v58 h-52z M194,628 h15 v28 h-15z M218,619 h17 v44 h-17z M246,607 h14 v55 h-14z M270,619 h14 v43 h-14z M294,618 h16 v45 h-16z M320,617 h16 v45 h-16z M346,617 h16 v45 h-16z M372,617 h16 v45 h-16z M398,617 h16 v45 h-16z M424,617 h16 v45 h-16z M522,605 H898 V675 H522 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M228,712 H296 V918 H228 Z M159,781 H365 V849 H159 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M631,852 a55,55 0,1 0,110 0 a55,55 0,1 0,-110 0 M753,766 a55,55 0,1 0,110 0 a55,55 0,1 0,-110 0" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M780,900 h14 v80 h-14z M808,900 h14 v80 h-14z M836,900 h14 v80 h-14z M864,900 h14 v80 h-14z M892,900 h14 v80 h-14z" />
+    </group>
+</vector>

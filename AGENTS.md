@@ -47,3 +47,12 @@
 - Die vollständige Pfadzuordnung aller Kotlin-Quell- und Testdateien liegt in `docs/SOURCE_ROUTING_MAP.md`.
 - Der Architekturtest `routingMapListsEverySourceAndMirroredTestFile()` prüft jeden Pfad gegen den tatsächlichen `app/src/`-Baum.
 - Jede Kotlin-Datei-Neuanlage, Verschiebung oder Löschung erfordert eine Aktualisierung der Routing Map im selben Commit.
+
+
+## Dependency- und Lint-Policy
+- Android/Kotlin/Gradle-Versionen immer als kompatiblen Toolchain-Satz prüfen; niemals einzelne Renovate-Höchstversionen blind übernehmen.
+- Für KGP 2.4.21 gelten laut offizieller Kotlin-Matrix Gradle 7.6.3–9.7.0 und AGP 8.5.2–9.3.1 als vollständig unterstützt.
+- Kotlin 2.5.0 erweitert die vollständig unterstützten Grenzen auf Gradle 8.14–9.8.1 und AGP 8.8.2–9.4.1. Gradle 9.9.x nur nach explizitem CI-Nachweis und Bewertung der Kotlin-Warnhinweise verwenden.
+- Renovate-Mindestalter von drei Tagen und `timestamp-required` nicht umgehen. Bei frischen Releases den frühesten zulässigen Zeitpunkt dokumentieren und danach die kompatible Toolchain gemeinsam aktualisieren.
+- `lint.xml` enthält eng begrenzte, begründete Unterdrückungen für bewusst zurückgehaltene Dependency-Versionen, das Google-Play-konforme targetSdk 36 und den absichtlich exportierten MediaSessionService. Nach dem jeweiligen Upgrade/Policy-Wechsel Unterdrückungen erneut prüfen und entfernen.
+- Keine allgemeine Lint-Baseline und keine pauschalen Warnungsunterdrückungen erstellen.

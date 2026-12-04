@@ -3,6 +3,7 @@ package io.github.mrlongnight.gainboy.ui.state
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import io.github.mrlongnight.gainboy.data.AudioLibraryTrack
 import io.github.mrlongnight.gainboy.data.DspPreferencesRepository
@@ -37,7 +38,7 @@ internal class PlayerQueueController(
             val restoredItems = withContext(Dispatchers.IO) {
                 savedUris.mapNotNull { rawUri ->
                     runCatching {
-                        val uri = Uri.parse(rawUri)
+                        val uri = rawUri.toUri()
                         if (uri.scheme.isNullOrBlank()) null else uri to uri.toGainBoyMediaItem(resolver)
                     }.getOrNull()
                 }

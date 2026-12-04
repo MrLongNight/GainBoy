@@ -2,6 +2,8 @@ package io.github.mrlongnight.gainboy.worker
 
 import android.content.Context
 import android.net.Uri
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -27,7 +29,7 @@ class SetAnalysisWorker(
                     KEY_STATUS to "Audio-URI fehlt"
                 )
             )
-        val uri = runCatching { Uri.parse(uriString) }.getOrNull()
+        val uri = runCatching { uriString.toUri() }.getOrNull()
             ?: return Result.success(
                 workDataOf(
                     KEY_ANALYZABLE to false,
@@ -133,17 +135,17 @@ internal object AnalysisFailureStore {
         preferences(context).getString(key(REASON_PREFIX, uri), null)
 
     fun markNotAnalyzable(context: Context, uri: Uri, reason: String) {
-        preferences(context).edit()
-            .putBoolean(key(NOT_ANALYZABLE_PREFIX, uri), true)
-            .putString(key(REASON_PREFIX, uri), reason.take(256))
-            .apply()
+        preferences(context).edit {
+            putBoolean(key(NOT_ANALYZABLE_PREFIX, uri), true)
+            putString(key(REASON_PREFIX, uri), reason.take(256))
+        }
     }
 
     fun clear(context: Context, uri: Uri) {
-        preferences(context).edit()
-            .remove(key(NOT_ANALYZABLE_PREFIX, uri))
-            .remove(key(REASON_PREFIX, uri))
-            .apply()
+        preferences(context).edit {
+            remove(key(NOT_ANALYZABLE_PREFIX, uri))
+            remove(key(REASON_PREFIX, uri))
+        }
     }
 
     private fun preferences(context: Context) =

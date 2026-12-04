@@ -116,11 +116,11 @@ fun GainBoySlider(
 @Composable
 fun TactileChip(
     label: String,
+    modifier: Modifier = Modifier,
     active: Boolean = false,
     play: Boolean = false,
     enabled: Boolean = true,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: () -> Unit
 ) {
     if (isRetroGbc()) {
         RetroButton(

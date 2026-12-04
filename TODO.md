@@ -2,19 +2,19 @@
 
 Nur tatsächlich offene Arbeit aufführen. Erledigte Implementierungsschritte und einmalige Commit-Historie gehören in Git, nicht in diese Datei.
 
-## Blockierend: Code und CI
+## Dependency-Updates – zeitlich/kompatibilitätsbedingt zurückgestellt
 
-- [ ] **Lint-Fehler beheben:** Im aktuellen CI-Lauf 462 (Commit `971de06f2ed43939de775575c8421a84cb8adc03`) scheitert `lintDebug` an `UnsafeOptInUsageError` in `ui/state/PlayerViewModel.kt:77`. Die Verwendung von Media3 `SessionToken` benötigt das passende lokale `@OptIn(UnstableApi::class)` oder eine gleichwertig eng begrenzte Korrektur.
-- [ ] **Lint-Warnungen prüfen:** Derselbe Lauf meldet zusätzlich 23 Warnungen. Jede Warnung bewerten; keine pauschale Baseline erstellen, um echte Probleme auszublenden.
-- [ ] Nach Korrektur den vollständigen Gate-Lauf bestätigen: `assembleDebug`, `assembleRelease`, `testDebugUnitTest` und `lintDebug`.
-
-Referenz: [CI-Lauf 462](https://github.com/MrLongNight/GainBoy/actions/runs/47221496994). Build, Release-Build und JVM-Tests waren in diesem Lauf erfolgreich; der Fehler trat im anschließenden Lint-Schritt auf.
+- [ ] **Kotlin 2.5.0 + Compose BOM 2026.12.00:** beide wurden am 02.12.2026 veröffentlicht; bei der Drei-Tage-Regel frühestens ab 05.12.2026 übernehmen, Release-Zeitstempel unmittelbar vorher verifizieren.
+- [ ] **KSP 2.3.15:** Release am 03.12.2026; frühestens ab 06.12.2026 übernehmen, Zeitstempel und Kompatibilität unmittelbar vorher verifizieren.
+- [ ] **Toolchain gemeinsam aktualisieren:** AGP 9.5.3 und Gradle 9.9.3 nicht isoliert übernehmen. Mit Kotlin 2.5.0 ist AGP bis 9.4.1 vollständig unterstützt; Gradle 9.8.1 ist zwar vollständig unterstützt, weist laut Gradle-Release-Notes aber mehrere veröffentlichte Sicherheitslücken auf, die erst in 9.9.1/9.9.2 behoben wurden. Gradle 9.9.3 deshalb nur zusammen mit Kotlin 2.5.0 und nach erfolgreichem vollständigem CI-Gate übernehmen; Kotlin dokumentiert Nutzung über 9.8.1 als möglich, aber nicht mehr vollständig unterstützt.
+- [ ] Nach erfolgreichem Update die temporären Dependency-/Toolchain-Unterdrückungen in `lint.xml` entfernen und `lintDebug` erneut ohne diese Unterdrückungen ausführen.
 
 ## Geräte- und Release-Abnahme
 
 - [ ] Die Checkliste in [docs/DEVICE_VALIDATION.md](docs/DEVICE_VALIDATION.md) auf realen Geräten durchführen und Ergebnisse mit Commit/Device/Android-Version dokumentieren.
 - [ ] Vor Play-Release die `specialUse` Foreground-Service-Deklaration für System Boost in der Play Console prüfen.
 
-## Bewusst zurückgestellt
+## Verifikationsregel
 
-- Session-basierter System-Boost („Weg B“) ist nicht implementiert und derzeit kein aktiver Auftrag. Nur bei expliziter Produktentscheidung wieder aufnehmen.
+- [ ] Vor dem Abschluss muss Android CI für den exakten letzten `main`-SHA vollständig SUCCESS sein: Debug-Build, Release-Build, JVM-/Architekturtests und Lint.
+- [ ] Geräteprüfung bleibt separat und darf nicht aus CI-Erfolg abgeleitet werden.
