@@ -20,6 +20,11 @@
 - Kein Build-, Test-, Lint- oder Geräte-Gate als bestanden melden, wenn es nicht tatsächlich ausgeführt wurde.
 - Physische Geräteprüfungen sind separat; bei fehlender Hardware `NOT VERIFIED` dokumentieren, niemals aus JVM-Tests ableiten.
 
+## Aktiver Umbau
+Die aktuelle Audio-Pipeline-Überarbeitung ist in [TODO GainBoy Audio-Pipeline Überarbeitung (v2)](<docs/TODO GainBoy Audio-Pipeline Überarbeitung (v2).md>) verbindlich beschrieben.
+
+Solange dieses Dokument offen ist, hat es Vorrang vor den nachfolgenden bisherigen Audio-Invarianten zu Master-Bypass, Advanced-DSP und DSP-Reihenfolge. Diese drei Vorgaben gelten für die laufende Überarbeitung nicht; die endgültigen Invarianten werden in Phase 8 des Aufgabendokuments neu formuliert. Alle übrigen Regeln dieses Leitfadens, insbesondere Echtzeit-, Threading-, Persistenz- und CI-Regeln, bleiben gültig.
+
 ## Audio-, DSP- und Threading-Invarianten
 - `dsp/math/` und `dsp/stages/` bleiben reines JVM-Kotlin ohne Android-/AndroidX-Abhängigkeiten.
 - Android-/Media3-Adapter-Ausnahmen im DSP-Bereich sind ausschließlich `CustomDspAudioProcessor.kt` und `SetAudioAnalyzer.kt`.
