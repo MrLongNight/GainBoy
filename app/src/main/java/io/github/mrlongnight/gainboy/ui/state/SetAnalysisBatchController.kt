@@ -13,12 +13,18 @@ import kotlinx.coroutines.flow.stateIn
 
 data class SetAnalysisBatchUiState(
     val hasWork: Boolean = false,
+    val isQueued: Boolean = false,
     val isRunning: Boolean = false,
     val completed: Int = 0,
     val total: Int = 0,
+    val succeeded: Int = 0,
+    val failed: Int = 0,
     val percent: Int = 0,
+    val phase: String = "",
     val currentTitle: String = ""
-)
+) {
+    val isActive: Boolean get() = isQueued || isRunning
+}
 
 /** WorkManager-backed state and controls for the single unique batch analysis. */
 class SetAnalysisBatchController(
@@ -33,8 +39,14 @@ class SetAnalysisBatchController(
             .map(::toUiState)
             .stateIn(scope, SharingStarted.Eagerly, SetAnalysisBatchUiState())
 
-    fun start() {
-        SetAnalysisBatchWork.enqueue(appContext)
+    /** Enqueue only sets whose fingerprint has no matching analysis cache. */
+    fun startMissingOnly() {
+        SetAnalysisBatchWork.enqueueMissing(appContext)
+    }
+
+    /** Replace the current batch and analyze every visible set, including cached sets. */
+    fun forceReanalysis() {
+        SetAnalysisBatchWork.enqueueFullReanalysis(appContext)
     }
 
     fun cancel() {
@@ -52,6 +64,14 @@ class SetAnalysisBatchController(
             SetAnalysisBatchWorker.KEY_PROGRESS_COMPLETED,
             info.progress.getInt(SetAnalysisBatchWorker.KEY_PROGRESS_COMPLETED, 0)
         )
+        val succeeded = info.outputData.getInt(
+            SetAnalysisBatchWorker.KEY_PROGRESS_SUCCEEDED,
+            info.progress.getInt(SetAnalysisBatchWorker.KEY_PROGRESS_SUCCEEDED, 0)
+        )
+        val failed = info.outputData.getInt(
+            SetAnalysisBatchWorker.KEY_PROGRESS_FAILED,
+            info.progress.getInt(SetAnalysisBatchWorker.KEY_PROGRESS_FAILED, 0)
+        )
         val total = info.outputData.getInt(
             SetAnalysisBatchWorker.KEY_PROGRESS_TOTAL,
             info.progress.getInt(SetAnalysisBatchWorker.KEY_PROGRESS_TOTAL, 0)
@@ -62,13 +82,36 @@ class SetAnalysisBatchController(
         )
         val title = info.outputData.getString(SetAnalysisBatchWorker.KEY_PROGRESS_TITLE)
             ?: info.progress.getString(SetAnalysisBatchWorker.KEY_PROGRESS_TITLE).orEmpty()
+        val queued = info.state == WorkInfo.State.ENQUEUED || info.state == WorkInfo.State.BLOCKED
+        val running = info.state == WorkInfo.State.RUNNING
+        val phase = when (info.state) {
+            WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> PHASE_QUEUED
+            WorkInfo.State.RUNNING -> info.progress.getString(SetAnalysisBatchWorker.KEY_PROGRESS_PHASE)
+                ?: PHASE_RUNNING
+            WorkInfo.State.SUCCEEDED -> info.outputData.getString(SetAnalysisBatchWorker.KEY_PROGRESS_PHASE)
+                ?: PHASE_COMPLETE
+            WorkInfo.State.FAILED -> PHASE_FAILED
+            WorkInfo.State.CANCELLED -> PHASE_CANCELLED
+        }
         return SetAnalysisBatchUiState(
             hasWork = true,
-            isRunning = active != null,
+            isQueued = queued,
+            isRunning = running,
             completed = completed.coerceAtLeast(0),
             total = total.coerceAtLeast(0),
+            succeeded = succeeded.coerceAtLeast(0),
+            failed = failed.coerceAtLeast(0),
             percent = percent.coerceIn(0, 100),
+            phase = phase,
             currentTitle = title
         )
+    }
+
+    private companion object {
+        const val PHASE_QUEUED = "queued"
+        const val PHASE_RUNNING = "running"
+        const val PHASE_COMPLETE = "complete"
+        const val PHASE_FAILED = "failed"
+        const val PHASE_CANCELLED = "cancelled"
     }
 }

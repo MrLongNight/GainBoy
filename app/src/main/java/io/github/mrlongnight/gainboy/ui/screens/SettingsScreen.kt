@@ -164,17 +164,25 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                 Text("MUSIKANALYSE", color = GainBoyColors.Olive)
                 Text(
                     when {
-                        batchState.isRunning && batchState.total == 0 -> "Analyse wird vorbereitet"
-                        !batchState.hasWork -> "Noch keine Batch-Analyse gestartet"
-                        batchState.total == 0 -> "Alle Sets analysiert"
-                        else -> "${batchState.completed} von ${batchState.total} Titeln analysiert"
+                        batchState.isQueued -> "Analyse wartet auf den Hintergrundstart"
+                        batchState.phase == "failed" -> "Analyse fehlgeschlagen"
+                        batchState.phase == "cancelled" -> "Analyse abgebrochen"
+                        batchState.isRunning && batchState.total == 0 -> "Bibliothek wird geprüft"
+                        batchState.isRunning -> "Analyse läuft im Hintergrund"
+                        batchState.failed > 0 && batchState.succeeded > 0 ->
+                            "Teilweise abgeschlossen: ${batchState.succeeded} erfolgreich, ${batchState.failed} fehlgeschlagen"
+                        batchState.failed > 0 -> "${batchState.failed} Sets konnten nicht analysiert werden"
+                        !batchState.hasWork -> "Fehlende Analysen werden beim App-Start automatisch ergänzt"
+                        batchState.total == 0 -> "Alle Sets aktuell"
+                        else -> "${batchState.succeeded} von ${batchState.total} Sets erfolgreich analysiert"
                     },
                     color = GainBoyColors.Text
                 )
                 if (batchState.total > 0) {
                     Text(batchState.currentTitle, color = GainBoyColors.Muted)
                     Text(
-                        "${batchState.completed}/${batchState.total} · ${batchState.percent}%",
+                        "${batchState.completed}/${batchState.total} verarbeitet · " +
+                            "${batchState.succeeded} erfolgreich · ${batchState.failed} fehlgeschlagen · ${batchState.percent}%",
                         color = GainBoyColors.Muted
                     )
                     LinearProgressIndicator(
@@ -183,16 +191,19 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                     )
                 }
                 TactileChip(
-                    "ANALYSE STARTEN",
+                    "ALLE SETS NEU ANALYSIEREN",
                     active = true,
-                    enabled = !batchState.isRunning,
-                    onClick = viewModel.batchAnalysisController::start
+                    enabled = !batchState.isActive,
+                    onClick = viewModel.batchAnalysisController::forceReanalysis
                 )
-                if (batchState.isRunning) {
-                    Text("Läuft im Hintergrund weiter", color = GainBoyColors.Muted)
+                if (batchState.isActive) {
+                    Text(
+                        if (batchState.isQueued) "Analyse ist eingereiht" else "Läuft im Hintergrund weiter",
+                        color = GainBoyColors.Muted
+                    )
                     TactileChip(
                         "ABBRECHEN",
-                        enabled = batchState.isRunning,
+                        enabled = batchState.isActive,
                         onClick = viewModel.batchAnalysisController::cancel
                     )
                 }

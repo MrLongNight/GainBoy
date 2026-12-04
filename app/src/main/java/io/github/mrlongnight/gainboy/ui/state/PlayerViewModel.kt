@@ -65,6 +65,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var uiForeground = false
     private val uiPollingActive = MutableStateFlow(false)
     private var notificationPermissionResolved = false
+    private var startupAnalysisWaiterStarted = false
     private var pendingItems: List<MediaItem> = emptyList()
     private var pendingStartIndex = 0
     private var pendingAutoPlay = false
@@ -202,6 +203,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(hasAudioPermission = granted) }
         if (granted) {
             audioLibraryController.refresh()
+            scheduleStartupAnalysisAfterLibraryLoad()
         }
     }
     fun onNotificationPermissionRequestResolved() {
@@ -220,9 +222,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(hasAudioPermission = granted) }
         if (granted) {
             audioLibraryController.refresh()
+            scheduleStartupAnalysisAfterLibraryLoad()
         }
     }
     fun refreshAudioLibrary() = audioLibraryController.refresh()
+
+    private fun scheduleStartupAnalysisAfterLibraryLoad() {
+        if (startupAnalysisWaiterStarted || !_uiState.value.hasAudioPermission) return
+        startupAnalysisWaiterStarted = true
+        viewModelScope.launch {
+            audioLibraryState.first { it.loaded && !it.loading }
+            batchAnalysisController.startMissingOnly()
+        }
+    }
     fun hideAudioTrack(track: AudioLibraryTrack) {
         viewModelScope.launch {
             repository.hideAudioUri(track.uri.toString())

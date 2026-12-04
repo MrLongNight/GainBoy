@@ -15,14 +15,15 @@ internal data class PendingAnalysisCacheEntry(
     val analyzable: Boolean
 )
 
-/** Selects visible long-form tracks whose current source fingerprint has no cache entry. */
+/** Selects visible long-form sets needing analysis, optionally ignoring existing cache entries. */
 internal object PendingAnalysisPolicy {
     // Short tracks are songs rather than long-form DJ sets; exclude them from batch analysis.
     const val MIN_SET_DURATION_MS = 10 * 60 * 1_000L
 
     fun pendingTracks(
         tracks: List<PendingAnalysisTrack>,
-        cacheEntries: List<PendingAnalysisCacheEntry>
+        cacheEntries: List<PendingAnalysisCacheEntry>,
+        forceReanalysis: Boolean = false
     ): List<PendingAnalysisTrack> {
         val cachedByUri = cacheEntries.associateBy { it.uri }
         return tracks.filter { track ->
@@ -30,7 +31,7 @@ internal object PendingAnalysisPolicy {
             !track.hidden &&
                 track.durationMs >= MIN_SET_DURATION_MS &&
                 !fingerprint.isNullOrBlank() &&
-                cachedByUri[track.uri]?.sourceFingerprint != fingerprint
+                (forceReanalysis || cachedByUri[track.uri]?.sourceFingerprint != fingerprint)
         }
     }
 }
