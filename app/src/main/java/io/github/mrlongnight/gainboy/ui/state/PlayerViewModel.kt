@@ -225,7 +225,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
     fun refreshAudioLibrary() = audioLibraryController.refresh()
-
     fun hideAudioTrack(track: AudioLibraryTrack) {
         viewModelScope.launch {
             repository.hideAudioUri(track.uri.toString())
