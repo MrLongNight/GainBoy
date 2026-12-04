@@ -18,9 +18,9 @@ Fehlt ein geeignetes Gerät oder ein Audioausgabegerät, Ergebnis `NOT VERIFIED`
 
 ## Playback und Medien-Session
 
-- [ ] Start, Pause, Resume und Trackwechsel über die App-Oberfläche.
-- [ ] Wiedergabe mit gesperrtem Display und im Hintergrund fortsetzen.
-- [ ] System-Medienbenachrichtigung und externe Media-Session-Controls testen.
+- [👍] Start, Pause, Resume und Trackwechsel über die App-Oberfläche.
+- [👍] Wiedergabe mit gesperrtem Display und im Hintergrund fortsetzen.
+- [👍] System-Medienbenachrichtigung und externe Media-Session-Controls testen.
 - [ ] App während aktiver Wiedergabe aus Recents entfernen; Wiedergabe muss gemäß Service-Design weiterlaufen.
 - [ ] App entfernen, während der Player idle ist; kein verwaister Idle-Service darf zurückbleiben.
 - [ ] Lange Sets seeken: Anfang, Mitte, Ende und wiederholte schnelle Seek-Bewegungen.
@@ -45,7 +45,7 @@ Fehlt ein geeignetes Gerät oder ein Audioausgabegerät, Ergebnis `NOT VERIFIED`
 
 ## Bibliothek und vollständige Set-Analyse
 
-- [ ] Medienberechtigung erteilen, verweigern und später erneut erteilen; Playback und UI dürfen nicht abstürzen.
+- [👍] Medienberechtigung erteilen, verweigern und später erneut erteilen; Playback und UI dürfen nicht abstürzen.
 - [ ] Bibliothek nach Medienänderung aktualisieren.
 - [ ] Eine kurze Datei und ein langes DJ-Set vollständig analysieren; Dauer und Fortschritt plausibilisieren.
 - [ ] Bereits analysierte unveränderte Datei erneut prüfen; Cache-Hit erwarten.
