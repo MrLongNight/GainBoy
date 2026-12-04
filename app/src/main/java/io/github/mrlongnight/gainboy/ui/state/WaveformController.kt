@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.graphics.Bitmap
 import io.github.mrlongnight.gainboy.data.AudioWaveformRepository
+import io.github.mrlongnight.gainboy.data.AudioWaveformWindowPlanner
 import io.github.mrlongnight.gainboy.data.AudioArtworkRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -74,16 +75,18 @@ class WaveformController(context: Context, private val scope: CoroutineScope) {
         }
 
         if (durationMs <= 0L) return
-        val windowDurationMs = minOf(requestedWindowDurationMs.coerceIn(MIN_WINDOW_DURATION_MS, MAX_WINDOW_DURATION_MS), durationMs)
-        val windowStepMs = (windowDurationMs / 2L).coerceAtLeast(1L)
-        val stepCount = positionMs.coerceIn(0L, durationMs) / windowStepMs
-        val proposedStart = (stepCount * windowStepMs - windowStepMs).coerceAtLeast(0L)
-        val windowStartMs = proposedStart.coerceAtMost(durationMs - windowDurationMs)
+        val playbackWindow = AudioWaveformWindowPlanner.playbackWindow(
+            durationMs = durationMs,
+            positionMs = positionMs,
+            requestedWindowDurationMs = requestedWindowDurationMs
+        )
+        val windowStartMs = playbackWindow.startMs
+        val windowEndMs = playbackWindow.endMs
+        val windowDurationMs = playbackWindow.durationMs
         if (windowStartMs == activeWindowStartMs && windowDurationMs == activeWindowDurationMs) return
 
         activeWindowStartMs = windowStartMs
         activeWindowDurationMs = windowDurationMs
-        val windowEndMs = windowStartMs + windowDurationMs
         job?.cancel()
         _state.value = WaveformState(
             loading = true,
@@ -133,8 +136,6 @@ class WaveformController(context: Context, private val scope: CoroutineScope) {
     }
 
     private companion object {
-        const val MIN_WINDOW_DURATION_MS = 10_000L
-        const val MAX_WINDOW_DURATION_MS = 120_000L
         const val DETAIL_BAR_COUNT = 180
     }
 }

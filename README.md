@@ -16,7 +16,7 @@ GainBoy is a local-first Android audio player for long-form DJ sets. It combines
 - Browse local audio tracks discovered through MediaStore.
 - Play through a Media3 `MediaSessionService` with persistent system media controls.
 - Keep playback running when the UI moves to the background.
-- Navigate long sets with a waveform, seek bar and transport controls.
+- Navigate long sets with a moving, bounded waveform excerpt, excerpt-local scrubbing and transport controls.
 - Display embedded artwork in the player and library.
 
 ### Full-set analysis and static trim

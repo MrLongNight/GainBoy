@@ -93,6 +93,8 @@ flowchart TD
 - `MainActivity` ist der Android-Einstieg.
 - `AppRoot` stellt genau zwei Hauptziele bereit: Player und Settings.
 - `PlayerViewModel` und spezialisierte Controller koordinieren Bibliothek, Queue, Waveform, Kalibrierung, Analyse, Metering und Darstellung.
+- `WaveformController` wählt abhängig von der Playback-Position ein überlappendes, begrenztes Zeitfenster; `AudioWaveformRepository` decodiert nur diesen Bereich.
+- Die Player-UI skaliert Fortschritt, Cursor und Scrubbing relativ zu `windowStartMs`/`windowEndMs`; nur Tracks kürzer als das angeforderte Fenster erscheinen vollständig.
 - Settings sind über die Aktion oben rechts erreichbar.
 - UI-Style und Farbvariante werden getrennt von DSP-Einstellungen gespeichert.
 - Die Design-Tokens und Normalisierung liegen in `ui/theme/ThemeTokens.kt`; die Defaultwerte liegen in `data/UiAppearanceSettings.kt`.

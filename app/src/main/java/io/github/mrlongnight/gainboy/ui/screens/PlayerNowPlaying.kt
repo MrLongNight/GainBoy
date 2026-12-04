@@ -32,6 +32,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.mrlongnight.gainboy.data.AudioWaveformWindowPlanner
 import io.github.mrlongnight.gainboy.ui.controls.TactileChip
 import io.github.mrlongnight.gainboy.ui.state.ArtworkState
 import io.github.mrlongnight.gainboy.ui.state.PlayerUiState
@@ -141,18 +142,43 @@ fun PlayerNowPlaying(
                             Text(formatPlayerTime(state.durationMs), color = GainBoyColors.Muted)
                         }
 
-                        WaveformStrip(
-                            waveform = waveform,
-                            durationMs = state.durationMs,
-                            positionMs = state.positionMs,
-                            onSeek = viewModel::seekTo
-                        )
-                        if (waveform.loading) {
-                            Text("Wellenform wird analysiert …", color = GainBoyColors.Muted)
-                        }
-                        waveform.error?.let { Text(it, color = GainBoyColors.Amber) }
                     }
                 }
+            }
+
+            val visibleStartMs = waveform.windowStartMs.coerceIn(0L, state.durationMs.coerceAtLeast(0L))
+            val visibleEndMs = waveform.windowEndMs
+                .takeIf { it > visibleStartMs }
+                ?.coerceAtMost(state.durationMs.coerceAtLeast(0L))
+                ?: state.durationMs.coerceAtLeast(0L)
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("WELLENFORM · LIVE-AUSSCHNITT", color = palette.olive, fontSize = 10.sp)
+                    Text(
+                        "${formatPlayerTime(visibleStartMs)} – ${formatPlayerTime(visibleEndMs)}",
+                        color = palette.muted,
+                        fontSize = 10.sp
+                    )
+                }
+                WaveformStrip(
+                    waveform = waveform,
+                    durationMs = state.durationMs,
+                    positionMs = state.positionMs,
+                    windowStartMs = visibleStartMs,
+                    windowEndMs = visibleEndMs,
+                    onSeek = viewModel::seekTo
+                )
+                if (waveform.loading) {
+                    Text("Wellenform wird analysiert …", color = palette.muted, fontSize = 10.sp)
+                }
+                waveform.error?.let { Text(it, color = palette.amber, fontSize = 10.sp) }
             }
 
             if (isRetroGbc()) {
@@ -194,34 +220,59 @@ private fun WaveformStrip(
     waveform: WaveformState,
     durationMs: Long,
     positionMs: Long,
+    windowStartMs: Long,
+    windowEndMs: Long,
     onSeek: (Long) -> Unit
 ) {
     val palette = currentGainBoyPalette()
-    val progress = if (durationMs > 0L) {
-        (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
-    } else 0f
+    val boundedDurationMs = durationMs.coerceAtLeast(0L)
+    val safeStartMs = windowStartMs.coerceIn(0L, boundedDurationMs)
+    val safeEndMs = windowEndMs.coerceIn(safeStartMs, boundedDurationMs)
+    val progress = AudioWaveformWindowPlanner.progressForPosition(
+        windowStartMs = safeStartMs,
+        windowEndMs = safeEndMs,
+        positionMs = positionMs
+    )
     val retro = isRetroGbc()
     Canvas(
         modifier = Modifier.fillMaxWidth()
-            .height(58.dp)
-            .pointerInput(durationMs) {
+            .height(64.dp)
+            .pointerInput(safeStartMs, safeEndMs) {
                 detectTapGestures { offset ->
-                    if (durationMs > 0L && size.width > 0) {
-                        onSeek((offset.x / size.width * durationMs).toLong())
+                    if (safeEndMs > safeStartMs && size.width > 0) {
+                        onSeek(
+                            AudioWaveformWindowPlanner.positionAtFraction(
+                                safeStartMs,
+                                safeEndMs,
+                                offset.x / size.width
+                            )
+                        )
                     }
                 }
             }
-            .pointerInput(durationMs) {
+            .pointerInput(safeStartMs, safeEndMs) {
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
-                        if (durationMs > 0L && size.width > 0) {
-                            onSeek((offset.x / size.width * durationMs).toLong())
+                        if (safeEndMs > safeStartMs && size.width > 0) {
+                            onSeek(
+                                AudioWaveformWindowPlanner.positionAtFraction(
+                                    safeStartMs,
+                                    safeEndMs,
+                                    offset.x / size.width
+                                )
+                            )
                         }
                     },
                     onHorizontalDrag = { change, _ ->
-                        if (durationMs > 0L && size.width > 0) {
+                        if (safeEndMs > safeStartMs && size.width > 0) {
                             change.consume()
-                            onSeek((change.position.x / size.width * durationMs).toLong())
+                            onSeek(
+                                AudioWaveformWindowPlanner.positionAtFraction(
+                                    safeStartMs,
+                                    safeEndMs,
+                                    change.position.x / size.width
+                                )
+                            )
                         }
                     }
                 )
