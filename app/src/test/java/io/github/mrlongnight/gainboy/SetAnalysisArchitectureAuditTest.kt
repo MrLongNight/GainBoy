@@ -22,7 +22,9 @@ class SetAnalysisArchitectureAuditTest {
                 analysisController.contains("audioCache.loudnessEntry(uri)") &&
                 !analysisController.contains("SetAudioAnalyzer().analyze"))
         assertTrue("Manual set-analysis UI and ViewModel action must be removed",
-            !screen.contains("SET ANALYSIEREN") && !viewModel.contains("fun analyzeCurrentSet()"))
+            !screen.contains("SET ANALYSIEREN") &&
+                !screen.contains("batchAnalysisController::start") &&
+                !viewModel.contains("fun analyzeCurrentSet()"))
         assertTrue("Cached results apply the static trim automatically",
             viewModel.contains("result?.let(::applyAutomaticAnalysisTrim)") &&
                 viewModel.contains("private fun applyAutomaticAnalysisTrim(result: SetAnalysisResult): Float"))
@@ -55,8 +57,23 @@ class SetAnalysisArchitectureAuditTest {
                 worker.contains("cache.saveFailure(item.track.uri, item.fingerprint, reason)"))
         assertTrue("Every successful track result is persisted immediately",
             worker.contains("cache.saveLoudness(item.track.uri, item.fingerprint, result)"))
-        assertTrue("Batch work is unique and keeps an already-running request",
-            worker.contains("enqueueUniqueWork") && worker.contains("ExistingWorkPolicy.KEEP"))
+        assertTrue("Normal startup scans preserve active work while forced settings scans replace it",
+            worker.contains("ExistingWorkPolicy.KEEP") &&
+                worker.contains("ExistingWorkPolicy.REPLACE") &&
+                worker.contains("KEY_FORCE_REANALYSIS") &&
+                worker.contains("forceReanalysis = forceReanalysis"))
+        val viewModel = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt").readText()
+        val settings = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/SettingsScreen.kt").readText()
+        assertTrue("Startup analysis begins only after the permission-gated library load completes",
+            viewModel.contains("batchAnalysisController.startMissingOnlyAfterLibraryLoad(audioLibraryState)") &&
+                viewModel.contains("batchAnalysisController.startMissingOnlyAfterLibraryLoad(audioLibraryState)"))
+        assertTrue("Settings offers a full re-analysis rather than a missing-only start",
+            settings.contains("batchAnalysisController::forceReanalysis"))
+        assertTrue("Queued and running states are distinct and failures are not counted as successes",
+            batchController.contains("isQueued = queued") &&
+                batchController.contains("isRunning = running") &&
+                worker.contains("KEY_PROGRESS_SUCCEEDED") &&
+                worker.contains("KEY_PROGRESS_FAILED"))
         assertTrue("Settings observe batch state through the unique-work Flow",
             batchController.contains("getWorkInfosForUniqueWorkFlow"))
         assertTrue("App must include WorkManager", gradle.contains("libs.androidx.work.runtime.ktx"))

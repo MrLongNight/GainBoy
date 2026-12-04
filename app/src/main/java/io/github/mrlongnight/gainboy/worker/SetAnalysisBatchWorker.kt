@@ -37,6 +37,8 @@ class SetAnalysisBatchWorker(
 
     override suspend fun doWork(): Result {
         setForeground(createForegroundInfo("Bibliothek wird geprüft"))
+        setProgress(progressData(0, 0, 0, "Bibliothek wird geprüft", 0, phase = PHASE_CHECKING))
+        val forceReanalysis = inputData.getBoolean(KEY_FORCE_REANALYSIS, false)
         val hiddenUris = loadHiddenUris()
         val tracks = AudioLibraryRepository(applicationContext.contentResolver).loadTracks()
         val cache = AudioAnalysisCacheRepository(applicationContext)
@@ -68,16 +70,24 @@ class SetAnalysisBatchWorker(
             }
         }
 
-        val pending = PendingAnalysisPolicy.pendingTracks(candidates, cacheEntries)
-            .mapNotNull { pendingTrackByUri[it.uri] }
+        val pending = PendingAnalysisPolicy.pendingTracks(
+            candidates,
+            cacheEntries,
+            forceReanalysis = forceReanalysis
+        ).mapNotNull { pendingTrackByUri[it.uri] }
         val total = pending.size
         if (total == 0) {
-            val progress = progressData(0, 0, 100, "Alle Sets analysiert", 100)
+            val progress = progressData(
+                0, 0, 100, "Alle Sets aktuell", 100,
+                phase = PHASE_COMPLETE
+            )
             setProgress(progress)
             return Result.success(progress)
         }
 
         var completed = 0
+        var succeeded = 0
+        var failed = 0
         for (item in pending) {
             currentCoroutineContext().ensureActive()
             setForeground(createForegroundInfo("${item.track.title} (${completed + 1}/$total)"))
@@ -92,7 +102,10 @@ class SetAnalysisBatchWorker(
                             total,
                             overallPercent,
                             item.track.title,
-                            trackPercent
+                            trackPercent,
+                            succeeded = succeeded,
+                            failed = failed,
+                            phase = PHASE_RUNNING
                         )
                     )
                 }
@@ -101,18 +114,14 @@ class SetAnalysisBatchWorker(
                     item.track.uri
                 )
                 if (currentFingerprint == item.fingerprint) {
-                    try {
-                        cache.saveLoudness(item.track.uri, item.fingerprint, result)
-                        AnalysisFailureStore.clear(applicationContext, item.track.uri)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        // A failed cache write leaves this title pending for the next batch.
-                    }
+                    cache.saveLoudness(item.track.uri, item.fingerprint, result)
+                    AnalysisFailureStore.clear(applicationContext, item.track.uri)
+                    succeeded++
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
+                failed++
                 val reason = failure.message?.take(MAX_FAILURE_MESSAGE_LENGTH)
                     ?: failure.javaClass.simpleName
                 val currentFingerprint = MediaStoreAudioFingerprintReader.read(
@@ -137,12 +146,22 @@ class SetAnalysisBatchWorker(
                 total,
                 (completed * 100 / total).coerceIn(0, 100),
                 item.track.title,
-                100
+                100,
+                succeeded = succeeded,
+                failed = failed,
+                phase = PHASE_RUNNING
             )
             setProgress(progress)
         }
 
-        return Result.success(progressData(completed, total, 100, pending.last().track.title, 100))
+        val terminalPhase = if (failed > 0) PHASE_PARTIAL else PHASE_COMPLETE
+        val finalProgress = progressData(
+            completed, total, 100, pending.last().track.title, 100,
+            succeeded = succeeded,
+            failed = failed,
+            phase = terminalPhase
+        )
+        return if (failed == total) Result.failure(finalProgress) else Result.success(finalProgress)
     }
 
     private suspend fun loadHiddenUris(): Set<String> {
@@ -159,13 +178,19 @@ class SetAnalysisBatchWorker(
         total: Int,
         percent: Int,
         title: String,
-        trackPercent: Int
+        trackPercent: Int,
+        succeeded: Int = 0,
+        failed: Int = 0,
+        phase: String = PHASE_RUNNING
     ) = workDataOf(
         KEY_PROGRESS_COMPLETED to completed,
         KEY_PROGRESS_TOTAL to total,
         KEY_PROGRESS_PERCENT to percent,
         KEY_PROGRESS_TITLE to title,
-        KEY_PROGRESS_TRACK_PERCENT to trackPercent
+        KEY_PROGRESS_TRACK_PERCENT to trackPercent,
+        KEY_PROGRESS_SUCCEEDED to succeeded,
+        KEY_PROGRESS_FAILED to failed,
+        KEY_PROGRESS_PHASE to phase
     )
 
     private fun createForegroundInfo(contentText: String): ForegroundInfo {
@@ -212,6 +237,16 @@ class SetAnalysisBatchWorker(
         const val KEY_PROGRESS_PERCENT = "batch_progress_percent"
         const val KEY_PROGRESS_TITLE = "batch_progress_title"
         const val KEY_PROGRESS_TRACK_PERCENT = "batch_progress_track_percent"
+        const val KEY_PROGRESS_SUCCEEDED = "batch_progress_succeeded"
+        const val KEY_PROGRESS_FAILED = "batch_progress_failed"
+        const val KEY_PROGRESS_PHASE = "batch_progress_phase"
+        const val KEY_FORCE_REANALYSIS = "force_reanalysis"
+
+        private const val PHASE_CHECKING = "checking"
+        private const val PHASE_RUNNING = "running"
+        private const val PHASE_COMPLETE = "complete"
+        private const val PHASE_PARTIAL = "partial"
+        private const val PHASE_FAILED = "failed"
 
         // Short tracks are songs rather than long-form DJ sets; exclude them from the batch.
 
@@ -221,13 +256,23 @@ class SetAnalysisBatchWorker(
     }
 }
 
-/** KEEP prevents repeated taps from enqueuing overlapping full-library scans. */
+/** Unique work prevents overlapping scans; explicit full scans replace a previous batch. */
 object SetAnalysisBatchWork {
-    fun enqueue(context: Context) {
-        val request = OneTimeWorkRequestBuilder<SetAnalysisBatchWorker>().build()
+    fun enqueueMissing(context: Context) {
+        enqueue(context, forceReanalysis = false)
+    }
+
+    fun enqueueFullReanalysis(context: Context) {
+        enqueue(context, forceReanalysis = true)
+    }
+
+    private fun enqueue(context: Context, forceReanalysis: Boolean) {
+        val request = OneTimeWorkRequestBuilder<SetAnalysisBatchWorker>()
+            .setInputData(workDataOf(SetAnalysisBatchWorker.KEY_FORCE_REANALYSIS to forceReanalysis))
+            .build()
         WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
             SetAnalysisBatchWorker.UNIQUE_WORK_NAME,
-            ExistingWorkPolicy.KEEP,
+            if (forceReanalysis) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
             request
         )
     }

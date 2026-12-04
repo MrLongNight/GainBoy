@@ -23,9 +23,9 @@ internal class PendingAnalysisBannerController(
     init {
         scope.launch {
             combine(libraryState, playerState, batchState) { library, player, batch ->
-                Triple(library, player.hasAudioPermission, batch.isRunning)
-            }.collectLatest { (library, hasPermission, batchRunning) ->
-                if (!hasPermission || !library.loaded || library.loading || batchRunning) {
+                Triple(library, player.hasAudioPermission, batch.isActive)
+            }.collectLatest { (library, hasPermission, batchActive) ->
+                if (!hasPermission || !library.loaded || library.loading || batchActive) {
                     onPendingCount(null)
                     return@collectLatest
                 }

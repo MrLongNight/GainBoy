@@ -203,6 +203,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(hasAudioPermission = granted) }
         if (granted) {
             audioLibraryController.refresh()
+            batchAnalysisController.startMissingOnlyAfterLibraryLoad(audioLibraryState)
         }
     }
     fun onNotificationPermissionRequestResolved() {
@@ -221,6 +222,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(hasAudioPermission = granted) }
         if (granted) {
             audioLibraryController.refresh()
+            batchAnalysisController.startMissingOnlyAfterLibraryLoad(audioLibraryState)
         }
     }
     fun refreshAudioLibrary() = audioLibraryController.refresh()
