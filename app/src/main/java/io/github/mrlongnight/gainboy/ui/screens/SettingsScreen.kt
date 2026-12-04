@@ -40,6 +40,7 @@ import io.github.mrlongnight.gainboy.ui.controls.DynamicBalancerPanel
 import io.github.mrlongnight.gainboy.ui.controls.GainBoySlider
 import io.github.mrlongnight.gainboy.ui.controls.LookaheadLimiterPanel
 import io.github.mrlongnight.gainboy.ui.controls.PresetBar
+import io.github.mrlongnight.gainboy.ui.controls.PipelineLogExportPanel
 import io.github.mrlongnight.gainboy.ui.controls.PrecisionSlider
 import io.github.mrlongnight.gainboy.ui.controls.SidechainAgcPanel
 import io.github.mrlongnight.gainboy.ui.controls.StaticEqPanel
@@ -264,6 +265,13 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                 "Experimentell – funktioniert nicht bei jedem Gerät/jeder App",
                 color = GainBoyColors.Muted
             )
+        }
+
+        SettingsSection(
+            title = "PIPELINE-LOG",
+            summary = "Analyse- und Wiedergabeprotokoll teilen"
+        ) {
+            PipelineLogExportPanel()
         }
 
         SettingsSection(

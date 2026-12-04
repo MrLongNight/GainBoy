@@ -77,6 +77,7 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/CommonControls.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/RetroControls.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/AppearanceSettingsPanel.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/PipelineLogExportPanel.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/DynamicBalancerPanel.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/LookaheadLimiterPanel.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/PresetBar.kt`

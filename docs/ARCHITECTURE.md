@@ -174,6 +174,7 @@ GainBoy trennt zwei Metering-Pfade, damit hochfrequente Audio-Telemetrie nicht d
 Es werden keine vollständigen PCM-Dateien oder Audio-Rohdaten als Analyse-Cache persistiert.
 
 ## Pipeline-Protokoll
+- Der SYSTEM-Tab exportiert aktuelle und vorherige Logdatei chronologisch als eine Cache-Textdatei. `FileProvider` teilt nur den dedizierten `cache/pipeline-logs/`-Pfad über `ACTION_SEND` und temporäre Lese-Berechtigung; der Logtext wird nicht als Intent-Extra übertragen.
 
 - `PipelineLog` nimmt Ereignisse ausschließlich außerhalb des Audio-Threads entgegen und schreibt sie über genau einen Hintergrund-Writer.
 - `PipelineLogStore` kapselt UTF-8-Formatierung und Rotation ohne Android-Abhängigkeit, damit die Dateilogik mit JVM-Tests geprüft werden kann.

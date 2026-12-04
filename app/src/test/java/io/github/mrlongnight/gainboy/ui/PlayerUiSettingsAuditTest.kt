@@ -117,6 +117,16 @@ class PlayerUiSettingsAuditTest {
                 settings.contains("SidechainAgcPanel(state, viewModel)"))
     }
 
+    @Test
+    fun pipelineLogExportIsAvailableOnTheSystemTab() {
+        val settings = source(projectRoot(), "ui/screens/SettingsScreen.kt")
+
+        assertTrue("The system tab exposes the pipeline log export control",
+            settings.contains("if (selectedTab == SettingsTab.SYSTEM)") &&
+                settings.contains("title = \"PIPELINE-LOG\"") &&
+                settings.contains("PipelineLogExportPanel()"))
+    }
+
     private fun source(root: File, path: String): String =
         File(root, "app/src/main/java/io/github/mrlongnight/gainboy/$path").readText()
 

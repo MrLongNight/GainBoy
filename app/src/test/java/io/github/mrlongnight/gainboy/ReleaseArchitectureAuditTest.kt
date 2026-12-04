@@ -114,6 +114,32 @@ class ReleaseArchitectureAuditTest {
             service.contains("ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE"))
     }
 
+    @Test
+    fun pipelineLogUsesARestrictedFileProviderAndUriOnlyShareIntent() {
+        val root = projectRoot()
+        val manifest = File(root, "app/src/main/AndroidManifest.xml").readText()
+        val paths = File(root, "app/src/main/res/xml/file_paths.xml").readText()
+        val panel = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/PipelineLogExportPanel.kt").readText()
+        val log = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/PipelineLog.kt").readText()
+
+        assertTrue("The FileProvider is private and grants temporary read access",
+            manifest.contains("androidx.core.content.FileProvider") &&
+                manifest.contains("\${applicationId}.fileprovider") &&
+                manifest.contains("android:exported=\"false\"") &&
+                manifest.contains("android:grantUriPermissions=\"true\""))
+        assertTrue("Only the dedicated pipeline export cache directory is shared",
+            paths.contains("cache-path") && paths.contains("path=\"pipeline-logs/\""))
+        assertTrue("The share action carries a stream URI and no text payload",
+            panel.contains("Intent.ACTION_SEND") &&
+                panel.contains("Intent.EXTRA_STREAM") &&
+                panel.contains("FLAG_GRANT_READ_URI_PERMISSION") &&
+                !panel.contains("Intent.EXTRA_TEXT"))
+        assertTrue("Export waits behind queued log writes and merges the rotated files",
+            log.contains("writer.submit(Callable<File>") &&
+                log.contains("logs.forEachIndexed") &&
+                log.contains("file.inputStream().buffered()"))
+    }
+
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
         while (!File(current, "settings.gradle.kts").isFile && current.parentFile != null) {
