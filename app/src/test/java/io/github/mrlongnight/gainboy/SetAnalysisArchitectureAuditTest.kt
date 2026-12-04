@@ -22,7 +22,9 @@ class SetAnalysisArchitectureAuditTest {
                 analysisController.contains("audioCache.loudnessEntry(uri)") &&
                 !analysisController.contains("SetAudioAnalyzer().analyze"))
         assertTrue("Manual set-analysis UI and ViewModel action must be removed",
-            !screen.contains("SET ANALYSIEREN") && !viewModel.contains("fun analyzeCurrentSet()"))
+            !screen.contains("SET ANALYSIEREN") &&
+                !screen.contains("batchAnalysisController::start") &&
+                !viewModel.contains("fun analyzeCurrentSet()"))
         assertTrue("Cached results apply the static trim automatically",
             viewModel.contains("result?.let(::applyAutomaticAnalysisTrim)") &&
                 viewModel.contains("private fun applyAutomaticAnalysisTrim(result: SetAnalysisResult): Float"))
