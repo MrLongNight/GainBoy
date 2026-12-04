@@ -50,7 +50,7 @@ import kotlinx.coroutines.launch
     private val _meteringState = MutableStateFlow<DspMetering>(DspMetering.EMPTY)
     val meteringState: StateFlow<DspMetering> = _meteringState.asStateFlow()
     private var automaticTrimState = AutomaticTrimState()
-    private val pipelinePlaybackLogger = PlaybackPipelineLogger { event -> io.github.mrlongnight.gainboy.data.PipelineLog.record(application, event) }
+    private val pipelinePlaybackLogger = PlaybackPipelineLogger(writeEvent = { event -> io.github.mrlongnight.gainboy.data.PipelineLog.record(application, event) })
     private val setAnalysisController = SetAnalysisController(application, viewModelScope) { trackUri, _, result ->
         pipelinePlaybackLogger.onTrackAnalysis(trackUri?.toString(), result)
         val trimDb = result?.let(::applyAutomaticAnalysisTrim) ?: 0f

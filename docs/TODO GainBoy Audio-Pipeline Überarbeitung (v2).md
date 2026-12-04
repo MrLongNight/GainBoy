@@ -27,10 +27,11 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `935c84b` | [#506](https://github.com/MrLongNight/GainBoy/actions/runs/47443517980) | `IN_PROGRESS` | Playback-Ereignisse, Trim-/Pre-Gain-Wechsel und 1-Hz-Limiter-Sampling. |
-| `0c2afd1` | [#507](https://github.com/MrLongNight/GainBoy/actions/runs/47444053777) | `IN_PROGRESS` | Pipeline-Log-Export im SYSTEM-Tab mit eingeschränktem FileProvider. |
+| `935c84b` | [#506](https://github.com/MrLongNight/GainBoy/actions/runs/47443517980) | `FAILURE` | Playback-Logger-Konstruktorbindung fehlerhaft; expliziter `writeEvent`-Parameter erforderlich. |
+| `0c2afd1` | [#507](https://github.com/MrLongNight/GainBoy/actions/runs/47444053777) | `IN_PROGRESS` | Logfile-Export; Commit enthält den in #506 gefundenen Logger-Kompilierfehler. |
+| `bd11062` | [#508](https://github.com/MrLongNight/GainBoy/actions/runs/47444137975) | `IN_PROGRESS` | CI-Tabellenpflege; gleicher Basisstand mit Logger-Kompilierfehler. |
 
-#501–#505 wurden mit `SUCCESS` abgeschlossen und daher aus der offenen Tabelle entfernt. Die vorherigen Audit-Fehler #498/#499 sind mit #500 (SUCCESS) verifiziert behoben.
+#501–#505 wurden mit `SUCCESS` abgeschlossen. #506 deckte einen Kotlin-Kompilierfehler im Playback-Logger-Konstruktor auf; der Fix wird mit expliziter benannter Parameterbindung und Audit umgesetzt. Die früheren Audit-Fehler #498/#499 sind mit #500 (SUCCESS) verifiziert behoben.
 
 **Pflege-Regeln:**
 - Direkt nach einem Commit den zugehörigen Run in diese Tabelle aufnehmen, sobald GitHub eine Run-ID liefert. Danach sofort weiterarbeiten.

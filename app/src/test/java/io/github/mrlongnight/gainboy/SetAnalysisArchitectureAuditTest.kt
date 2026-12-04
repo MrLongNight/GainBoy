@@ -178,6 +178,18 @@ class SetAnalysisArchitectureAuditTest {
             !chain.contains("PipelineLog") && !chain.contains("PlaybackPipelineLogger"))
     }
 
+    @Test
+    fun playbackLoggerUsesTheExplicitEventWriterConstructorParameter() {
+        val root = projectRoot()
+        val viewModel = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt").readText()
+        val logger = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlaybackPipelineLogger.kt").readText()
+
+        assertTrue("The event writer must be bound by name so a trailing lambda cannot bind to the clock",
+            viewModel.contains("PlaybackPipelineLogger(writeEvent = { event ->") &&
+                logger.contains("private val writeEvent: (String) -> Unit") &&
+                logger.contains("private val elapsedRealtimeMs: () -> Long"))
+    }
+
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
         while (!File(current, "settings.gradle.kts").isFile && current.parentFile != null) {
