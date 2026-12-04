@@ -1,77 +1,92 @@
-# GainBoy – Gerätevalidierung
+# GainBoy – Persönlicher Gerätetest
 
-Diese Checkliste deckt Verhalten ab, das sich nicht zuverlässig durch JVM-Tests oder Android CI beweisen lässt. Nur Tests mit realem Gerät bzw. tatsächlich verbundenem Audioausgabegerät als bestanden markieren.
+Diese Checkliste ist für die aktuelle private Nutzung gedacht. Ziel ist nicht eine allgemeine Android- oder Play-Store-Freigabe, sondern ein verlässlicher Alltagstest auf dem eigenen Gerät.
 
-## Testprotokoll
+## Aktuelles Test-Setup
 
-Vor dem Test dokumentieren:
+- **Smartphone:** Nubia (genaues Modell bei Gelegenheit ergänzen)
+- **Kopfhörer:** JBL kabelgebundene In-Ears
+- **Audioverbindung:** 3,5-mm-Klinke oder Adapter – tatsächlich verwendeten Anschluss eintragen
+- **Weitere Geräte:** aktuell nicht erforderlich
 
-- GainBoy-Commit / APK-Version
-- Gerätemodell und Hersteller
-- Android-Version und API-Level
-- Audioausgabe (Kabel, USB-DAC, Bluetooth oder Gerätespeaker)
-- Testdatum
-- Ergebnis: `PASS`, `FAIL` oder `NOT VERIFIED`
-- Bei Fehlern: Reproduktionsschritte, Logcat-Auszug und Audio-/Screen-Aufzeichnung, soweit verfügbar
+Andere Hersteller, Bluetooth, USB-DACs, Tablets und zusätzliche Android-Versionen müssen derzeit nicht getestet werden.
 
-Fehlt ein geeignetes Gerät oder ein Audioausgabegerät, Ergebnis `NOT VERIFIED`; keine Annahmen als Testergebnis eintragen.
+## 1. Pflicht: kurzer Alltagstest
 
-## Playback und Medien-Session
+Diese Punkte nach einer neuen Version einmal durchführen. Die Schritte sind bewusst ohne zusätzliche Messgeräte oder Entwicklerwerkzeuge gehalten.
 
-- [👍] Start, Pause, Resume und Trackwechsel über die App-Oberfläche.
-- [👍] Wiedergabe mit gesperrtem Display und im Hintergrund fortsetzen.
-- [👍] System-Medienbenachrichtigung und externe Media-Session-Controls testen.
-- [ ] App während aktiver Wiedergabe aus Recents entfernen; Wiedergabe muss gemäß Service-Design weiterlaufen.
-- [ ] App entfernen, während der Player idle ist; kein verwaister Idle-Service darf zurückbleiben.
-- [ ] Lange Sets seeken: Anfang, Mitte, Ende und wiederholte schnelle Seek-Bewegungen.
-- [ ] Trackwechsel und Seek dürfen keine Knackser, unerwarteten Stillephasen oder hängende Wiedergabe erzeugen.
+### Wiedergabe
 
-## Audio-Routing und Fokus
+- [ ] **Start und Pause:** Einen Titel starten, pausieren und fortsetzen. Die Wiedergabe muss jeweils direkt reagieren.
+- [ ] **Titelwechsel:** Zwischen mindestens zwei Titeln wechseln. Der neue Titel muss starten und die Anzeige muss zum abgespielten Titel passen.
+- [ ] **Hintergrundbetrieb:** Wiedergabe starten, GainBoy verlassen und das Display sperren. Die Musik muss weiterlaufen. Danach zurück zur App wechseln.
+- [ ] **Mediensteuerung:** Während der Wiedergabe die Android-Medienbenachrichtigung bzw. Sperrbildschirm-Steuerung verwenden. Pause und Fortsetzen müssen funktionieren.
+- [ ] **Springen im Set:** Bei einem längeren Titel an den Anfang, ungefähr in die Mitte und nahe ans Ende springen. Die Wiedergabe muss an der gewählten Stelle weitergehen.
+- [ ] **Kopfhörer abziehen:** Während der Wiedergabe die JBL-In-Ears abziehen. GainBoy soll die Wiedergabe pausieren. In-Ears wieder einstecken und die Wiedergabe manuell fortsetzen.
 
-- [ ] Kabelgebundene Kopfhörer während Playback abziehen; Audio muss gemäß Audio-Becoming-Noisy-Policy pausieren.
-- [ ] Bluetooth-/USB-Audio verbinden und trennen; Route-Wechsel und Wiederaufnahme prüfen.
-- [ ] Audio-Fokus-Verlust und -Rückgabe durch eine andere App prüfen.
-- [ ] Verhalten mit Mono- und Stereo-Ausgabe prüfen, soweit die Geräte dies unterstützen.
+### Klang und Bedienung
 
-## DSP und Ausgabepegel
+- [ ] **Normaler Klang:** Ein bekanntes Set einige Minuten hören. Auf Aussetzer, Knackser, unerwartete Lautstärkesprünge oder Verzerrungen achten.
+- [ ] **Lautstärke:** Die Lautstärke am Nubia verändern. Sie muss sich nachvollziehbar und ohne plötzliche Pegelsprünge ändern.
+- [ ] **Einstellungen:** Eine harmlose Einstellung ändern, GainBoy vollständig schließen und erneut öffnen. Die Einstellung muss erhalten bleiben.
 
-- [ ] Standardkette mit repräsentativem Material und bekannten Pegeln abhören.
-- [ ] Gespeicherten Track-Trim beim Trackstart und Trackwechsel prüfen.
-- [ ] Lookahead-Limiter mit Material nahe dem eingestellten Peak-Limit prüfen.
-- [ ] Master-Bypass gegen unbearbeitetes Eingangsmaterial vergleichen; Pegel und Sample-Integrität mit geeignetem Testaufbau verifizieren.
-- [ ] Advanced-DSP startet deaktiviert; EQ, Dynamic Balancer und Sidechain AGC einzeln aktivieren/deaktivieren.
-- [ ] Kalibrierungstöne: alle Referenzfrequenzen, Lautstärke und Stop-Verhalten prüfen.
-- [ ] Keine Übersteuerung oder unerwarteten Pegelsprünge beim Ändern der DSP-Settings.
+### Bibliothek und Analyse
 
-## Bibliothek und vollständige Set-Analyse
+- [ ] **Musikbibliothek:** Prüfen, ob die eigenen Audiodateien angezeigt und abgespielt werden können.
+- [ ] **Medienberechtigung:** Falls Android nach Zugriff auf Musik fragt, Zugriff erlauben. Die Bibliothek muss anschließend geladen werden.
+- [ ] **Set-Analyse:** Ein längeres Set einmal analysieren lassen. Warten, bis die Analyse abgeschlossen ist; die App darf dabei nicht abstürzen oder die Wiedergabe anderer Titel dauerhaft blockieren.
 
-- [👍] Medienberechtigung erteilen, verweigern und später erneut erteilen; Playback und UI dürfen nicht abstürzen.
-- [ ] Bibliothek nach Medienänderung aktualisieren.
-- [ ] Eine kurze Datei und ein langes DJ-Set vollständig analysieren; Dauer und Fortschritt plausibilisieren.
-- [ ] Bereits analysierte unveränderte Datei erneut prüfen; Cache-Hit erwarten.
-- [ ] Quelldatei ersetzen/ändern; Fingerprint muss den alten Cache ungültig machen.
-- [ ] Batch-Analyse abbrechen und neu starten; bereits gespeicherte Ergebnisse müssen erhalten bleiben.
-- [ ] Nicht unterstütztes oder beschädigtes Audio testen; Fehlerstatus anzeigen, Playback anderer Titel muss weiter funktionieren.
-- [ ] App-/Prozess-Neustart während bzw. nach WorkManager-Aufgaben prüfen.
+## 2. Optional: nur testen, wenn du die Funktion nutzt
 
-## System Boost (experimentell)
+Diese Punkte sind keine Voraussetzung für die normale private Nutzung. Nicht verwendete Funktionen können einfach übersprungen werden.
 
-- [ ] Dienst nur nach expliziter Nutzeraktivierung starten.
-- [ ] Verhalten mit unterstützten und nicht unterstützten Audioausgängen prüfen.
-- [ ] Prüfen, dass der Effekt gemäß Policy pausiert/deaktiviert wird, wenn GainBoy selbst spielt.
-- [ ] Deaktivieren, Kabel abziehen und Service-Neustart testen; kein globaler Effekt darf ungewollt aktiv bleiben.
-- [ ] Hersteller- und Android-Version-spezifische Einschränkungen protokollieren.
+### Erweiterter DSP
 
-## Persistenz und Release
+- [ ] Advanced-DSP einschalten und zunächst nur eine Funktion verändern, z. B. EQ.
+- [ ] Klangänderung bei geringer Lautstärke prüfen und anschließend wieder ausschalten.
+- [ ] Dynamic Balancer und Sidechain AGC nur dann separat testen, wenn du sie tatsächlich verwenden möchtest.
+- [ ] Prüfen, dass das Ausschalten von Advanced-DSP wieder zum normalen Klang zurückführt.
 
-- [ ] DSP-Presets, DSP-Settings und Appearance nach App-Neustart wiederherstellen.
-- [ ] Cache-Verlust darf gespeicherte Nutzer-Einstellungen nicht löschen.
-- [ ] Release-APK minifiziert installieren und die Kernpfade erneut testen.
-- [ ] Vor Play-Release die `specialUse` Foreground-Service-Deklaration und den beschriebenen Zweck in der Play Console prüfen.
+### Kalibrierung
 
-## Abschlusskriterien
+- [ ] Einen Kalibrierungston starten, anhören und wieder stoppen.
+- [ ] Prüfen, dass nach dem Stoppen kein Ton weiterläuft.
+- Weitere Referenzfrequenzen nur prüfen, wenn du die Kalibrierungsfunktion verwenden möchtest.
 
-- Keine offenen `FAIL`-Ergebnisse in den freigaberelevanten Kernpfaden.
-- Alle nicht ausgeführten Prüfungen bleiben explizit `NOT VERIFIED`.
-- Gerät, Android-Version, Audioausgabe und Commit sind dem Testergebnis zugeordnet.
-- CI, JVM-Tests, Android Lint und physische Gerätevalidierung werden getrennt ausgewiesen.
+### System Boost
+
+- [ ] Nur testen, wenn System Boost bewusst aktiviert und verwendet wird.
+- [ ] Prüfen, ob der Effekt bei angeschlossenen In-Ears aktiv ist und bei laufender GainBoy-Wiedergabe entsprechend der App-Logik deaktiviert wird.
+- [ ] Nach dem Ausschalten der Funktion darf kein hörbarer Boost aktiv bleiben.
+
+## 3. Später: erst bei konkreter Veröffentlichungsentscheidung
+
+**Derzeit nicht durchführen.** Diese Punkte verursachen für die private Nutzung keinen sinnvollen Mehrwert und werden erst relevant, wenn eine Veröffentlichung tatsächlich geplant ist.
+
+- Play-Store- und Foreground-Service-Deklarationen, insbesondere `specialUse`.
+- Release-Signierung, minifizierte Release-APK und Installationsprüfung.
+- Kompatibilitätstests auf zusätzlichen Herstellern, Android-Versionen und Geräten.
+- Bluetooth-, USB-DAC-, Mono- und weitere Audio-Routing-Matrix.
+- Umfangreiche Fehler-, Cache-Invalidierungs-, Abbruch- und Wiederanlauftests der Batch-Analyse.
+- Formale Audio-Messungen von Limiter, Sample-Integrität und Master-Bypass mit externem Messaufbau.
+
+Diese Liste ist kein Versprechen, dass die App auf anderen Geräten funktioniert. Sie hält lediglich fest, was vor einer möglichen Veröffentlichung zusätzlich geprüft werden müsste.
+
+## Einfaches Testergebnis
+
+Für den normalen Alltagstest reicht eine kurze Notiz. Ein kompliziertes Testprotokoll ist nicht nötig.
+
+| Angabe | Eintrag |
+|---|---|
+| GainBoy-Version / Commit | |
+| Nubia-Modell | |
+| Android-Version | |
+| Testdatum | |
+| Ergebnis | `PASS` / `FAIL` |
+| Auffälligkeiten | |
+
+- **PASS:** Alle Pflichtpunkte funktionieren; keine störenden Audiofehler.
+- **FAIL:** Ein Pflichtpunkt funktioniert nicht oder es treten hörbare Aussetzer, Knackser, Abstürze oder unerwartete Lautstärkesprünge auf.
+- **Nicht getestet:** Optionale Funktionen einfach offen lassen. Sie verhindern keinen PASS für den normalen Alltagstest.
+
+Bei einem Fehler reichen zunächst die betroffene Funktion, die Schritte zum Nachstellen und eine kurze Beschreibung. Logcat, Audioaufnahmen und Entwicklerwerkzeuge sind erst nötig, wenn ein Fehler anders nicht eingegrenzt werden kann.
