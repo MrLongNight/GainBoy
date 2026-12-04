@@ -25,16 +25,6 @@
   "platformAutomerge": false,
   "packageRules": [
     {
-      "description": "Auto-merge stable minor and patch updates after the full CI workflow passes.",
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "matchCurrentVersion": "!/^0/",
-      "automerge": true,
-      "automergeType": "pr"
-    },
-    {
       "description": "Group GitHub Actions updates; auto-merge non-major tag and digest updates after CI.",
       "matchManagers": [
         "github-actions"
@@ -82,5 +72,6 @@
       ],
       "automerge": false
     }
-  ]
+  ],
+  "automerge": false
 }
