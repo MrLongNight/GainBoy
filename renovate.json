@@ -21,7 +21,7 @@
   "semanticCommits": "enabled",
   "pinDigests": true,
   "minimumReleaseAge": "3 days",
-  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "minimumReleaseAgeBehaviour": "timestamp-required",
   "platformAutomerge": false,
   "packageRules": [
     {

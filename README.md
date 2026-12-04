@@ -6,8 +6,8 @@ GainBoy is a local-first Android audio player for long-form DJ sets. It combines
 |---|---|
 | Application ID | `io.github.mrlongnight.gainboy` |
 | Minimum Android version | Android 8.0 (API 26) |
-| Compile / target SDK | 36 / 36 |
-| Java toolchain | JDK 17 |
+| Compile / target SDK | 37.1 / 36 |
+| Build JDK | JDK 25 (bytecode target 17) |
 | Current version name | `0.1.0` |
 
 ## Product capabilities
@@ -45,7 +45,7 @@ The app has two main destinations: Player and Settings. Settings are opened from
 
 ## Build and verification
 
-Requirements: JDK 17 and an installed Android SDK.
+Requirements: JDK 25 and an installed Android SDK.
 
 Run the blocking checks locally:
 
@@ -84,7 +84,7 @@ Release builds enable code minification and resource shrinking.
 
 ## CI artifacts
 
-The `Android CI` workflow runs on pushes to `main`, pull requests and manual dispatch. It uses JDK 17 and uploads:
+The `Android CI` workflow runs on pushes to `main`, pull requests and manual dispatch. It uses JDK 25 for Gradle/AGP; application bytecode remains targeted to Java 17. It uploads:
 
 - Debug APK when all preceding blocking steps succeed.
 - Release APK when a release APK is produced.
