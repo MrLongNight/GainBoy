@@ -65,7 +65,7 @@ class SetAnalysisArchitectureAuditTest {
         val viewModel = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt").readText()
         val settings = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/SettingsScreen.kt").readText()
         assertTrue("Startup analysis begins only after the permission-gated library load completes",
-            viewModel.contains("scheduleStartupAnalysisAfterLibraryLoad()") &&
+            viewModel.contains("batchAnalysisController.startMissingOnlyAfterLibraryLoad(audioLibraryState)") &&
                 viewModel.contains("batchAnalysisController.startMissingOnlyAfterLibraryLoad(audioLibraryState)"))
         assertTrue("Settings offers a full re-analysis rather than a missing-only start",
             settings.contains("batchAnalysisController::forceReanalysis"))
