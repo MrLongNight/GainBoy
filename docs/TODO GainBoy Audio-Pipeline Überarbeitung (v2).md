@@ -1,6 +1,6 @@
 # TODO: GainBoy Audio-Pipeline Überarbeitung (v2)
 
-*Revidierte Fassung für einen Coding Agent ohne Codeausführung (nur CI) · Basis: Commit 8893e2c (main) · Stand 04.12.2026*
+*Revidierte Fassung für einen Coding Agent ohne Codeausführung (nur CI) · Basis: Commit 383a52d (main) · Stand 05.12.2026*
 
 GainBoy macht genau eine Sache: automatische Pegelvereinheitlichung über Set-Analyse. Alles, was das nicht direkt unterstützt, wird entfernt. Waveform, Level Meter, System Boost und Limiter bleiben. Solange dieses Dokument offen ist, hat es Vorrang vor den Invarianten in `AGENTS.md` zu Master-Bypass, Advanced-DSP und DSP-Reihenfolge (siehe 0.1).
 
@@ -23,21 +23,26 @@ GainBoy macht genau eine Sache: automatische Pegelvereinheitlichung über Set-An
 
 ### CI-Laufstatus
 
-Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchstens drei Zeilen dürfen den Status `QUEUED`, `IN_PROGRESS` oder `FAILURE` haben.
+Stand: **05.12.2026**, geprüft gegen GitHub Actions für `main` (Branch-HEAD `383a52d`).
+
+Aktuell sind keine offenen, laufenden oder unbestätigten CI-Fehler in der Tabelle. Der neueste Lauf #548 ist für den aktuellen `main`-SHA erfolgreich. Die fehlgeschlagenen Läufe #544–#547 sind durch den erfolgreichen Folge-Lauf #548 auf dem aktuellen Stand abgelöst.
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `9df8211` → aktueller Fix | [#544 FAILURE](https://github.com/MrLongNight/GainBoy/actions/runs/47553053508) → CI-Fix ausstehend | `FAILURE` | Vier Processor-Tests und `DspEngineBridgeTest` zeigen, dass `DspChain.configure()` vor dem Bridge-Sync einen veralteten Gain initialisiert. Fix: Bridge-Snapshot vor Format-Konfiguration anhängen. Zusätzlich ein einzelner Fehler im nebenläufigen Metering-Seqlock-Test; als möglicher Race/Flake separat beobachten, nicht durch Toleranzänderung kaschieren. |
-| `28dcece` → `208d3b7` | [#542 FAILURE](https://github.com/MrLongNight/GainBoy/actions/runs/47552764267) → [#545](https://github.com/MrLongNight/GainBoy/actions/runs/47553111748) / [#546](https://github.com/MrLongNight/GainBoy/actions/runs/47553160798) | `IN_PROGRESS` | #542 wurde durch #543 SUCCESS (PCM-Testkorrektur) abgelöst; die späteren Dokumentationsläufe #545/#546 waren beim letzten Abruf aktiv. |
-| `036635c` | [#547](https://github.com/MrLongNight/GainBoy/actions/runs/47553380691) | `IN_PROGRESS` | Nutzeränderung am CI-Workflow: Unit-Tests werden anhand geänderter Dateien bedingt ausgeführt. Workflow-Validierung läuft. |
+| – | – | – | Keine offenen CI-Läufe oder unbestätigten CI-Fehler. |
 
-Zuletzt erfolgreich: #543 (`06aeb42`), #540 (`db3f135`), #536 (`1be5816`) und #535 (`5d2deda`). #543 bestätigt den Fix der vier PCM-Adapter-Tests aus #541/#542. #540 bestätigt die Audit-Korrekturen für Phase 3.C/3.D und die GainPolicy-Einführung.
+Zuletzt erfolgreich: [#548](https://github.com/MrLongNight/GainBoy/actions/runs/47553583841) (`383a52d`, aktueller `main`-HEAD), [#543](https://github.com/MrLongNight/GainBoy/actions/runs/47552851713) (`06aeb42`), [#540](https://github.com/MrLongNight/GainBoy/actions/runs/47544412017) (`db3f135`), [#536](https://github.com/MrLongNight/GainBoy/actions/runs/47542833623) (`1be5816`) und [#535](https://github.com/MrLongNight/GainBoy/actions/runs/47542774026) (`5d2deda`).
+
+**Letzte Fehler und Ablösung:**
+- #544 (`9df8211`), #545 (`208d3b7`) und #546 (`e5eaaee`) schlugen bei der Gain-Initialisierung bzw. einem einzelnen Seqlock-Test fehl. Der Korrekturstand wurde mit #548 SUCCESS bestätigt.
+- #547 (`036635c`) schlug nach der CI-Workflow-Änderung fehl. Der unmittelbar folgende Lauf #548 auf dem aktuellen `main`-HEAD ist SUCCESS.
+- #542 wurde bereits durch #543 SUCCESS abgelöst.
 
 **Pflege-Regeln:**
-- Direkt nach einem Commit den zugehörigen Run in diese Tabelle aufnehmen, sobald GitHub eine Run-ID liefert. Danach sofort weiterarbeiten.
+- Nach jedem Commit den zugehörigen Run in diese Tabelle aufnehmen, sobald GitHub eine Run-ID liefert.
 - Bei jedem weiteren Commit die Status aller in dieser Tabelle geführten Runs einmal abrufen und die Tabelle aktualisieren. Nicht pollen und nicht auf aktive Läufe warten.
 - Bei `FAILURE` den fehlgeschlagenen Job-Log lesen, die konkrete Ursache beheben und den Fix im unmittelbar nächsten passenden Commit aufnehmen. Audit-Tests niemals abschwächen, nur um CI grün zu bekommen.
-- Einen Fehler erst aus der offenen Tabelle entfernen, wenn ein nachfolgender CI-Lauf die Korrektur erfolgreich bestätigt. Den Fix-Commit beim Schließen in der Commit-Beschreibung oder im Task-Verlauf festhalten.
+- Einen Fehler erst aus der offenen Tabelle entfernen, wenn ein nachfolgender CI-Lauf die Korrektur erfolgreich bestätigt.
 - Abgeschlossene erfolgreiche oder durch einen verifizierten Fix abgelöste Läufe aus dieser Tabelle entfernen. Nie mehr als drei offene/aktive/fehlerhafte Läufe gleichzeitig in der Tabelle führen.
 
 ## B. Entscheidungen (Default, bis der Nutzer widerspricht)
