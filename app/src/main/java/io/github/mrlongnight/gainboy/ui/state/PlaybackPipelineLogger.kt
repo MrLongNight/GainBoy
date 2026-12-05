@@ -25,6 +25,7 @@ internal class PlaybackPipelineLogger(
     private var hasLoggedTrim = false
     private var limiterWindowStartMs: Long? = null
     private var maxLimiterReductionDb = 0f
+    private var lastLoggedLimiterReductionDb: Float? = null
 
     /** Called after the fingerprint-matched cache lookup, so the result belongs to this URI. */
     fun onTrackAnalysis(uri: String?, result: SetAnalysisResult?) {
@@ -93,7 +94,14 @@ internal class PlaybackPipelineLogger(
         }
         maxLimiterReductionDb = max(maxLimiterReductionDb, reduction)
         if (now - start >= LIMITER_SAMPLE_INTERVAL_MS) {
-            writeEvent("playback=limiter_reduction maxSinceLastSampleDb=" + decimal(maxLimiterReductionDb))
+            val previousLogged = lastLoggedLimiterReductionDb
+            if (maxLimiterReductionDb >= MIN_LOGGED_LIMITER_REDUCTION_DB &&
+                (previousLogged == null ||
+                    abs(maxLimiterReductionDb - previousLogged) >= LIMITER_CHANGE_EPSILON_DB)
+            ) {
+                writeEvent("playback=limiter_reduction maxSinceLastSampleDb=" + decimal(maxLimiterReductionDb))
+                lastLoggedLimiterReductionDb = maxLimiterReductionDb
+            }
             limiterWindowStartMs = now
             maxLimiterReductionDb = reduction
         }
@@ -102,6 +110,7 @@ internal class PlaybackPipelineLogger(
     private fun resetLimiterWindow() {
         limiterWindowStartMs = null
         maxLimiterReductionDb = 0f
+        lastLoggedLimiterReductionDb = null
     }
 
     private fun decimal(value: Float): String = String.format(Locale.US, "%.2f", value)
@@ -120,5 +129,7 @@ internal class PlaybackPipelineLogger(
         const val HASH_BYTES = 8
         const val DB_EPSILON = 0.01f
         const val LIMITER_SAMPLE_INTERVAL_MS = 1_000L
+        const val MIN_LOGGED_LIMITER_REDUCTION_DB = 0.10f
+        const val LIMITER_CHANGE_EPSILON_DB = 0.10f
     }
 }

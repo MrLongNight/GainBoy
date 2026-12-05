@@ -27,9 +27,7 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `1b3f77b` | [#511](https://github.com/MrLongNight/GainBoy/actions/runs/47448468686) | `IN_PROGRESS` | Non-blocking MediaCodec-Drain, zeitbasierter Idle-Abbruch, WorkManager-Progress-Throttling und synthetische Lautheits-Regressionstests. |
-
-#506–#508 waren Fehler auf älteren Commits vor dem Logger-Fix; #509 und der Main-Merge #510 haben diesen Fix mit `SUCCESS` bestätigt. Aktueller Performance-Commit: `1b3f77b`.
+#506–#508 waren Fehler auf älteren Commits vor dem Logger-Fix; #509 und der Main-Merge #510 haben diesen Fix mit `SUCCESS` bestätigt. Performance-Commit `1b3f77b` wurde im Main-CI-Lauf #513 mit `SUCCESS` bestätigt. Das bestätigt keine gemessene Geräte-Performance.
 
 **Pflege-Regeln:**
 - Direkt nach einem Commit den zugehörigen Run in diese Tabelle aufnehmen, sobald GitHub eine Run-ID liefert. Danach sofort weiterarbeiten.
@@ -63,7 +61,7 @@ Zuerst, damit Messdaten früh entstehen und der Nutzer parallel zum Aufräumen m
 
 - [x] **1.1 `PipelineLog`** (neu in `data/`, nie im Audio-Thread): ein einzelner Hintergrund-Writer. Rotation: zwei Dateien à max. 512 KB. Kopfzeile mit `BuildConfig.VERSION_NAME`/`VERSION_CODE`, Gerät, Android-Version. Reine Format-/Rotationslogik in eigener, testbarer Klasse.
 - [x] **1.2 Analyse-Log pro Set** (Worker/Analyzer): URI-Schema, Mime, Kanäle, Samplerate, Dauer, Dateigröße; Decodername und Hardware/Software; Wallzeit **und** CPU-Zeit; Echtzeitfaktor; Zeitanteile (Extractor-Read, Input-Wait, Output-Wait, Akkumulation) und Zahl der Timeouts; integrated LUFS mit relativem Gate −10 LU, −15 LU und ohne relatives Gate (alle aus demselben Histogramm in `LoudnessAccumulator.result()`, kein zweiter Decodelauf); Anteil der vom relativen Gate verworfenen Blöcke; max. Peak; berechneter Trim samt aktiver Grenze; Fehler mit Ursache. Neues Feld `SetAnalysisResult.diagnostics` (nur Laufzeit, nicht in Room). Zeit pro Puffer messen, nie pro Sample. Neue Logik in neue Dateien (Analyzer-Limit!).
-- [x] **1.3 Wiedergabe-Log:** Ereignisse bei Trackwechsel (URI-Hash, analysiert ja/nein) und Trim-Änderung (Ziel-Trim, Pre-Gain, Grenze); 1-Hz-Sample der Limiter-Reduktion (Maximum seit dem letzten Sample), nur während der Wiedergabe. Gesampelt im ViewModel-Polling, nicht im Audio-Thread. Ist Metering im Hintergrund inaktiv, nur Ereignisse loggen.
+- [x] **1.3 Wiedergabe-Log:** Ereignisse bei Trackwechsel (URI-Hash, analysiert ja/nein) und Trim-Änderung (Ziel-Trim, Pre-Gain, Grenze). Limiter-Reduktion wird im ViewModel-Polling höchstens 1-Hz geprüft; nur Werte ab 0,10 dB und Änderungen um mindestens 0,10 dB werden geschrieben. Nullwerte und unveränderte Dauerwerte werden unterdrückt. Kein Logging im Audio-Thread.
 - [x] **1.4 Export:** Button „Logfile exportieren“ im SYSTEM-Tab. Über `FileProvider` (Manifest-`<provider>` mit `exported=false`, `grantUriPermissions=true`, `res/xml/file_paths.xml`) und `ACTION_SEND` mit `FLAG_GRANT_READ_URI_PERMISSION`. Kein Log-Text im Intent (Binder-Limit).
 - [x] **1.5 Tests:** Rotation und Formatierung als JVM-Tests.
 

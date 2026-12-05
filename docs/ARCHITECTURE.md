@@ -182,7 +182,7 @@ Es werden keine vollständigen PCM-Dateien oder Audio-Rohdaten als Analyse-Cache
 - Der Log-Kopf enthält App-Version, Build-Nummer, Gerätemodell und Android-Version.
 - Beide WorkManager-Analysepfade protokollieren vollständige Diagnosewerte erfolgreicher Set-Analysen und bereinigte Fehlerursachen; die Trim-Grenze wird aus den aktuellen DSP-Einstellungen berechnet.
 - Der Reporter nutzt ausschließlich `PipelineLog.record()` außerhalb des Audio-Threads. Der Analyzer selbst schreibt keine Logs.
-- Trackwechsel und Cache-Verfügbarkeit werden im Analyse-Controller protokolliert. Der ViewModel-Polling-Pfad schreibt Trim/Pre-Gain/Gain-Grenze bei Änderungen und höchstens einmal pro Sekunde die maximale Limiter-Reduktion; ohne aktives Vordergrund-Metering entfallen die Limiter-Samples.
+- Trackwechsel und Cache-Verfügbarkeit werden im Analyse-Controller protokolliert. Der ViewModel-Polling-Pfad schreibt Trim/Pre-Gain/Gain-Grenze nur bei Änderungen. Limiter-Ereignisse werden höchstens einmal pro Sekunde geprüft und nur bei mindestens 0,10 dB Reduktion sowie einer Änderung um mindestens 0,10 dB seit dem letzten Eintrag geschrieben; Nullwerte und unveränderte Dauerwerte werden unterdrückt. Ohne aktives Vordergrund-Metering entfallen Limiter-Einträge.
 
 ## System Boost (experimentell)
 

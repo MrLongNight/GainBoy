@@ -169,9 +169,11 @@ class SetAnalysisArchitectureAuditTest {
 
         assertTrue("Track analysis logs the URI only after the current cache lookup returns",
             viewModel.contains("pipelinePlaybackLogger.onTrackAnalysis(trackUri?.toString(), result)"))
-        assertTrue("Limiter samples use the existing ViewModel polling loop",
+        assertTrue("Limiter diagnostics use the existing ViewModel polling loop and suppress noise",
             viewModel.contains("pipelinePlaybackLogger.onPlaybackSnapshot(") &&
-                logger.contains("LIMITER_SAMPLE_INTERVAL_MS = 1_000L"))
+                logger.contains("LIMITER_SAMPLE_INTERVAL_MS = 1_000L") &&
+                logger.contains("MIN_LOGGED_LIMITER_REDUCTION_DB = 0.10f") &&
+                logger.contains("LIMITER_CHANGE_EPSILON_DB = 0.10f"))
         assertTrue("Background metering inactivity suppresses limiter samples",
             logger.contains("if (!isPlaying || !meteringActive)"))
         assertTrue("DSP audio processing does not call the log writer",

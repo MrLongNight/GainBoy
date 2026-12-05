@@ -59,16 +59,50 @@ class PlaybackPipelineLoggerTest {
         logger.onPlaybackSnapshot(uri, 0f, settings, true, true, 2f)
         now = 1_000L
         logger.onPlaybackSnapshot(uri, 0f, settings, true, true, 0.5f)
+        now = 2_000L
+        logger.onPlaybackSnapshot(uri, 0f, settings, true, true, 4f)
 
         val limiterEvents = events.filter { it.startsWith("playback=limiter_reduction") }
         assertEquals(1, limiterEvents.size)
         assertTrue(limiterEvents.single().contains("maxSinceLastSampleDb=4.00"))
 
-        now = 2_000L
-        logger.onPlaybackSnapshot(uri, 0f, settings, true, false, 8f)
         now = 3_000L
+        logger.onPlaybackSnapshot(uri, 0f, settings, true, true, 4f)
+        assertEquals("Unchanged sustained reduction must not be repeated every second", 1,
+            events.count { it.startsWith("playback=limiter_reduction") })
+
+        now = 4_000L
+        logger.onPlaybackSnapshot(uri, 0f, settings, true, true, 5f)
+        now = 5_000L
+        logger.onPlaybackSnapshot(uri, 0f, settings, true, true, 5f)
+        assertEquals("A materially changed limiter reduction is logged once", 2,
+            events.count { it.startsWith("playback=limiter_reduction") })
+
+        now = 6_000L
+        logger.onPlaybackSnapshot(uri, 0f, settings, true, false, 8f)
+        now = 7_000L
         logger.onPlaybackSnapshot(uri, 0f, settings, false, true, 9f)
-        assertEquals(1, events.count { it.startsWith("playback=limiter_reduction") })
+        assertEquals(2, events.count { it.startsWith("playback=limiter_reduction") })
+    }
+
+
+    @Test
+    fun zeroAndNegligibleLimiterReductionNeverCreateLogEntries() {
+        val events = mutableListOf<String>()
+        var now = 0L
+        val logger = PlaybackPipelineLogger(events::add) { now }
+        val uri = "content://audio/quiet-track"
+        val settings = DspSettings()
+        logger.onTrackAnalysis(uri, null)
+
+        repeat(8) {
+            now += 1_000L
+            logger.onPlaybackSnapshot(uri, 0f, settings, true, true, 0f)
+        }
+        now += 1_000L
+        logger.onPlaybackSnapshot(uri, 0f, settings, true, true, 0.05f)
+
+        assertTrue(events.none { it.startsWith("playback=limiter_reduction") })
     }
 
     private fun analyzedResult() = SetAnalysisResult(
