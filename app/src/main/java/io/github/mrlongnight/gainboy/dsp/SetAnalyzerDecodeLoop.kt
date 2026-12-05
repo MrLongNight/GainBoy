@@ -118,7 +118,7 @@ internal object SetAnalyzerDecodeLoop {
                 when {
                     outputIndex >= 0 -> {
                         outputEnded = consumeOutput(
-                            codec, outputIndex, info, pcmConfig, accumulator, diagnostics
+                            codec, outputIndex, info, pcmConfig, accumulator, pcmAccumulator, diagnostics
                         )
                         madeProgress = true
                     }
