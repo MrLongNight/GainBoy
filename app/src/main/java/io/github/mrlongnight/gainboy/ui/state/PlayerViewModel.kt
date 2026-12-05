@@ -369,8 +369,7 @@ import kotlinx.coroutines.launch
         val uriKey = currentUri?.toString()
         val withoutPreviousTrackTrim = automaticTrimState.resetForTrack(uriKey)
         if (withoutPreviousTrackTrim != automaticTrimState) {
-            automaticTrimState = withoutPreviousTrackTrim
-            DspEngineBridge.setSettings(engineSettings(_uiState.value.dspSettings))
+            automaticTrimState = withoutPreviousTrackTrim.also { DspEngineBridge.setSettings(engineSettings(_uiState.value.dspSettings)) }
         }
         val preparingCalibration = _uiState.value.isCalibrationToneActive && calibrationToneUri == null
         if (

@@ -66,7 +66,7 @@ class PipelineLogStoreTest {
             val combined = PipelineLogStore.combineLogFiles(listOf(previous, current))
 
             assertEquals(
-                "older entry\n\n--- aktuelle Logdatei ---\nnewer entry\n",
+                "older entry\nnewer entry\n",
                 combined
             )
             assertTrue(combined.contains("older entry") && combined.contains("newer entry"))

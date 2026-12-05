@@ -129,8 +129,7 @@ internal class PipelineLogStore(
         fun combineLogFiles(files: List<File>): String {
             check(files.isNotEmpty()) { "Noch keine Pipeline-Logs vorhanden." }
             return buildString {
-                files.forEachIndexed { index, file ->
-                    if (index > 0) append("\n\n--- aktuelle Logdatei ---\n")
+                files.forEach { file ->
                     append(file.readText(StandardCharsets.UTF_8))
                 }
             }
