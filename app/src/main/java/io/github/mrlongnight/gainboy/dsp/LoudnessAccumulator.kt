@@ -32,6 +32,9 @@ class LoudnessAccumulator(
     private val histogramEnergy = DoubleArray(HISTOGRAM_BINS)
 
     private var sampleCount = 0L
+    val samplesAnalyzed: Long
+        get() = sampleCount
+
     private var frameCount = 0L
     private var channelIndex = 0
     private var pendingLeftPower = 0.0

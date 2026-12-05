@@ -45,6 +45,28 @@ data class SetAnalysisDiagnostics(
     val failureReason: String? = null
 )
 
+/** Point-in-time diagnostic state emitted while a decode is still running. */
+data class SetAnalysisTelemetrySnapshot(
+    val phase: String,
+    val progress: SetAnalysisProgressSnapshot,
+    val mimeType: String,
+    val channelCount: Int,
+    val sampleRateHz: Int,
+    val sourceSizeBytes: Long?,
+    val decoderName: String?,
+    val decoderHardwareAccelerated: Boolean?,
+    val processCpuTimeMs: Long,
+    val extractorReadMs: Long,
+    val inputWaitMs: Long,
+    val outputWaitMs: Long,
+    val accumulationMs: Long,
+    val timeoutCount: Long,
+    val activeOperation: String,
+    val activeOperationElapsedMs: Long,
+    val samplesAnalyzed: Long,
+    val observedRealtimeFactor: Float
+)
+
 /**
  * Per-analysis instrumentation. Timers wrap one decoder buffer operation at a time,
  * never individual PCM samples. It is called only from the background analyzer.
@@ -57,17 +79,25 @@ internal class SetAnalyzerDiagnosticsCollector(
     private val startedProcessCpuMs = Process.getElapsedCpuTime()
     private val sourceSizeBytes = querySourceSize()
 
-    private var mimeType = "unknown"
-    private var channelCount = 0
-    private var sampleRateHz = 0
-    private var durationMs = 0L
-    private var decoderName: String? = null
-    private var decoderHardwareAccelerated: Boolean? = null
-    private var extractorReadNanos = 0L
-    private var inputWaitNanos = 0L
-    private var outputWaitNanos = 0L
-    private var accumulationNanos = 0L
-    private var timeoutCount = 0L
+    @Volatile private var phase = "initializing"
+    @Volatile private var mimeType = "unknown"
+    @Volatile private var channelCount = 0
+    @Volatile private var sampleRateHz = 0
+    @Volatile private var durationMs = 0L
+    @Volatile private var decoderName: String? = null
+    @Volatile private var decoderHardwareAccelerated: Boolean? = null
+    @Volatile private var extractorReadNanos = 0L
+    @Volatile private var inputWaitNanos = 0L
+    @Volatile private var outputWaitNanos = 0L
+    @Volatile private var accumulationNanos = 0L
+    @Volatile private var timeoutCount = 0L
+    @Volatile private var samplesAnalyzed = 0L
+    @Volatile private var activeOperation = "none"
+    @Volatile private var activeOperationStartedNanos = 0L
+
+    fun setPhase(value: String) {
+        phase = value
+    }
 
     fun setAudioFormat(mime: String, channels: Int, sampleRate: Int, durationUs: Long) {
         mimeType = mime
@@ -94,40 +124,75 @@ internal class SetAnalyzerDiagnosticsCollector(
         timeoutCount++
     }
 
+    fun recordSamplesAnalyzed(count: Long) {
+        samplesAnalyzed = count
+    }
+
     fun <T> measureExtractorRead(operation: () -> T): T {
-        val started = SystemClock.elapsedRealtimeNanos()
+        val started = beginTimedOperation("extractor_read")
         return try {
             operation()
         } finally {
-            extractorReadNanos += elapsedSince(started)
+            extractorReadNanos += finishTimedOperation(started)
         }
     }
 
     fun <T> measureInputWait(operation: () -> T): T {
-        val started = SystemClock.elapsedRealtimeNanos()
+        val started = beginTimedOperation("decoder_input_wait")
         return try {
             operation()
         } finally {
-            inputWaitNanos += elapsedSince(started)
+            inputWaitNanos += finishTimedOperation(started)
         }
     }
 
     fun <T> measureOutputWait(operation: () -> T): T {
-        val started = SystemClock.elapsedRealtimeNanos()
+        val started = beginTimedOperation("decoder_output_wait")
         return try {
             operation()
         } finally {
-            outputWaitNanos += elapsedSince(started)
+            outputWaitNanos += finishTimedOperation(started)
         }
     }
 
     fun <T> measureAccumulation(operation: () -> T): T {
-        val started = SystemClock.elapsedRealtimeNanos()
+        val started = beginTimedOperation("pcm_accumulation")
         return try {
             operation()
         } finally {
-            accumulationNanos += elapsedSince(started)
+            accumulationNanos += finishTimedOperation(started)
         }
+    }
+
+    fun snapshot(progress: SetAnalysisProgressSnapshot): SetAnalysisTelemetrySnapshot {
+        val elapsedMs = (elapsedSince(startedWallNanos) / NANOS_PER_MILLI).coerceAtLeast(1L)
+        val operation = activeOperation
+        val operationStart = activeOperationStartedNanos
+        val operationElapsedMs = if (operation == "none" || operationStart <= 0L) {
+            0L
+        } else {
+            (elapsedSince(operationStart) / NANOS_PER_MILLI).coerceAtLeast(0L)
+        }
+        return SetAnalysisTelemetrySnapshot(
+            phase = phase,
+            progress = progress,
+            mimeType = mimeType,
+            channelCount = channelCount,
+            sampleRateHz = sampleRateHz,
+            sourceSizeBytes = sourceSizeBytes,
+            decoderName = decoderName,
+            decoderHardwareAccelerated = decoderHardwareAccelerated,
+            processCpuTimeMs = (Process.getElapsedCpuTime() - startedProcessCpuMs).coerceAtLeast(0L),
+            extractorReadMs = extractorReadNanos / NANOS_PER_MILLI,
+            inputWaitMs = inputWaitNanos / NANOS_PER_MILLI,
+            outputWaitMs = outputWaitNanos / NANOS_PER_MILLI,
+            accumulationMs = accumulationNanos / NANOS_PER_MILLI,
+            timeoutCount = timeoutCount,
+            activeOperation = operation,
+            activeOperationElapsedMs = operationElapsedMs,
+            samplesAnalyzed = samplesAnalyzed,
+            observedRealtimeFactor = progress.mediaPositionMs.toFloat() / elapsedMs.toFloat()
+        )
     }
 
     fun build(analysis: LoudnessAccumulator.Result): SetAnalysisDiagnostics {
@@ -158,6 +223,20 @@ internal class SetAnalyzerDiagnosticsCollector(
             relativeGateDiscardedBlockRatio = analysis.relativeGateDiscardedBlockRatio,
             maxPeakDbfs = analysis.maxPeakDbfs
         )
+    }
+
+    private fun beginTimedOperation(name: String): Long {
+        val started = SystemClock.elapsedRealtimeNanos()
+        activeOperationStartedNanos = started
+        activeOperation = name
+        return started
+    }
+
+    private fun finishTimedOperation(started: Long): Long {
+        val elapsed = elapsedSince(started)
+        activeOperation = "none"
+        activeOperationStartedNanos = 0L
+        return elapsed
     }
 
     private fun querySourceSize(): Long? {

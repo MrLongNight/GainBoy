@@ -81,12 +81,33 @@ class PlaybackPipelineLoggerTest {
         val limiterEvents = events.filter { it.startsWith("playback=limiter_reduction") }
         assertEquals(1, limiterEvents.size)
         assertTrue(limiterEvents.single().contains("maxSinceLastSampleDb=4.00"))
+        assertTrue(limiterEvents.single().contains("active=true"))
 
         now = 2_000L
         logger.onPlaybackSnapshot(uri, 0f, settings, true, false, 8f)
         now = 3_000L
         logger.onPlaybackSnapshot(uri, 0f, settings, false, true, 9f)
         assertEquals(1, events.count { it.startsWith("playback=limiter_reduction") })
+    }
+
+    @Test
+    fun limiterDoesNotWriteRepeatedZeroOrInsignificantReductionSamples() {
+        val events = mutableListOf<String>()
+        var now = 0L
+        val logger = PlaybackPipelineLogger(events::add) { now }
+        val uri = "content://audio/quiet-track"
+        val settings = DspSettings()
+        logger.onTrackAnalysis(uri, null)
+
+        logger.onPlaybackSnapshot(uri, 0f, settings, true, true, 0f)
+        now = 1_000L
+        logger.onPlaybackSnapshot(uri, 0f, settings, true, true, 0.02f)
+        now = 2_000L
+        logger.onPlaybackSnapshot(uri, 0f, settings, true, true, 0.09f)
+        now = 3_000L
+        logger.onPlaybackSnapshot(uri, 0f, settings, true, true, 0f)
+
+        assertTrue(events.none { it.startsWith("playback=limiter_reduction") })
     }
 
     private fun analyzedResult() = SetAnalysisResult(

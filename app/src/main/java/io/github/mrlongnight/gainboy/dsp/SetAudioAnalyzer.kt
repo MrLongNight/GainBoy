@@ -8,7 +8,12 @@ import android.media.MediaFormat
 import android.net.Uri
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class UnsupportedAudioFormatException(message: String) : IllegalArgumentException(message)
@@ -18,72 +23,109 @@ class SetAudioAnalyzer {
     suspend fun analyze(
         context: Context,
         uri: Uri,
-        onProgress: (completed: Int, total: Int) -> Unit = { _, _ -> }
+        onProgress: (completed: Int, total: Int) -> Unit = { _, _ -> },
+        onTelemetry: (event: String, snapshot: SetAnalysisTelemetrySnapshot) -> Unit = { _, _ -> }
     ): SetAnalysisResult = withContext(Dispatchers.Default) {
         val diagnostics = SetAnalyzerDiagnosticsCollector(context, uri)
         val extractor = MediaExtractor()
+        val progress = SetAnalysisProgress(0L, onProgress = onProgress)
         var codec: MediaCodec? = null
-        try {
-            diagnostics.measureExtractorRead { extractor.setDataSource(context, uri, null) }
-            val trackIndex = findAudioTrack(extractor)
-            extractor.selectTrack(trackIndex)
-            val inputFormat = extractor.getTrackFormat(trackIndex)
-            val mime = inputFormat.getString(MediaFormat.KEY_MIME)
-                ?: throw UnsupportedAudioFormatException("Audio-MIME fehlt")
-            val durationUs = if (inputFormat.containsKey(MediaFormat.KEY_DURATION)) {
-                inputFormat.getLong(MediaFormat.KEY_DURATION).coerceAtLeast(0L)
-            } else {
-                0L
-            }
-            if (durationUs <= 0L) {
-                throw UnsupportedAudioFormatException("Audiodauer nicht verfügbar")
+
+        coroutineScope {
+            fun publishTelemetry(event: String) {
+                runCatching {
+                    onTelemetry(event, diagnostics.snapshot(progress.snapshot()))
+                }
             }
 
-            val sampleRate = inputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-            val channelCount = inputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-            diagnostics.setAudioFormat(mime, channelCount, sampleRate, durationUs)
-            val pcmEncoding = if (inputFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
-                inputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
-            } else {
-                AudioFormat.ENCODING_PCM_16BIT
+            val heartbeat = launch(Dispatchers.IO) {
+                while (isActive) {
+                    delay(TELEMETRY_INTERVAL_MS)
+                    publishTelemetry("heartbeat")
+                }
             }
-            val pcmConfig = intArrayOf(pcmEncoding, channelCount, sampleRate)
-            val accumulator = LoudnessAccumulator(sampleRate, channelCount)
-            val progress = SetAnalysisProgress(durationUs, onProgress)
-            val isRawPcm = mime.equals("audio/raw", ignoreCase = true)
 
-            if (isRawPcm) {
-                val rawBuffer = ByteBuffer.allocate(rawBufferCapacity(inputFormat))
-                    .order(ByteOrder.LITTLE_ENDIAN)
-                diagnostics.setRawPcmDecoder()
-                SetAnalyzerDecodeLoop.decodeRawStream(
-                    extractor, rawBuffer, pcmConfig[0], accumulator, progress, diagnostics
+            try {
+                diagnostics.setPhase("extractor_open")
+                diagnostics.measureExtractorRead { extractor.setDataSource(context, uri, null) }
+                diagnostics.setPhase("track_metadata")
+                val trackIndex = findAudioTrack(extractor)
+                extractor.selectTrack(trackIndex)
+                val inputFormat = extractor.getTrackFormat(trackIndex)
+                val mime = inputFormat.getString(MediaFormat.KEY_MIME)
+                    ?: throw UnsupportedAudioFormatException("Audio-MIME fehlt")
+                val durationUs = if (inputFormat.containsKey(MediaFormat.KEY_DURATION)) {
+                    inputFormat.getLong(MediaFormat.KEY_DURATION).coerceAtLeast(0L)
+                } else {
+                    0L
+                }
+                if (durationUs <= 0L) {
+                    throw UnsupportedAudioFormatException("Audiodauer nicht verfügbar")
+                }
+
+                val sampleRate = inputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                val channelCount = inputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                diagnostics.setAudioFormat(mime, channelCount, sampleRate, durationUs)
+                progress.setDurationUs(durationUs)
+                val pcmEncoding = if (inputFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+                    inputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
+                } else {
+                    AudioFormat.ENCODING_PCM_16BIT
+                }
+                val pcmConfig = intArrayOf(pcmEncoding, channelCount, sampleRate)
+                val accumulator = LoudnessAccumulator(sampleRate, channelCount)
+                val isRawPcm = mime.equals("audio/raw", ignoreCase = true)
+
+                diagnostics.setPhase(if (isRawPcm) "raw_pcm_setup" else "decoder_setup")
+                if (isRawPcm) {
+                    diagnostics.setRawPcmDecoder()
+                } else {
+                    val decoder = MediaCodec.createDecoderByType(mime)
+                    codec = decoder
+                    diagnostics.setDecoder(decoder.codecInfo)
+                    decoder.configure(inputFormat, null, null, 0)
+                    decoder.start()
+                }
+
+                diagnostics.setPhase(if (isRawPcm) "raw_pcm_decode" else "decoder_decode")
+                publishTelemetry("decoder_ready")
+                if (isRawPcm) {
+                    val rawBuffer = ByteBuffer.allocate(rawBufferCapacity(inputFormat))
+                        .order(ByteOrder.LITTLE_ENDIAN)
+                    SetAnalyzerDecodeLoop.decodeRawStream(
+                        extractor, rawBuffer, pcmConfig[0], accumulator, progress, diagnostics
+                    )
+                } else {
+                    SetAnalyzerDecodeLoop.decodeCodecStream(
+                        extractor, codec!!, pcmConfig, accumulator, progress, diagnostics
+                    )
+                }
+
+                diagnostics.setPhase("result_calculation")
+                progress.complete()
+                val analysis = accumulator.result()
+                SetAnalysisResult(
+                    integratedLufs = analysis.integratedLufs,
+                    maxPeakDbfs = analysis.maxPeakDbfs,
+                    durationMs = durationUs / 1_000L,
+                    samplesAnalyzed = analysis.samplesAnalyzed,
+                    loudnessApplicable = analysis.applicable && analysis.integratedLufs != null,
+                    diagnostics = diagnostics.build(analysis)
                 )
-            } else {
-                val decoder = MediaCodec.createDecoderByType(mime)
-                codec = decoder
-                diagnostics.setDecoder(decoder.codecInfo)
-                decoder.configure(inputFormat, null, null, 0)
-                decoder.start()
-                SetAnalyzerDecodeLoop.decodeCodecStream(
-                    extractor, decoder, pcmConfig, accumulator, progress, diagnostics
-                )
+            } catch (cancelled: CancellationException) {
+                diagnostics.setPhase("cancelled")
+                publishTelemetry("cancelled")
+                throw cancelled
+            } catch (failure: Exception) {
+                diagnostics.setPhase("failed")
+                publishTelemetry("failed")
+                throw failure
+            } finally {
+                heartbeat.cancel()
+                runCatching { codec?.stop() }
+                runCatching { codec?.release() }
+                runCatching { extractor.release() }
             }
-
-            progress.complete()
-            val analysis = accumulator.result()
-            SetAnalysisResult(
-                integratedLufs = analysis.integratedLufs,
-                maxPeakDbfs = analysis.maxPeakDbfs,
-                durationMs = durationUs / 1_000L,
-                samplesAnalyzed = analysis.samplesAnalyzed,
-                loudnessApplicable = analysis.applicable && analysis.integratedLufs != null,
-                diagnostics = diagnostics.build(analysis)
-            )
-        } finally {
-            runCatching { codec?.stop() }
-            runCatching { codec?.release() }
-            runCatching { extractor.release() }
         }
     }
 
@@ -110,5 +152,6 @@ class SetAudioAnalyzer {
         const val DEFAULT_RAW_BUFFER_BYTES = 512 * 1024
         const val MIN_RAW_BUFFER_BYTES = 64 * 1024
         const val MAX_RAW_BUFFER_BYTES = 4 * 1024 * 1024
+        const val TELEMETRY_INTERVAL_MS = 5_000L
     }
 }

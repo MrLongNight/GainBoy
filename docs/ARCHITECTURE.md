@@ -135,8 +135,10 @@ GainBoy trennt zwei Metering-Pfade, damit hochfrequente Audio-Telemetrie nicht d
 
 ### Laufzeitdiagnostik der Set-Analyse
 
-- `SetAudioAnalyzer` hängt pro erfolgreicher Analyse ein `SetAnalysisDiagnostics`-Objekt an `SetAnalysisResult`.
-- Die Laufzeitdaten umfassen URI-Schema, MIME, Kanäle, Samplerate, Dauer, Dateigröße, Decoder und Hardware-Kennzeichen, Wallzeit, Prozess-CPU-Zeit, Echtzeitfaktor, Zeitanteile pro Buffer-Operation und Timeout-Zahl.
+- `SetAudioAnalyzer` hängt pro erfolgreicher Analyse ein `SetAnalysisDiagnostics`-Objekt an `SetAnalysisResult`; zusätzlich werden während des Laufs unveränderliche Telemetrie-Snapshots an den Worker gemeldet.
+- Ein separater Coroutine-Heartbeat schreibt alle fünf Sekunden – unabhängig vom Decoder-Thread – Phase, Track-Prozent, Medienposition, verstrichene Walltime und Alter des letzten Medienfortschritts. Er bleibt auch aktiv, wenn ein synchroner Extractor-/Codec-Aufruf blockiert.
+- Jeder Snapshot enthält MIME, Kanäle, Samplerate, Dateigröße, Decoder/Hardware-Kennzeichen, Prozess-CPU-Zeit, beobachteten Echtzeitfaktor, aktuelle aktive Operation samt Laufzeit, kumulierte Extractor-/Input-/Output-/PCM-Zeiten, Timeouts und bereits verarbeitete Samples.
+- Decoder-Bereitschaft, Heartbeats, Cancellation und Fehler werden getrennt protokolliert. Bei Cancellation/Fehler bleibt der letzte partielle Snapshot erhalten; die Diagnose hängt nicht mehr von einem erfolgreichen Analyseabschluss ab.
 - `LoudnessAccumulator.result()` berechnet −10-LU-, −15-LU- und ungegate'te Lautheit sowie verworfene Blockanteile aus demselben Histogramm. Der produktive Wert bleibt weiterhin der −10-LU-Wert.
 - Diagnosewerte sind bewusst flüchtig und werden nicht in Room persistiert. Die CPU-Angabe stammt aus der Prozess-CPU-Uhr; parallele App-Arbeit kann diesen Wert mit beeinflussen.
 
@@ -174,7 +176,7 @@ Es werden keine vollständigen PCM-Dateien oder Audio-Rohdaten als Analyse-Cache
 - Fällt die Room-Cache-Initialisierung des Batch-Workers aus, wird der Fehler protokolliert und die Analyse ohne Cache-Persistenz fortgesetzt; einzelne Cache-Lese-/Schreibfehler brechen ebenfalls nicht den Decoder-Lauf ab.
 - Export- und Clipboard-Anforderung, erfolgreicher Clipboard-Kopiervorgang und Fehler der beiden UI-Aktionen werden ebenfalls protokolliert. Die Kopie enthält ausschließlich die aneinandergehängten Logdatei-Inhalte, keine Dateinamen oder künstlichen Trenner.
 - Der Reporter nutzt ausschließlich `PipelineLog.record()` außerhalb des Audio-Threads. Der Analyzer selbst schreibt keine Logs. Fehler beim Erzeugen oder Einreihen eines Log-Eintrags werden zusätzlich in Logcat gemeldet.
-- Wiedergabe-Trackwechsel, Playing-/Playback-State-Übergänge, Player-Fehler, Trim/Pre-Gain/Gain-Grenze und – bei aktivem Vordergrund-Metering – höchstens einmal pro Sekunde die maximale Limiter-Reduktion werden protokolliert. Kein Log-Aufruf erfolgt aus DSP-/Audio-Callbacks.
+- Wiedergabe-Trackwechsel, Playing-/Playback-State-Übergänge, Player-Fehler sowie Trim/Pre-Gain/Gain-Grenze werden protokolliert. Limiter-Samples erscheinen höchstens einmal pro Sekunde und nur bei einer gemessenen Reduktion ab 0,1 dB; wiederholte Nullmessungen erzeugen kein Lograuschen. Kein Log-Aufruf erfolgt aus DSP-/Audio-Callbacks.
 
 ## System Boost (experimentell)
 

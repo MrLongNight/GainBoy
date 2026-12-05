@@ -33,4 +33,37 @@ class SetAnalysisProgressTest {
 
         assertEquals(listOf(100), updates)
     }
+
+    @Test
+    fun snapshotShowsElapsedTimeAndAgeOfLastMediaProgressDuringAStall() {
+        var now = 1_000L
+        val progress = SetAnalysisProgress(10_000_000L, nowMs = { now }) { _, _ -> }
+
+        progress.update(2_000_000L)
+        now = 6_000L
+        val snapshot = progress.snapshot()
+
+        assertEquals(20, snapshot.percent)
+        assertEquals(2_000L, snapshot.mediaPositionMs)
+        assertEquals(10_000L, snapshot.durationMs)
+        assertEquals(5_000L, snapshot.elapsedMs)
+        assertEquals(5_000L, snapshot.lastProgressAgeMs)
+    }
+
+    @Test
+    fun mediaProgressResetsTheStallAgeWithoutResettingElapsedTime() {
+        var now = 0L
+        val progress = SetAnalysisProgress(10_000_000L, nowMs = { now }) { _, _ -> }
+
+        progress.update(1_000_000L)
+        now = 4_000L
+        progress.update(3_000_000L)
+        now = 5_000L
+
+        val snapshot = progress.snapshot()
+
+        assertEquals(30, snapshot.percent)
+        assertEquals(5_000L, snapshot.elapsedMs)
+        assertEquals(1_000L, snapshot.lastProgressAgeMs)
+    }
 }

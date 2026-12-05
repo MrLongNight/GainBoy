@@ -33,6 +33,7 @@ GainBoy normalisiert unterschiedlich laute DJ-Sets anhand vollständiger Set-Ana
 
 ## Phase 2 — Analyzer-Performance
 
+- [x] Laufzeitdiagnostik: unabhängiger 5-s-Heartbeat mit Phase, Medienfortschritt, Stall-Alter, CPU, Decoder-Operation, Extractor-/Codec-Wartezeiten, PCM-Zeit, Timeouts und Sample-Zähler; partielle Snapshots bleiben bei Abbruch/Fehler erhalten. Null-Limiter-Messungen werden nicht mehr sekündlich protokolliert.
 - [x] PCM-Block-Verarbeitung: wiederverwendeter Float-Puffer und `LoudnessAccumulator.addInterleaved(samples, count)`; Ergebnisgleichheit durch JVM-Tests und CI bestätigt.
 - [ ] ✋ **Messlauf 2:** dieselbe Datei auf demselben Gerät wie Messlauf 1 analysieren. Wallzeit und `accumulationMs` vergleichen; kein Geschwindigkeitsgewinn aus CI/JVM-Tests ableiten.
 - Datenquellen-Wechsel und asynchroner MediaCodec sind derzeit nicht freigegeben: nur nach Messlauf 2 bei belegtem Extractor-/Decoder-Engpass neu bewerten.

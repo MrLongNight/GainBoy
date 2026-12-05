@@ -6,6 +6,7 @@ import io.github.mrlongnight.gainboy.data.DspPreferencesRepository
 import io.github.mrlongnight.gainboy.data.PipelineLog
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisGainDiagnostics
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisResult
+import io.github.mrlongnight.gainboy.dsp.SetAnalysisTelemetrySnapshot
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -58,6 +59,67 @@ internal object SetAnalysisLogReporter {
                 " itemIndex=" + (itemIndex ?: "unknown") +
                 " itemCount=" + (itemCount ?: "unknown") +
                 " durationMs=" + (durationMs ?: "unknown")
+        )
+    }
+
+    /** Logs a five-second point-in-time snapshot, including the operation currently in flight. */
+    fun analysisTelemetry(
+        context: Context,
+        uri: Uri,
+        source: String,
+        event: String,
+        snapshot: SetAnalysisTelemetrySnapshot
+    ) {
+        val eventName = when (event) {
+            "decoder_ready" -> "decoder_ready"
+            "heartbeat" -> "heartbeat"
+            "cancelled" -> "cancelled_snapshot"
+            "failed" -> "failure_snapshot"
+            else -> "telemetry"
+        }
+        val decoderType = when (snapshot.decoderHardwareAccelerated) {
+            true -> "hardware"
+            false -> if (snapshot.decoderName == "raw-pcm") "not-applicable" else "software"
+            null -> "unknown"
+        }
+        val progress = snapshot.progress
+        val cpuPercent = if (progress.elapsedMs > 0L) {
+            snapshot.processCpuTimeMs.toFloat() / progress.elapsedMs.toFloat() * 100f
+        } else {
+            0f
+        }
+        val fields = listOf(
+            "phase=" + snapshot.phase,
+            "trackPercent=" + progress.percent,
+            "mediaPositionMs=" + progress.mediaPositionMs,
+            "durationMs=" + progress.durationMs,
+            "elapsedMs=" + progress.elapsedMs,
+            "lastProgressAgeMs=" + progress.lastProgressAgeMs,
+            "observedRealtimeFactor=" + decimal(snapshot.observedRealtimeFactor),
+            "mime=" + snapshot.mimeType,
+            "channels=" + snapshot.channelCount,
+            "sampleRateHz=" + snapshot.sampleRateHz,
+            "fileSizeBytes=" + (snapshot.sourceSizeBytes ?: "unknown"),
+            "decoder=" + (snapshot.decoderName ?: "unknown"),
+            "decoderType=" + decoderType,
+            "processCpuTimeMs=" + snapshot.processCpuTimeMs,
+            "processCpuPercent=" + decimal(cpuPercent),
+            "activeOperation=" + snapshot.activeOperation,
+            "activeOperationElapsedMs=" + snapshot.activeOperationElapsedMs,
+            "extractorReadMs=" + snapshot.extractorReadMs,
+            "inputWaitMs=" + snapshot.inputWaitMs,
+            "outputWaitMs=" + snapshot.outputWaitMs,
+            "accumulationMs=" + snapshot.accumulationMs,
+            "timeouts=" + snapshot.timeoutCount,
+            "samplesAnalyzed=" + snapshot.samplesAnalyzed
+        ).joinToString(" ")
+        log(
+            context,
+            "analysis=" + eventName +
+                " source=" + source.safeField() +
+                " uriScheme=" + (uri.scheme ?: "unknown") +
+                " uriHash=" + uriHash(uri) +
+                " " + fields
         )
     }
 
@@ -157,7 +219,7 @@ internal object SetAnalysisLogReporter {
             null -> "unknown"
         }
         return listOf(
-            "uriScheme=" + (diagnostics.uriScheme ?: "unknown"),
+            "uriScheme=" + (uri.scheme ?: "unknown"),
             "uriHash=" + uriHash(uri),
             "mime=" + diagnostics.mimeType,
             "channels=" + diagnostics.channelCount,

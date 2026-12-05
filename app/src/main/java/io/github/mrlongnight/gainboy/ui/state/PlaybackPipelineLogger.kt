@@ -14,7 +14,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 
-/** Collects playback events and 1-Hz limiter samples outside the audio-processing thread. */
+/** Collects playback transitions and meaningful limiter activity outside the audio-processing thread. */
 internal class PlaybackPipelineLogger(
     private val writeEvent: (String) -> Unit,
     private val elapsedRealtimeMs: () -> Long = { SystemClock.elapsedRealtime() }
@@ -128,7 +128,12 @@ internal class PlaybackPipelineLogger(
         }
         maxLimiterReductionDb = max(maxLimiterReductionDb, reduction)
         if (now - start >= LIMITER_SAMPLE_INTERVAL_MS) {
-            writeEvent("playback=limiter_reduction maxSinceLastSampleDb=" + decimal(maxLimiterReductionDb))
+            if (maxLimiterReductionDb >= MIN_LOGGED_LIMITER_REDUCTION_DB) {
+                writeEvent(
+                    "playback=limiter_reduction maxSinceLastSampleDb=" +
+                        decimal(maxLimiterReductionDb) + " active=true"
+                )
+            }
             limiterWindowStartMs = now
             maxLimiterReductionDb = reduction
         }
@@ -147,7 +152,7 @@ internal class PlaybackPipelineLogger(
         val alphabet = "0123456789abcdef"
         return digest.take(HASH_BYTES).joinToString("") { byte ->
             val value = byte.toInt() and 0xFF
-            alphabet[value ushr 4].toString() + alphabet[value and 0x0F]
+            alphabet[value ushr 4].toString() + alphabet[value and 0x0F].toString()
         }
     }
 
@@ -155,5 +160,6 @@ internal class PlaybackPipelineLogger(
         const val HASH_BYTES = 8
         const val DB_EPSILON = 0.01f
         const val LIMITER_SAMPLE_INTERVAL_MS = 1_000L
+        const val MIN_LOGGED_LIMITER_REDUCTION_DB = 0.1f
     }
 }
