@@ -16,19 +16,22 @@ internal object SetAnalysisMath {
         maxPeakDbfs: Float,
         targetLufs: Float,
         ceilingDb: Float,
-        allowedLimiterGrDb: Float
+        allowedLimiterGrDb: Float,
+        preGainDb: Float = 0f
     ): Float {
         val integrated = integratedLufs?.takeIf { it.isFinite() } ?: return 0f
         if (
             !maxPeakDbfs.isFinite() ||
             !targetLufs.isFinite() ||
             !ceilingDb.isFinite() ||
-            !allowedLimiterGrDb.isFinite()
+            !allowedLimiterGrDb.isFinite() ||
+            !preGainDb.isFinite()
         ) {
             return 0f
         }
         val loudnessGainDb = targetLufs - integrated
         val peakGainDb = ceilingDb - maxPeakDbfs - 0.5f + allowedLimiterGrDb.coerceAtLeast(0f)
-        return min(loudnessGainDb, peakGainDb).coerceIn(GainPolicy.MIN_TOTAL_GAIN_DB, GainPolicy.MAX_TOTAL_GAIN_DB)
+        val requestedTotalGainDb = min(loudnessGainDb, peakGainDb)
+        return GainPolicy.clampTrimDb(requestedTotalGainDb - preGainDb, preGainDb)
     }
 }

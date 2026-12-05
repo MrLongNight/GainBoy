@@ -10,7 +10,7 @@ class SetAnalysisGainDiagnosticsTest {
     fun peakHeadroomIsReportedWhenItLimitsTheStaticTrim() {
         val result = SetAnalysisGainDiagnostics.attach(diagnostics(-14f, -6f), DspSettings())
 
-        assertEquals(5.5f, result.calculatedTrimDb!!, 0.001f)
+        assertEquals(11.5f, result.calculatedTrimDb!!, 0.001f)
         assertEquals("PEAK", result.activeGainLimit)
     }
 
@@ -18,7 +18,7 @@ class SetAnalysisGainDiagnosticsTest {
     fun loudnessTargetIsReportedWhenPeakHeadroomIsSufficient() {
         val result = SetAnalysisGainDiagnostics.attach(diagnostics(-10f, -10f), DspSettings())
 
-        assertEquals(2f, result.calculatedTrimDb!!, 0.001f)
+        assertEquals(8f, result.calculatedTrimDb!!, 0.001f)
         assertEquals("LOUDNESS", result.activeGainLimit)
     }
 
@@ -26,7 +26,7 @@ class SetAnalysisGainDiagnosticsTest {
     fun totalGainClampIsReportedWhenRequestedGainExceedsPolicyRange() {
         val result = SetAnalysisGainDiagnostics.attach(diagnostics(-40f, -20f), DspSettings())
 
-        assertEquals(18f, result.calculatedTrimDb!!, 0.001f)
+        assertEquals(24f, result.calculatedTrimDb!!, 0.001f)
         assertEquals("CLAMP", result.activeGainLimit)
     }
 

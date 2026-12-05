@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import io.github.mrlongnight.gainboy.dsp.model.GainPolicy
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -91,6 +92,38 @@ class SetAnalysisMathTest {
         assertEquals(
             1.5f,
             SetAnalysisMath.calculateStaticTrimDb(-18f, -2f, -8f, -1f, 1f),
+            0.001f
+        )
+    }
+
+    @Test
+    fun staticTrimIsTheDifferenceBetweenRequestedTotalGainAndFixedPreGain() {
+        assertEquals(
+            12f,
+            SetAnalysisMath.calculateStaticTrimDb(
+                integratedLufs = -14f,
+                maxPeakDbfs = -6f,
+                targetLufs = -8f,
+                ceilingDb = -1f,
+                allowedLimiterGrDb = 1.5f,
+                preGainDb = GainPolicy.PRE_GAIN_DB
+            ),
+            0.001f
+        )
+    }
+
+    @Test
+    fun peakHeadroomLimitsTheTotalGainBeforeConvertingItToRelativeTrim() {
+        assertEquals(
+            6f,
+            SetAnalysisMath.calculateStaticTrimDb(
+                integratedLufs = -14f,
+                maxPeakDbfs = 0f,
+                targetLufs = -8f,
+                ceilingDb = -1f,
+                allowedLimiterGrDb = 1.5f,
+                preGainDb = GainPolicy.PRE_GAIN_DB
+            ),
             0.001f
         )
     }

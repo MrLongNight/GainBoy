@@ -28,4 +28,10 @@ class GainPolicyTest {
         assertEquals(24f, GainPolicy.clampTrimDb(30f), 0f)
         assertEquals(0f, GainPolicy.clampTrimDb(Float.NaN), 0f)
     }
+    @Test
+    fun trimClampCanBeCalculatedForAnExplicitDifferentPreGain() {
+        assertEquals(18f, GainPolicy.clampTrimDb(30f, preGainDb = 0f), 0f)
+        assertEquals(-12f, GainPolicy.clampTrimDb(-30f, preGainDb = 0f), 0f)
+    }
+
 }

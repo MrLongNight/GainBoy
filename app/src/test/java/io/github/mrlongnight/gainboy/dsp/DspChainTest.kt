@@ -33,6 +33,7 @@ class DspChainTest {
     fun automaticTrimUsesAnIndependentThreeHundredMillisecondSmoothingTimeConstant() {
         val chain = DspChain(
             DspSettings(
+                preGainDb = 0f,
                 automaticTrimDb = 6f,
                 limiter = LookaheadLimiterSettings(enabled = false)
             )

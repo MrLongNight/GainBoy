@@ -13,7 +13,8 @@ internal object SetAnalysisGainDiagnostics {
             maxPeakDbfs = diagnostics.maxPeakDbfs,
             targetLufs = settings.targetLufs,
             ceilingDb = settings.limiter.ceilingDbtp,
-            allowedLimiterGrDb = settings.allowedLimiterGrDb
+            allowedLimiterGrDb = settings.allowedLimiterGrDb,
+            preGainDb = GainPolicy.PRE_GAIN_DB
         )
         return diagnostics.copy(
             calculatedTrimDb = trimDb,

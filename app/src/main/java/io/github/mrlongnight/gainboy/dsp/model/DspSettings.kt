@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class DspSettings(
-    val preGainDb: Float = 0f,
+    val preGainDb: Float = GainPolicy.PRE_GAIN_DB,
     val outputTrimDb: Float = 0f,
     val targetLufs: Float = -8f,
     val allowedLimiterGrDb: Float = 1f,
@@ -24,5 +24,5 @@ data class LookaheadLimiterSettings(
 
 /** Sanitize values before publishing an immutable settings snapshot across threads. */
 internal fun DspSettings.freezeForHandoff(): DspSettings = copy(
-    automaticTrimDb = GainPolicy.clampTotalGainDb(automaticTrimDb)
+    automaticTrimDb = GainPolicy.clampTrimDb(automaticTrimDb)
 )

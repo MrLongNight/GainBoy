@@ -13,6 +13,9 @@ object GainPolicy {
     fun clampTotalGainDb(value: Float): Float =
         (if (value.isFinite()) value else 0f).coerceIn(MIN_TOTAL_GAIN_DB, MAX_TOTAL_GAIN_DB)
 
-    fun clampTrimDb(value: Float): Float =
-        (if (value.isFinite()) value else 0f).coerceIn(MIN_TRIM_DB, MAX_TRIM_DB)
+    fun clampTrimDb(value: Float, preGainDb: Float = PRE_GAIN_DB): Float {
+        val safePreGainDb = if (preGainDb.isFinite()) preGainDb else PRE_GAIN_DB
+        return (if (value.isFinite()) value else 0f)
+            .coerceIn(MIN_TOTAL_GAIN_DB - safePreGainDb, MAX_TOTAL_GAIN_DB - safePreGainDb)
+    }
 }
