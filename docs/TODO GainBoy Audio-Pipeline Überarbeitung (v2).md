@@ -27,9 +27,9 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `ab9d4d9` | [#541](https://github.com/MrLongNight/GainBoy/actions/runs/47544594246) | `FAILURE` | Vier PCM-Adapter-Tests hatten implizit den alten Default-Gain 0 dB vorausgesetzt. Der Fix setzt die Test-Settings explizit auf 0 dB; Bestätigung durch #543 steht aus. |
-| `28dcece` | [#542](https://github.com/MrLongNight/GainBoy/actions/runs/47552764267) | `IN_PROGRESS` | CI-Statusdokumentation auf #541 aktualisiert. |
-| `06aeb42` | [#543](https://github.com/MrLongNight/GainBoy/actions/runs/47553000000) | `IN_PROGRESS` | PCM-Adapter-Tests vom Default-Pre-Gain entkoppelt; Bestätigung des Fixes aus #541. |
+| `ab9d4d9` → `06aeb42` | [#541 FAILURE](https://github.com/MrLongNight/GainBoy/actions/runs/47544594246) → [#543 IN_PROGRESS](https://github.com/MrLongNight/GainBoy/actions/runs/47552851713) | `IN_PROGRESS` | Vier PCM-Adapter-Tests hatten implizit 0 dB erwartet; der Folge-Commit setzt den Test-Pre-Gain explizit auf 0 dB. #541 bleibt offen, bis #543 erfolgreich ist. |
+| `28dcece` | [#542](https://github.com/MrLongNight/GainBoy/actions/runs/47552764267) | `IN_PROGRESS` | CI-Statusdokumentation aktualisiert. |
+| `9df8211` | [#544](https://github.com/MrLongNight/GainBoy/actions/runs/47553053508) | `IN_PROGRESS` | Kombinierte Pre-Gain/Trim-Rampe, Start am konfigurierten Zielwert, 0,6-s-Trim-Glättung und Entfernung von `outputTrimDb`. |
 
 Zuletzt erfolgreich: #540 (`db3f135`), #536 (`1be5816`), #535 (`5d2deda`) und #534 (`0ba01d6`). #540 bestätigt die Audit-Korrekturen für Phase 3.C/3.D und die GainPolicy-Einführung.
 
