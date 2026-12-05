@@ -27,11 +27,11 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `3e7e999` | [#532](https://github.com/MrLongNight/GainBoy/actions/runs/47541729795) | `FAILURE` | Ein Architektur-Audit erwartete `phase = "initialize_cache"`; der Worker übergibt die Phase an `SetAnalysisLogReporter.batchFailure(..., "initialize_cache", ...)`. Assertion im Folge-Commit `0ba01d6` korrigiert; CI-Bestätigung steht aus. |
-| `dff13e4` | [#533](https://github.com/MrLongNight/GainBoy/actions/runs/47542310190) | `IN_PROGRESS` | Entfernt DSP-Presets und Master-Bypass; prüft Modell, UI, Chain, Tests und Dokumentation. |
-| `0ba01d6` | [#534](https://github.com/MrLongNight/GainBoy/actions/runs/47542491108) | `IN_PROGRESS` | Korrigiert den letzten veralteten Room-Fallback-Audit-String; prüft zugleich den aktuellen `main`-Stand. |
+| `3e7e999` / `dff13e4` | [#532](https://github.com/MrLongNight/GainBoy/actions/runs/47541729795) / [#533](https://github.com/MrLongNight/GainBoy/actions/runs/47542310190) | `FAILURE` | Beide Läufe scheitern an derselben verbliebenen Room-Fallback-Audit-Assertion: Der Test sucht `phase = "initialize_cache"`, tatsächlich wird die Phase als Argument an `SetAnalysisLogReporter.batchFailure(..., "initialize_cache", ...)` übergeben. Im Commit `0ba01d6` korrigiert; Bestätigung durch #534/#535 offen. |
+| `0ba01d6` | [#534](https://github.com/MrLongNight/GainBoy/actions/runs/47542491108) | `IN_PROGRESS` | Prüft die korrigierte `initialize_cache`-Assertion und den Room-Fallback auf dem aktuellen Code-Stand. |
+| `5d2deda` | [#535](https://github.com/MrLongNight/GainBoy/actions/runs/47542774026) | `IN_PROGRESS` | Synchronisiert nur die CI-Tabelle; prüft denselben aktuellen `main`-Stand wie #534. |
 
-#531 hat die ursprünglichen nullable-Cache-Assertions aus #529/#530 bestätigt; #532 isolierte danach den verbliebenen falschen `initialize_cache`-Stringvergleich. #519 wurde durch #521 (`SUCCESS`) behoben; #523 (`SUCCESS`) bestätigt die Messlauf-Dokumentation. #525/#527 wurden durch #528 (`SUCCESS`) mit den Testkorrekturen auf `main` abgelöst.
+#531 hat die nullable-Cache-Assertions aus #529/#530 bestätigt. Die verbleibende Room-Fallback-Audit-Assertion wurde erst in #532/#533 sichtbar und ist mit `0ba01d6` korrigiert. #519 wurde durch #521 (`SUCCESS`) behoben; #523 (`SUCCESS`) bestätigt die Messlauf-Dokumentation. #525/#527 wurden durch #528 (`SUCCESS`) mit den Testkorrekturen auf `main` abgelöst.
 
 **Pflege-Regeln:**
 - Direkt nach einem Commit den zugehörigen Run in diese Tabelle aufnehmen, sobald GitHub eine Run-ID liefert. Danach sofort weiterarbeiten.
