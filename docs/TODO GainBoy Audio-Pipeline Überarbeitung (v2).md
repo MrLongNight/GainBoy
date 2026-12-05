@@ -27,6 +27,7 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
+| `8d9ca0d` | [#514](https://github.com/MrLongNight/GainBoy/actions/runs/47474826541) | `QUEUED` | Unterdrückt Null- und Wiederholungsereignisse der Limiter-Wiedergabeprotokollierung; Regressionstests ergänzt. |
 #506–#508 waren Fehler auf älteren Commits vor dem Logger-Fix; #509 und der Main-Merge #510 haben diesen Fix mit `SUCCESS` bestätigt. Performance-Commit `1b3f77b` wurde im Main-CI-Lauf #513 mit `SUCCESS` bestätigt. Das bestätigt keine gemessene Geräte-Performance.
 
 **Pflege-Regeln:**
