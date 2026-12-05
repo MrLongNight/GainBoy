@@ -23,6 +23,7 @@ fun PipelineLogExportPanel() {
     TextButton(onClick = {
         scope.launch {
             try {
+                PipelineLog.record(context, "pipeline=log_export_requested")
                 val file = PipelineLog.exportFile(context)
                 val uri = FileProvider.getUriForFile(
                     context,
@@ -38,7 +39,7 @@ fun PipelineLogExportPanel() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                showLogError(context, failure, "Logfile-Export fehlgeschlagen")
+                showLogError(context, "log_export", failure, "Logfile-Export fehlgeschlagen")
             }
         }
     }) {
@@ -47,14 +48,20 @@ fun PipelineLogExportPanel() {
     TextButton(onClick = {
         scope.launch {
             try {
+                PipelineLog.record(context, "pipeline=clipboard_copy_requested")
                 val logText = PipelineLog.readLogText(context)
+                if (logText.isBlank()) {
+                    Toast.makeText(context, "Noch keine Logeinträge vorhanden", Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("GainBoy Pipeline Log", logText))
+                PipelineLog.record(context, "pipeline=clipboard_copy_completed characters=${logText.length}")
                 Toast.makeText(context, "Nur Log-Inhalt kopiert", Toast.LENGTH_SHORT).show()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                showLogError(context, failure, "Log-Inhalt konnte nicht kopiert werden")
+                showLogError(context, "clipboard_copy", failure, "Log-Inhalt konnte nicht kopiert werden")
             }
         }
     }) {
@@ -62,7 +69,11 @@ fun PipelineLogExportPanel() {
     }
 }
 
-private fun showLogError(context: Context, failure: Exception, fallback: String) {
+private fun showLogError(context: Context, operation: String, failure: Exception, fallback: String) {
+    PipelineLog.record(
+        context,
+        "pipeline=${operation}_failure " + PipelineLog.formatFailure(failure)
+    )
     Toast.makeText(
         context,
         failure.cause?.message ?: failure.message ?: fallback,

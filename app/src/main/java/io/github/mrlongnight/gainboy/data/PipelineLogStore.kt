@@ -127,7 +127,6 @@ internal class PipelineLogStore(
         private const val MAX_RECORD_CHARS = 8_192
 
         fun combineLogFiles(files: List<File>): String {
-            check(files.isNotEmpty()) { "Noch keine Pipeline-Logs vorhanden." }
             return buildString {
                 files.forEach { file ->
                     append(file.readText(StandardCharsets.UTF_8))

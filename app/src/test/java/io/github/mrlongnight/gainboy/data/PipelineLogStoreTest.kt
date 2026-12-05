@@ -77,6 +77,11 @@ class PipelineLogStoreTest {
     }
 
     @Test
+    fun combiningNoLogFilesReturnsEmptyText() {
+        assertEquals("", PipelineLogStore.combineLogFiles(emptyList()))
+    }
+
+    @Test
     fun failureFormattingIncludesExceptionCauseAndStackContext() {
         val failure = IllegalStateException("decoder failed", IllegalArgumentException("unsupported PCM"))
 

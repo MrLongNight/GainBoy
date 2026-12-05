@@ -7,9 +7,7 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -51,15 +49,22 @@ class SetAnalysisBatchWorker(
     private suspend fun runBatch(forceReanalysis: Boolean, batchStartedAtMs: Long): Result {
         setForeground(createForegroundInfo("Bibliothek wird geprüft"))
         setProgress(progressData(0, 0, 0, "Bibliothek wird geprüft", 0, phase = PHASE_CHECKING))
+        SetAnalysisLogReporter.batchEvent(applicationContext, "scan_started", "workId=$id phase=library_fingerprint_cache_scan")
         val analysisPreferences = loadAnalysisPreferences()
         val hiddenUris = analysisPreferences.hiddenUris
+        SetAnalysisLogReporter.batchEvent(
+            applicationContext, "preferences_loaded",
+            "workId=$id hiddenUriCount=${hiddenUris.size} dspSettingsAvailable=${analysisPreferences.dspSettings != null}"
+        )
         val tracks = AudioLibraryRepository(applicationContext.contentResolver).loadTracks()
+        SetAnalysisLogReporter.batchEvent(applicationContext, "library_loaded", "workId=$id trackCount=${tracks.size}")
         val cache = AudioAnalysisCacheRepository(applicationContext)
         val candidates = ArrayList<PendingAnalysisTrack>(tracks.size)
         val cacheEntries = ArrayList<PendingAnalysisCacheEntry>()
         val pendingTrackByUri = HashMap<String, PendingTrack>()
         var hiddenTrackCount = 0
         var shortTrackCount = 0
+        var eligibleTrackCount = 0
         var missingFingerprintCount = 0
         var missingCacheEntryCount = 0
         var matchingCacheEntryCount = 0
@@ -72,10 +77,26 @@ class SetAnalysisBatchWorker(
             if (hidden) hiddenTrackCount++
             if (track.durationMs < PendingAnalysisPolicy.MIN_SET_DURATION_MS) shortTrackCount++
             val eligibleForAnalysis = !hidden && track.durationMs >= PendingAnalysisPolicy.MIN_SET_DURATION_MS
+            if (eligibleForAnalysis) eligibleTrackCount++
             val fingerprint = if (eligibleForAnalysis) {
-                MediaStoreAudioFingerprintReader.read(applicationContext, track.uri)
+                try {
+                    MediaStoreAudioFingerprintReader.read(applicationContext, track.uri)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    SetAnalysisLogReporter.cacheFailure(
+                        applicationContext, track.uri, source = "batch",
+                        phase = "scan_source_fingerprint", failure = failure
+                    )
+                    null
+                }
             } else null
-            if (eligibleForAnalysis && fingerprint == null) missingFingerprintCount++
+            if (eligibleForAnalysis && fingerprint == null) {
+                missingFingerprintCount++
+                SetAnalysisLogReporter.analysisSkipped(
+                    applicationContext, track.uri, source = "batch", reason = "source_fingerprint_unavailable"
+                )
+            }
             candidates += PendingAnalysisTrack(
                 uri = uriKey,
                 title = track.title,
@@ -85,14 +106,33 @@ class SetAnalysisBatchWorker(
             )
             if (fingerprint != null) {
                 pendingTrackByUri[uriKey] = PendingTrack(track, fingerprint)
-                val entry = cache.loudnessEntry(track.uri)
+                val entry = try {
+                    cache.loudnessEntry(track.uri)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    SetAnalysisLogReporter.cacheFailure(
+                        applicationContext, track.uri, source = "batch",
+                        phase = "scan_cache_lookup", failure = failure
+                    )
+                    null
+                }
                 if (entry == null) {
                     missingCacheEntryCount++
                 } else {
                     cacheEntries += PendingAnalysisCacheEntry(uriKey, entry.sourceFingerprint, entry.analyzable)
                     if (entry.sourceFingerprint == fingerprint.cacheKey()) {
                         matchingCacheEntryCount++
-                        if (!entry.analyzable) nonAnalyzableCacheEntryCount++
+                        if (!entry.analyzable) {
+                            nonAnalyzableCacheEntryCount++
+                            SetAnalysisLogReporter.analysisSkipped(
+                                applicationContext, track.uri, source = "batch", reason = "cached_not_analyzable"
+                            )
+                        } else {
+                            SetAnalysisLogReporter.analysisSkipped(
+                                applicationContext, track.uri, source = "batch", reason = "cache_current"
+                            )
+                        }
                     } else {
                         staleCacheEntryCount++
                     }
@@ -106,7 +146,8 @@ class SetAnalysisBatchWorker(
             applicationContext,
             "scan_complete",
             "workId=$id libraryTracks=${tracks.size} hiddenTracks=$hiddenTrackCount shortTracks=$shortTrackCount " +
-                "missingFingerprints=$missingFingerprintCount eligibleTracks=${pendingTrackByUri.size} " +
+                "eligibleTracks=$eligibleTrackCount fingerprintedTracks=${pendingTrackByUri.size} " +
+                "missingFingerprints=$missingFingerprintCount " +
                 "cacheEntries=${cacheEntries.size} cacheMissing=$missingCacheEntryCount " +
                 "cacheMatched=$matchingCacheEntryCount cacheFingerprintMismatch=$staleCacheEntryCount " +
                 "cacheNotAnalyzable=$nonAnalyzableCacheEntryCount pendingTracks=$total forceReanalysis=$forceReanalysis"
@@ -247,12 +288,24 @@ class SetAnalysisBatchWorker(
     private suspend fun loadAnalysisPreferences(): AnalysisPreferences {
         val preferences = DspPreferencesRepository(applicationContext)
         return try {
-            val hiddenUris = preferences.hiddenAudioUris.first().toSet()
+            val hiddenUris = try {
+                preferences.hiddenAudioUris.first().toSet()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                SetAnalysisLogReporter.batchFailure(
+                    applicationContext, "read_hidden_uris", id.toString(), failure
+                )
+                emptySet()
+            }
             val dspSettings = try {
                 preferences.dspSettings.first()
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
+                SetAnalysisLogReporter.batchFailure(
+                    applicationContext, "read_dsp_settings", id.toString(), failure
+                )
                 null
             }
             AnalysisPreferences(hiddenUris, dspSettings)
@@ -338,49 +391,5 @@ class SetAnalysisBatchWorker(
         private const val NOTIFICATION_CHANNEL_ID = "set-analysis"
         private const val NOTIFICATION_ID = 2_104
         private const val MAX_FAILURE_MESSAGE_LENGTH = 256
-    }
-}
-/** Unique work prevents overlapping scans; explicit full scans replace a previous batch. */
-object SetAnalysisBatchWork {
-    fun enqueueMissing(context: Context) {
-        enqueue(context, forceReanalysis = false)
-    }
-    fun enqueueFullReanalysis(context: Context) {
-        enqueue(context, forceReanalysis = true)
-    }
-    private fun enqueue(context: Context, forceReanalysis: Boolean) {
-        SetAnalysisLogReporter.batchEvent(
-            context.applicationContext,
-            "enqueue_requested",
-            "mode=" + (if (forceReanalysis) "full_reanalysis" else "missing_only") +
-                " policy=" + (if (forceReanalysis) "REPLACE" else "KEEP")
-        )
-        val request = OneTimeWorkRequestBuilder<SetAnalysisBatchWorker>()
-            .setInputData(workDataOf(SetAnalysisBatchWorker.KEY_FORCE_REANALYSIS to forceReanalysis))
-            .build()
-        try {
-            WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
-                SetAnalysisBatchWorker.UNIQUE_WORK_NAME,
-                if (forceReanalysis) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
-                request
-            )
-        } catch (failure: Exception) {
-            SetAnalysisLogReporter.batchFailure(
-                context.applicationContext, "enqueue_work", "batch-enqueue", failure
-            )
-            throw failure
-        }
-    }
-    fun cancel(context: Context) {
-        SetAnalysisLogReporter.batchEvent(context.applicationContext, "cancel_requested")
-        try {
-            WorkManager.getInstance(context.applicationContext)
-                .cancelUniqueWork(SetAnalysisBatchWorker.UNIQUE_WORK_NAME)
-        } catch (failure: Exception) {
-            SetAnalysisLogReporter.batchFailure(
-                context.applicationContext, "cancel_work", "batch-cancel", failure
-            )
-            throw failure
-        }
     }
 }

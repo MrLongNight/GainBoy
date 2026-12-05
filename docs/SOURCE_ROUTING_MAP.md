@@ -131,6 +131,7 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 ### Hintergrund-Worker (`worker/`)
 - `app/src/main/java/io/github/mrlongnight/gainboy/worker/AnalysisProgressThrottler.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWorker.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWork.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisLogReporter.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisWorker.kt`
 

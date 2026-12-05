@@ -143,6 +143,13 @@ class ReleaseArchitectureAuditTest {
             log.contains("writer.submit(Callable<File>") &&
                 log.contains("writer.submit(Callable<String>") &&
                 log.contains("PipelineLogStore.combineLogFiles(logFiles(context))"))
+        assertTrue("Copy and export requests and failures are recorded in the pipeline log",
+            panel.contains("pipeline=clipboard_copy_requested") &&
+                panel.contains("pipeline=log_export_requested") &&
+                panel.contains("PipelineLog.formatFailure(failure)") &&
+                panel.contains("showLogError(context, \"clipboard_copy\"") &&
+                panel.contains("showLogError(context, \"log_export\"") &&
+                panel.contains("_failure "))
     }
 
     private fun projectRoot(): File {

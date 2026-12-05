@@ -43,6 +43,7 @@ class SetAnalysisArchitectureAuditTest {
     fun batchAnalysisRunsInForegroundWorkManagerAndPersistsNonAnalyzableFailures() {
         val root = projectRoot()
         val worker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWorker.kt").readText()
+        val batchWork = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWork.kt").readText()
         val controller = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisController.kt").readText()
         val batchController = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisBatchController.kt").readText()
         val gradle = File(root, "app/build.gradle.kts").readText()
@@ -58,9 +59,9 @@ class SetAnalysisArchitectureAuditTest {
         assertTrue("Every successful track result is persisted immediately",
             worker.contains("cache.saveLoudness(item.track.uri, item.fingerprint, result)"))
         assertTrue("Normal startup scans preserve active work while forced settings scans replace it",
-            worker.contains("ExistingWorkPolicy.KEEP") &&
-                worker.contains("ExistingWorkPolicy.REPLACE") &&
-                worker.contains("KEY_FORCE_REANALYSIS") &&
+            batchWork.contains("ExistingWorkPolicy.KEEP") &&
+                batchWork.contains("ExistingWorkPolicy.REPLACE") &&
+                batchWork.contains("KEY_FORCE_REANALYSIS") &&
                 worker.contains("forceReanalysis = forceReanalysis"))
         val viewModel = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt").readText()
         val settings = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/SettingsScreen.kt").readText()
@@ -190,6 +191,18 @@ class SetAnalysisArchitectureAuditTest {
         assertTrue("Startup wait is observable before WorkManager begins",
             batchController.contains("waiting_for_library") &&
                 batchController.contains("library_ready_enqueue_missing"))
+        assertTrue("Batch scan logs each phase and distinguishes eligible from fingerprinted tracks",
+            batchWorker.contains("scan_started") &&
+                batchWorker.contains("preferences_loaded") &&
+                batchWorker.contains("library_loaded") &&
+                batchWorker.contains("scan_source_fingerprint") &&
+                batchWorker.contains("scan_cache_lookup") &&
+                batchWorker.contains("fingerprintedTracks=") &&
+                batchWorker.contains("source_fingerprint_unavailable") &&
+                batchWorker.contains("cache_current") &&
+                batchWorker.contains("cached_not_analyzable") &&
+                batchWorker.contains("read_hidden_uris") &&
+                batchWorker.contains("read_dsp_settings"))
     }
 
     @Test
