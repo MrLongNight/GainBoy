@@ -71,6 +71,8 @@ class CustomDspAudioProcessorTest {
     @Test fun partialFloatFrameIsCarriedAcrossInputBuffers() {
         DspEngineBridge.setSettings(
             DspSettings(
+                // These tests isolate PCM framing and buffering from the default -6 dB pre-gain.
+                preGainDb = 0f,
                 limiter = LookaheadLimiterSettings(enabled = false)
             )
         )
@@ -102,6 +104,8 @@ class CustomDspAudioProcessorTest {
     @Test fun largeInputUsesFixedReusableOutputBufferWithoutDroppingFrames() {
         DspEngineBridge.setSettings(
             DspSettings(
+                // These tests isolate PCM framing and buffering from the default -6 dB pre-gain.
+                preGainDb = 0f,
                 limiter = LookaheadLimiterSettings(enabled = false)
             )
         )
@@ -143,6 +147,8 @@ class CustomDspAudioProcessorTest {
     @Test fun newFormatRemainsPendingUntilFlushAndOldBuffersKeepTheirOriginalLayout() {
         DspEngineBridge.setSettings(
             DspSettings(
+                // These tests isolate PCM framing and buffering from the default -6 dB pre-gain.
+                preGainDb = 0f,
                 limiter = LookaheadLimiterSettings(enabled = false)
             )
         )
@@ -256,6 +262,8 @@ class CustomDspAudioProcessorTest {
 
     @Test fun endOfStreamDrainsLookaheadSamplesAndPreservesTheTrackTail() {
         val settings = DspSettings(
+            // This test measures limiter tail preservation, not the pre-gain ramp.
+            preGainDb = 0f,
             limiter = LookaheadLimiterSettings(ceilingDbtp = 0f, lookaheadMs = 5f)
         )
         DspEngineBridge.setSettings(settings)

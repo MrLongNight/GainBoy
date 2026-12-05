@@ -27,7 +27,8 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `ab9d4d9` | [#541](https://github.com/MrLongNight/GainBoy/actions/runs/47544594246) | `FAILURE` | Vier Tests in `CustomDspAudioProcessorTest` erwarten noch unveränderte Samples. Durch Pre-Gain/Trim-Kombination liegt der tatsächliche Pegel minimal bzw. beim EOS-Lookahead deutlich darunter. Tests und gewünschte Pipeline-Semantik abgleichen; keine Toleranzblind-Erweiterung. |
+| `ab9d4d9` | [#541](https://github.com/MrLongNight/GainBoy/actions/runs/47544594246) | `FAILURE` | Vier PCM-Adapter-Tests hatten implizit den alten Default-Gain 0 dB vorausgesetzt. Ursache bestätigt: neuer Default ist −6 dB. Im Fix werden die Test-Settings explizit auf 0 dB gesetzt, damit sie PCM-Framing/Buffering bzw. EOS-Limiter-Tail isoliert prüfen. |
+| `28dcece` | [#542](https://github.com/MrLongNight/GainBoy/actions/runs/47552764267) | `IN_PROGRESS` | CI-Statusdokumentation auf #541 aktualisiert. |
 
 Zuletzt erfolgreich: #540 (`db3f135`), #536 (`1be5816`), #535 (`5d2deda`) und #534 (`0ba01d6`). #540 bestätigt die Audit-Korrekturen für Phase 3.C/3.D und die GainPolicy-Einführung.
 
