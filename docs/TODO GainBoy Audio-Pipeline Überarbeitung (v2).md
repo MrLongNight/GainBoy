@@ -27,10 +27,9 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `1982b84` | [#529](https://github.com/MrLongNight/GainBoy/actions/runs/47540369127) | `FAILURE` | Room-Fallback-Audit zeigte: Cache-Initialisierung konnte den Batch abbrechen. Fix: Batch läuft bei Cache-Ausfall ohne Persistenz weiter. |
-| `2482fbc` | [#530](https://github.com/MrLongNight/GainBoy/actions/runs/47540890827) | `IN_PROGRESS` | Entfernt Kalibrierung und Akku-Optimierungs-Link; die Room-Fallback-Korrektur ist im Folge-Commit. |
+| `d35e7ad` | [#531](https://github.com/MrLongNight/GainBoy/actions/runs/47541062049) | `FAILURE` | Room-Fallback-Audit aus #529/#530 besteht jetzt. Zwei weitere Audit-Assertions erwarten noch nicht-nullbare `cache.save…`-Aufrufe; der Worker verwendet korrekt `cache?.save…`, damit Analyse bei nicht verfügbarem Room-Cache weiterläuft. Testvertrag auf optionalen Cachezugriff und persistenten Fehler-Marker ausrichten. |
 
-#519 wurde durch #521 (`SUCCESS`) behoben; #523 (`SUCCESS`) bestätigt die Messlauf-Dokumentation. #525/#527 wurden durch #528 (`SUCCESS`) mit den beiden Testkorrekturen auf `main` abgelöst.
+#529/#530: Die ursprüngliche Room-Fallback-Assertion ist in #531 erfolgreich; beide älteren Läufe sind dadurch abgelöst. #519 wurde durch #521 (`SUCCESS`) behoben; #523 (`SUCCESS`) bestätigt die Messlauf-Dokumentation. #525/#527 wurden durch #528 (`SUCCESS`) mit den beiden Testkorrekturen auf `main` abgelöst.
 
 **Pflege-Regeln:**
 - Direkt nach einem Commit den zugehörigen Run in diese Tabelle aufnehmen, sobald GitHub eine Run-ID liefert. Danach sofort weiterarbeiten.

@@ -53,11 +53,11 @@ class SetAnalysisArchitectureAuditTest {
             worker.contains("catch (cancelled: CancellationException)"))
         assertTrue("Corrupt/unsupported media exceptions must be contained per track",
             worker.contains("catch (failure: Exception)"))
-        assertTrue("Failed source URIs must be marked persistently",
+        assertTrue("Failed source URIs must always have a persistent marker and use Room cache when available",
             worker.contains("AnalysisFailureStore.markNotAnalyzable") &&
-                worker.contains("cache.saveFailure(item.track.uri, item.fingerprint, reason)"))
-        assertTrue("Every successful track result is persisted immediately",
-            worker.contains("cache.saveLoudness(item.track.uri, item.fingerprint, result)"))
+                worker.contains("cache?.saveFailure(item.track.uri, item.fingerprint, reason)"))
+        assertTrue("Every successful track result is written to Room immediately when the cache is available",
+            worker.contains("cache?.saveLoudness(item.track.uri, item.fingerprint, result)"))
         assertTrue("Normal startup scans preserve active work while forced settings scans replace it",
             batchWork.contains("ExistingWorkPolicy.KEEP") &&
                 batchWork.contains("ExistingWorkPolicy.REPLACE") &&
@@ -106,9 +106,9 @@ class SetAnalysisArchitectureAuditTest {
             database.contains("version = 3") &&
                 database.contains(".fallbackToDestructiveMigration()") &&
                 !database.contains("addMigrations("))
-        assertTrue("Batch worker must cache each raw loudness result and non-analyzable failure",
-            worker.contains("cache.saveLoudness(item.track.uri, item.fingerprint, result)") &&
-                worker.contains("cache.saveFailure(item.track.uri, item.fingerprint, reason)"))
+        assertTrue("Batch worker must attempt each raw loudness and failure cache write when Room is available",
+            worker.contains("cache?.saveLoudness(item.track.uri, item.fingerprint, result)") &&
+                worker.contains("cache?.saveFailure(item.track.uri, item.fingerprint, reason)"))
         assertTrue("Analysis controller must return only a fingerprint-matched Room cache result",
             controller.contains("audioCache.loudnessEntry(uri)") &&
                 controller.contains("audioCache.resultFrom(cachedEntry)") &&
