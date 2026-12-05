@@ -27,10 +27,11 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `3e7e999` | [#532](https://github.com/MrLongNight/GainBoy/actions/runs/47541729795) | `FAILURE` | Ein Architektur-Audit erwartete `phase = "initialize_cache"`; der Worker übergibt die Phase an `SetAnalysisLogReporter.batchFailure(..., "initialize_cache", ...)`. Assertion im unmittelbar folgenden Commit auf den tatsächlichen Aufruf angepasst. |
+| `3e7e999` | [#532](https://github.com/MrLongNight/GainBoy/actions/runs/47541729795) | `FAILURE` | Ein Architektur-Audit erwartete `phase = "initialize_cache"`; der Worker übergibt die Phase an `SetAnalysisLogReporter.batchFailure(..., "initialize_cache", ...)`. Assertion im Folge-Commit `0ba01d6` korrigiert; CI-Bestätigung steht aus. |
 | `dff13e4` | [#533](https://github.com/MrLongNight/GainBoy/actions/runs/47542310190) | `IN_PROGRESS` | Entfernt DSP-Presets und Master-Bypass; prüft Modell, UI, Chain, Tests und Dokumentation. |
+| `0ba01d6` | [#534](https://github.com/MrLongNight/GainBoy/actions/runs/47542491108) | `IN_PROGRESS` | Korrigiert den letzten veralteten Room-Fallback-Audit-String; prüft zugleich den aktuellen `main`-Stand. |
 
-#531 wird durch #532 abgelöst: Die beiden nullable Cache-Assertions bestehen; #532 deckt noch den veralteten initialize_cache-Textvergleich auf. #529/#530: Die ursprüngliche Room-Fallback-Assertion ist in #531 erfolgreich; beide älteren Läufe sind dadurch abgelöst. #519 wurde durch #521 (`SUCCESS`) behoben; #523 (`SUCCESS`) bestätigt die Messlauf-Dokumentation. #525/#527 wurden durch #528 (`SUCCESS`) mit den beiden Testkorrekturen auf `main` abgelöst.
+#531 hat die ursprünglichen nullable-Cache-Assertions aus #529/#530 bestätigt; #532 isolierte danach den verbliebenen falschen `initialize_cache`-Stringvergleich. #519 wurde durch #521 (`SUCCESS`) behoben; #523 (`SUCCESS`) bestätigt die Messlauf-Dokumentation. #525/#527 wurden durch #528 (`SUCCESS`) mit den Testkorrekturen auf `main` abgelöst.
 
 **Pflege-Regeln:**
 - Direkt nach einem Commit den zugehörigen Run in diese Tabelle aufnehmen, sobald GitHub eine Run-ID liefert. Danach sofort weiterarbeiten.
