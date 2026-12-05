@@ -12,13 +12,14 @@ GainBoy normalisiert unterschiedlich laute DJ-Sets anhand vollständiger Set-Ana
 4. Kotlin-Dateien < 400 Zeilen; `CustomDspAudioProcessor.kt` und `SetAudioAnalyzer.kt` < 250. Audio-Thread: keine Allokationen, Locks, Logs oder I/O. Canvas-Draw: keine Allokationen.
 5. Persistierte Felder mit Defaults und tolerantem JSON; DataStore niemals destruktiv migrieren. Neue/entfernte Kotlin-Dateien in derselben Änderung in der Routing Map nachführen.
 6. Codeänderungen samt betroffener Doku und Tests committen. Keine Binär-/Audiodateien. Geräteverhalten nur als geprüft melden, wenn es am Gerät geprüft wurde.
+7. APK-Dateiname: `GainBoy-v<versionName>-<versionCode>-<variant>.apk`; `versionCode` in CI = `GITHUB_RUN_NUMBER`. Auch der GitHub-Artifact-Name enthält die Buildnummer.
 
 ## CI-Laufstatus
 
 | Task | Commit | CI-Run | Status | Nacharbeit |
 |---|---|---|---|---|
-| 5.3 | 5c9bb84 | [#553](https://github.com/MrLongNight/GainBoy/actions/runs/47558055732) | in_progress | Build-Status prüfen |
-| CI-Testkorrektur | dieser Commit | nach Push zugeordnet | ausstehend | CI-Ergebnis prüfen |
+
+## Verbindliche Entscheidungen
 
 ## Verbindliche Entscheidungen
 
