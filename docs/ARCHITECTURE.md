@@ -97,7 +97,7 @@ flowchart TD
 2. `PlaybackService` hält `ExoPlayer` und `MediaSession` im `MediaSessionService`.
 3. `DspRenderersFactory` bindet `CustomDspAudioProcessor` in den `DefaultAudioSink` ein.
 4. Der Adapter konvertiert PCM in vorallokierten Blöcken und übergibt die Samples an `DspChain`.
-5. Settings werden über `DspEngineBridge` als unveränderliche Snapshots an die aktive Chain übergeben.
+5. Settings werden über `DspEngineBridge` als unveränderliche Snapshots an die aktive Chain übergeben. Beim Formatwechsel synchronisiert der Adapter diesen Snapshot vor `DspChain.configure()`, damit der erste Block nicht mit einem veralteten Gain-Zustand startet.
 
 ### Reihenfolge der klangverändernden Stufen
 

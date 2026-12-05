@@ -27,11 +27,11 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `ab9d4d9` → `06aeb42` | [#541 FAILURE](https://github.com/MrLongNight/GainBoy/actions/runs/47544594246) → [#543 IN_PROGRESS](https://github.com/MrLongNight/GainBoy/actions/runs/47552851713) | `IN_PROGRESS` | Vier PCM-Adapter-Tests hatten implizit 0 dB erwartet; der Folge-Commit setzt den Test-Pre-Gain explizit auf 0 dB. #541 bleibt offen, bis #543 erfolgreich ist. |
-| `28dcece` → `208d3b7` | [#542](https://github.com/MrLongNight/GainBoy/actions/runs/47552764267) / [#545](https://github.com/MrLongNight/GainBoy/actions/runs/47553111748) | `IN_PROGRESS` | Zwei aufeinanderfolgende CI-Läufe für die Pflege der CI-Statusdokumentation; beide beim letzten Abruf noch aktiv. |
-| `9df8211` | [#544](https://github.com/MrLongNight/GainBoy/actions/runs/47553053508) | `IN_PROGRESS` | Kombinierte Pre-Gain/Trim-Rampe, Start am konfigurierten Zielwert, 0,6-s-Trim-Glättung und Entfernung von `outputTrimDb`. |
+| `9df8211` → aktueller Fix | [#544 FAILURE](https://github.com/MrLongNight/GainBoy/actions/runs/47553053508) → CI-Fix ausstehend | `FAILURE` | Vier Processor-Tests und `DspEngineBridgeTest` zeigen, dass `DspChain.configure()` vor dem Bridge-Sync einen veralteten Gain initialisiert. Fix: Bridge-Snapshot vor Format-Konfiguration anhängen. Zusätzlich ein einzelner Fehler im nebenläufigen Metering-Seqlock-Test; als möglicher Race/Flake separat beobachten, nicht durch Toleranzänderung kaschieren. |
+| `28dcece` → `208d3b7` | [#542 FAILURE](https://github.com/MrLongNight/GainBoy/actions/runs/47552764267) → [#545](https://github.com/MrLongNight/GainBoy/actions/runs/47553111748) / [#546](https://github.com/MrLongNight/GainBoy/actions/runs/47553160798) | `IN_PROGRESS` | #542 wurde durch #543 SUCCESS (PCM-Testkorrektur) abgelöst; die späteren Dokumentationsläufe #545/#546 waren beim letzten Abruf aktiv. |
+| `036635c` | [#547](https://github.com/MrLongNight/GainBoy/actions/runs/47553380691) | `IN_PROGRESS` | Nutzeränderung am CI-Workflow: Unit-Tests werden anhand geänderter Dateien bedingt ausgeführt. Workflow-Validierung läuft. |
 
-Zuletzt erfolgreich: #540 (`db3f135`), #536 (`1be5816`), #535 (`5d2deda`) und #534 (`0ba01d6`). #540 bestätigt die Audit-Korrekturen für Phase 3.C/3.D und die GainPolicy-Einführung.
+Zuletzt erfolgreich: #543 (`06aeb42`), #540 (`db3f135`), #536 (`1be5816`) und #535 (`5d2deda`). #543 bestätigt den Fix der vier PCM-Adapter-Tests aus #541/#542. #540 bestätigt die Audit-Korrekturen für Phase 3.C/3.D und die GainPolicy-Einführung.
 
 **Pflege-Regeln:**
 - Direkt nach einem Commit den zugehörigen Run in diese Tabelle aufnehmen, sobald GitHub eine Run-ID liefert. Danach sofort weiterarbeiten.

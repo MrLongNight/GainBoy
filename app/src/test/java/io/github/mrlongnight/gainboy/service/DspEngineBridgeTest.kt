@@ -2,6 +2,8 @@ package io.github.mrlongnight.gainboy.service
 
 import io.github.mrlongnight.gainboy.dsp.DspChain
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import io.github.mrlongnight.gainboy.dsp.model.GainPolicy
+import kotlin.math.pow
 import io.github.mrlongnight.gainboy.dsp.model.LookaheadLimiterSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -46,7 +48,7 @@ class DspEngineBridgeTest {
             val inputR = inputL.copyOf()
             chain.processBlock(inputL, inputR, inputL.size)
             val snapshot = DspEngineBridge.readMeteringSnapshot()
-            assertEquals(0.5f, snapshot.outputPeakL, 0.01f)
+            assertEquals(0.5f * 10f.pow(GainPolicy.PRE_GAIN_DB / 20f), snapshot.outputPeakL, 0.01f)
 
             DspEngineBridge.setMeteringActive(false)
             chain.processBlock(FloatArray(64) { 1f }, FloatArray(64) { 1f }, 64)

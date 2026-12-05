@@ -160,12 +160,13 @@ class CustomDspAudioProcessor : BaseAudioProcessor() {
             outputBufferPool.clear()
             return
         }
+        // Synchronize the current settings before configure() initializes its gain state.
+        DspEngineBridge.attachChain(chain)
         if (formatChanged) {
             chain.configure(sampleRate, channels)
         } else {
             chain.flushForSeek()
         }
-        DspEngineBridge.attachChain(chain)
         preallocateOutputBuffer()
     }
 
