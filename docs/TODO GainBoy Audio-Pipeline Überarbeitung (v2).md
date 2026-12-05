@@ -27,10 +27,9 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `cf1c12b` / `045e4dc` / `af4e48e` | [#537](https://github.com/MrLongNight/GainBoy/actions/runs/47543598007) / [#538](https://github.com/MrLongNight/GainBoy/actions/runs/47543731897) / [#539](https://github.com/MrLongNight/GainBoy/actions/runs/47543999864) | `FAILURE` | Alle drei Läufe zeigen dieselben zwei UI-Audit-Fehler durch die entfernten Preset-/Advanced-DSP-UI-Elemente. `db3f135` korrigiert die Audits; #540 prüft den Fix. |
-| `db3f135` | [#540](https://github.com/MrLongNight/GainBoy/actions/runs/47544412017) | `IN_PROGRESS` | Verifiziert die korrigierten UI-Audits und den bisherigen Stand einschließlich GainPolicy. |
+| `ab9d4d9` | [#541](https://github.com/MrLongNight/GainBoy/actions/runs/47544594246) | `FAILURE` | Vier Tests in `CustomDspAudioProcessorTest` erwarten noch unveränderte Samples. Durch Pre-Gain/Trim-Kombination liegt der tatsächliche Pegel minimal bzw. beim EOS-Lookahead deutlich darunter. Tests und gewünschte Pipeline-Semantik abgleichen; keine Toleranzblind-Erweiterung. |
 
-Zuletzt erfolgreich: #536 (`1be5816`), #535 (`5d2deda`) und #534 (`0ba01d6`). CI #534 bestätigte außerdem die Korrektur der Room-Fallback-Audits aus #532/#533.
+Zuletzt erfolgreich: #540 (`db3f135`), #536 (`1be5816`), #535 (`5d2deda`) und #534 (`0ba01d6`). #540 bestätigt die Audit-Korrekturen für Phase 3.C/3.D und die GainPolicy-Einführung.
 
 **Pflege-Regeln:**
 - Direkt nach einem Commit den zugehörigen Run in diese Tabelle aufnehmen, sobald GitHub eine Run-ID liefert. Danach sofort weiterarbeiten.
