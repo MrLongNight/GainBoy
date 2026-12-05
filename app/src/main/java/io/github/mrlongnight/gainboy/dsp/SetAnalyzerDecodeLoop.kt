@@ -21,6 +21,7 @@ internal object SetAnalyzerDecodeLoop {
         progress: SetAnalysisProgress,
         diagnostics: SetAnalyzerDiagnosticsCollector
     ) {
+        val pcmAccumulator = SetAnalyzerPcmAccumulator()
         while (true) {
             currentCoroutineContext().ensureActive()
             val sampleTimeUs = extractor.sampleTime
@@ -31,7 +32,7 @@ internal object SetAnalyzerDecodeLoop {
             buffer.position(0)
             buffer.limit(size)
             diagnostics.measureAccumulation {
-                SetAnalyzerPcmAccumulator.accumulate(buffer, encoding, accumulator)
+                pcmAccumulator.accumulate(buffer, encoding, accumulator)
             }
             progress.update(sampleTimeUs)
             diagnostics.measureExtractorRead { extractor.advance() }
@@ -51,6 +52,7 @@ internal object SetAnalyzerDecodeLoop {
         var outputEnded = false
         var waitForInputNext = true
         var lastProgressAtMs = SystemClock.elapsedRealtime()
+        val pcmAccumulator = SetAnalyzerPcmAccumulator()
 
         while (!outputEnded) {
             currentCoroutineContext().ensureActive()
@@ -78,7 +80,7 @@ internal object SetAnalyzerDecodeLoop {
                 when {
                     outputIndex >= 0 -> {
                         outputEnded = consumeOutput(
-                            codec, outputIndex, info, pcmConfig, accumulator, diagnostics
+                            codec, outputIndex, info, pcmConfig, accumulator, pcmAccumulator, diagnostics
                         )
                         madeProgress = true
                     }
@@ -175,6 +177,7 @@ internal object SetAnalyzerDecodeLoop {
         info: MediaCodec.BufferInfo,
         pcmConfig: IntArray,
         accumulator: LoudnessAccumulator,
+        pcmAccumulator: SetAnalyzerPcmAccumulator,
         diagnostics: SetAnalyzerDiagnosticsCollector
     ): Boolean {
         val output = codec.getOutputBuffer(outputIndex)
@@ -184,7 +187,7 @@ internal object SetAnalyzerDecodeLoop {
                 output.position(info.offset)
                 output.limit(info.offset + info.size)
                 diagnostics.measureAccumulation {
-                    SetAnalyzerPcmAccumulator.accumulate(output, pcmConfig[0], accumulator)
+                    pcmAccumulator.accumulate(output, pcmConfig[0], accumulator)
                 }
             }
         } finally {
