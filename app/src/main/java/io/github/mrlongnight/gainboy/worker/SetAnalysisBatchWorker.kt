@@ -58,7 +58,7 @@ class SetAnalysisBatchWorker(
         )
         val tracks = AudioLibraryRepository(applicationContext.contentResolver).loadTracks()
         SetAnalysisLogReporter.batchEvent(applicationContext, "library_loaded", "workId=$id trackCount=${tracks.size}")
-        val cache = AudioAnalysisCacheRepository(applicationContext)
+        val cache = try { AudioAnalysisCacheRepository(applicationContext) } catch (failure: Exception) { SetAnalysisLogReporter.batchFailure(applicationContext, "initialize_cache", id.toString(), failure); null }
         val candidates = ArrayList<PendingAnalysisTrack>(tracks.size)
         val cacheEntries = ArrayList<PendingAnalysisCacheEntry>()
         val pendingTrackByUri = HashMap<String, PendingTrack>()
@@ -107,7 +107,7 @@ class SetAnalysisBatchWorker(
             if (fingerprint != null) {
                 pendingTrackByUri[uriKey] = PendingTrack(track, fingerprint)
                 val entry = try {
-                    cache.loudnessEntry(track.uri)
+                    cache?.loudnessEntry(track.uri)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
@@ -201,7 +201,7 @@ class SetAnalysisBatchWorker(
                 }
                 if (currentFingerprint == item.fingerprint) {
                     try {
-                        cache.saveLoudness(item.track.uri, item.fingerprint, result)
+                        cache?.saveLoudness(item.track.uri, item.fingerprint, result)
                     } catch (cacheFailure: Exception) {
                         if (cacheFailure is CancellationException) throw cacheFailure
                         SetAnalysisLogReporter.cacheFailure(
@@ -253,7 +253,7 @@ class SetAnalysisBatchWorker(
                 }
                 if (currentFingerprint == item.fingerprint) {
                     try {
-                        cache.saveFailure(item.track.uri, item.fingerprint, reason)
+                        cache?.saveFailure(item.track.uri, item.fingerprint, reason)
                     } catch (cacheFailure: Exception) {
                         if (cacheFailure is CancellationException) throw cacheFailure
                         SetAnalysisLogReporter.cacheFailure(

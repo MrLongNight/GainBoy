@@ -27,7 +27,8 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `1982b84` | [#529](https://github.com/MrLongNight/GainBoy/actions/runs/47540369127) | `IN_PROGRESS` | Ergänzt phasenbezogene Scan-/Cache-Fehler, Skip-Gründe und protokollierte Export-/Clipboard-Aktionen. |
+| `1982b84` | [#529](https://github.com/MrLongNight/GainBoy/actions/runs/47540369127) | `FAILURE` | Room-Fallback-Audit zeigte: Cache-Initialisierung konnte den Batch abbrechen. Fix: Batch läuft bei Cache-Ausfall ohne Persistenz weiter. |
+| `2482fbc` | [#530](https://github.com/MrLongNight/GainBoy/actions/runs/47540890827) | `IN_PROGRESS` | Entfernt Kalibrierung und Akku-Optimierungs-Link; die Room-Fallback-Korrektur ist im Folge-Commit. |
 
 #519 wurde durch #521 (`SUCCESS`) behoben; #523 (`SUCCESS`) bestätigt die Messlauf-Dokumentation. #525/#527 wurden durch #528 (`SUCCESS`) mit den beiden Testkorrekturen auf `main` abgelöst.
 

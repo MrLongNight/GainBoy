@@ -117,7 +117,10 @@ class SetAnalysisArchitectureAuditTest {
             waveform.contains("AudioAnalysisCacheRepository(context)") &&
                 waveform.contains("catch (_: Exception)") &&
                 worker.contains("AudioAnalysisCacheRepository(applicationContext)") &&
-                worker.contains("catch (_: Exception)"))
+                worker.contains("phase = \"initialize_cache\"") &&
+                worker.contains("cache?.loudnessEntry(track.uri)") &&
+                worker.contains("cache?.saveLoudness(item.track.uri, item.fingerprint, result)") &&
+                worker.contains("cache?.saveFailure(item.track.uri, item.fingerprint, reason)"))
         assertTrue("Analysis controller must construct Room lazily inside its guarded request",
             controller.contains("private val audioCache by lazy"))
         assertTrue("Both analysis paths must read the source fingerprint",
