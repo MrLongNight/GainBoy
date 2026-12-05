@@ -32,16 +32,19 @@ class DspSettingsSerializerTest {
     }
 
     @Test
-    fun removedMasterBypassAndAdvancedFieldsAreIgnored() {
+    fun legacyRemovedDspFieldsAreIgnoredWhileTargetAndLimiterSurvive() {
         val decoded = DspPresetSerializer.decodeSettings(
-            """{"masterBypass":true,"advancedDspEnabled":true,"staticEq":{"enabled":true},"dynamicBalancer":{},"sidechainAgc":{},"preGainDb":2.0,"futureSetting":true}"""
+            """{"masterBypass":true,"advancedDspEnabled":true,"autoLevel":{"enabled":true,"targetRmsDb":-10.0},"staticEq":{"enabled":true},"dynamicBalancer":{},"sidechainAgc":{},"preGainDb":2.0,"targetLufs":-10.0,"allowedLimiterGrDb":2.5,"automaticTrimDb":-3.0,"limiter":{"enabled":true,"ceilingDbtp":-1.2,"lookaheadMs":7.5,"releaseMs":120.0},"futureSetting":true}"""
         )
 
         assertEquals(2f, decoded.preGainDb, 0f)
-        assertEquals(-8f, decoded.targetLufs, 0f)
-        assertEquals(1f, decoded.allowedLimiterGrDb, 0f)
-        assertEquals(0f, decoded.automaticTrimDb, 0f)
+        assertEquals(-10f, decoded.targetLufs, 0f)
+        assertEquals(2.5f, decoded.allowedLimiterGrDb, 0f)
+        assertEquals(-3f, decoded.automaticTrimDb, 0f)
         assertTrue(decoded.limiter.enabled)
+        assertEquals(-1.2f, decoded.limiter.ceilingDbtp, 0.001f)
+        assertEquals(7.5f, decoded.limiter.lookaheadMs, 0f)
+        assertEquals(120f, decoded.limiter.releaseMs, 0f)
     }
 
     @Test

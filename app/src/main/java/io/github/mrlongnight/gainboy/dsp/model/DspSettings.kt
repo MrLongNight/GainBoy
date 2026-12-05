@@ -9,17 +9,7 @@ data class DspSettings(
     val targetLufs: Float = -8f,
     val allowedLimiterGrDb: Float = 1f,
     val automaticTrimDb: Float = 0f,
-    val autoLevel: AutoLevelSettings = AutoLevelSettings(),
     val limiter: LookaheadLimiterSettings = LookaheadLimiterSettings()
-)
-
-@Serializable
-data class AutoLevelSettings(
-    val enabled: Boolean = true,
-    val targetRmsDb: Float = -15f,
-    val maxBoostDb: Float = 12f,
-    val maxCutDb: Float = 18f,
-    val gateDb: Float = -40f
 )
 
 @Serializable

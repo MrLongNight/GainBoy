@@ -204,6 +204,7 @@ class PlayerUiArchitectureAuditTest {
         val viewModel = source(root, "ui/state/PlayerViewModel.kt")
         val mapper = source(root, "ui/state/PlayerUiStateMapper.kt")
         val queueController = source(root, "ui/state/PlayerQueueController.kt")
+        val settingsModel = source(root, "dsp/model/DspSettings.kt")
 
         assertTrue("The ViewModel delegates startup restoration and queue operations",
             viewModel.contains("queueController.restoreSavedQueue()") &&
@@ -223,8 +224,9 @@ class PlayerUiArchitectureAuditTest {
         assertTrue("All DSP settings must be returned from DataStore without forced defaults",
             preferences.contains("prefs[DspPreferenceKeys.dspSettings]") &&
                 !preferences.contains("preGainDb = 0f") &&
-                !preferences.contains("outputTrimDb = 0f") &&
-                !preferences.contains("autoLevel = stored.autoLevel.copy"))
+                !preferences.contains("outputTrimDb = 0f"))
+        assertTrue("Unused AutoLevel settings are absent from the model",
+            !settingsModel.contains("AutoLevelSettings") && !settingsModel.contains("autoLevel"))
     }
 
     @Test
