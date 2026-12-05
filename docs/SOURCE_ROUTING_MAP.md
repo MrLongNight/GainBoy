@@ -55,6 +55,7 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMath.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisResult.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalyzerDecodeLoop.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisProgress.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisDiagnostics.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisGainDiagnostics.kt`
@@ -128,6 +129,7 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/VisualizerUtils.kt`
 
 ### Hintergrund-Worker (`worker/`)
+- `app/src/main/java/io/github/mrlongnight/gainboy/worker/AnalysisProgressThrottler.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWorker.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisLogReporter.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisWorker.kt`
@@ -158,6 +160,7 @@ Tests mirror the source package structure. Die folgenden Testdateien bilden die 
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/LookaheadLimiterStageTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/MeteringTapStageTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMathTest.kt`
+- `app/src/test/java/io/github/mrlongnight/gainboy/dsp/LoudnessAccumulatorGateTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisProgressTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/LoudnessAccumulatorDiagnosticsTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisGainDiagnosticsTest.kt`
@@ -174,3 +177,6 @@ Tests mirror the source package structure. Die folgenden Testdateien bilden die 
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/state/SavedQueueRestorePolicyTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisTrackPolicyTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/visualizer/StereoMeterScaleTest.kt`
+### Worker tests (Pure JVM)
+
+- `app/src/test/java/io/github/mrlongnight/gainboy/worker/AnalysisProgressThrottlerTest.kt`

@@ -27,11 +27,9 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `935c84b` | [#506](https://github.com/MrLongNight/GainBoy/actions/runs/47443517980) | `FAILURE` | Playback-Logger-Konstruktorbindung fehlerhaft; expliziter `writeEvent`-Parameter erforderlich. |
-| `0c2afd1` | [#507](https://github.com/MrLongNight/GainBoy/actions/runs/47444053777) | `IN_PROGRESS` | Logfile-Export; Commit enthält den in #506 gefundenen Logger-Kompilierfehler. |
-| `bd11062` | [#508](https://github.com/MrLongNight/GainBoy/actions/runs/47444137975) | `IN_PROGRESS` | CI-Tabellenpflege; gleicher Basisstand mit Logger-Kompilierfehler. |
+| `1b3f77b` | [#511](https://github.com/MrLongNight/GainBoy/actions/runs/47448468686) | `IN_PROGRESS` | Non-blocking MediaCodec-Drain, zeitbasierter Idle-Abbruch, WorkManager-Progress-Throttling und synthetische Lautheits-Regressionstests. |
 
-#501–#505 wurden mit `SUCCESS` abgeschlossen. #506 deckte einen Kotlin-Kompilierfehler im Playback-Logger-Konstruktor auf; der Fix wird mit expliziter benannter Parameterbindung und Audit umgesetzt. Die früheren Audit-Fehler #498/#499 sind mit #500 (SUCCESS) verifiziert behoben.
+#506–#508 waren Fehler auf älteren Commits vor dem Logger-Fix; #509 und der Main-Merge #510 haben diesen Fix mit `SUCCESS` bestätigt. Aktueller Performance-Commit: `1b3f77b`.
 
 **Pflege-Regeln:**
 - Direkt nach einem Commit den zugehörigen Run in diese Tabelle aufnehmen, sobald GitHub eine Run-ID liefert. Danach sofort weiterarbeiten.
@@ -73,24 +71,24 @@ Zuerst, damit Messdaten früh entstehen und der Nutzer parallel zum Aufräumen m
 
 ## Phase 2 — Analyzer-Performance (datengetrieben)
 
-Ausgangslage: Der Decode-Loop wartet pro Durchlauf bis zu 2 × 10 ms (Input- und Output-Dequeue) und holt nur einen Puffer pro Durchlauf ab. Die Sample-Verarbeitung allein (ca. 10 Mio. Samples für 2 min) kostet rechnerisch etwa eine Sekunde und ist als alleinige Ursache unplausibel; ob sie doch ins Gewicht fällt, zeigt Messlauf 1. Außerdem löst der Fortschritts-Callback pro Sekunde **Audio**zeit einen WorkManager-Schreibvorgang aus — nach einer Beschleunigung wird das selbst zum Flaschenhals.
+Vorheriger Quellcode-Befund: Der Decode-Loop wartete pro Durchlauf bis zu 2 × 10 ms (Input- und Output-Dequeue) und verarbeitete höchstens einen Puffer je Seite. Außerdem löste der Fortschritts-Callback pro Sekunde Audiozeit einen WorkManager-Schreibvorgang aus. Die fest spezifizierten Wartezeit- und Progress-Engpässe sind in den Tasks 2.2 und 2.3 adressiert; die Rechenanteile 2.4/2.5/2.6 bleiben bis zu tatsächlichen Diagnosedaten konditional.
 
-- [ ] **2.1 Auswertung** von Messlauf 1 in `docs/ANALYSIS.md` (Abschnitt „Performance-Befunde“). Regel: CPU-Zeit ≪ Wallzeit → Wartezeit (A, B, D); CPU ≈ Wallzeit → Rechenzeit (C).
-- [ ] **2.2 A – Decode-Loop** in neue Datei `SetAnalyzerDecodeLoop.kt`; `SetAudioAnalyzer.kt` wird Orchestrator (Ziel ≤ 200 Zeilen). Inputs in Schleife mit `dequeueInputBuffer(0)`, Outputs in Schleife mit `dequeueOutputBuffer(info, 0)` bis < 0; nur wenn ein Durchlauf nichts bewegt hat, einmal blockierend (≤ 10 ms) warten. Idle-Abbruch zeitbasiert (> 5 s ohne Fortschritt).
-- [ ] **2.3 B – Fortschritt drosseln** im Worker: `setProgressAsync` nur bei geänderter Prozentzahl und mindestens 500 ms Wallzeit seit dem letzten Aufruf.
-- [ ] **2.4 C – Block-Verarbeitung** (nur wenn Messlauf 1/2 einen Akkumulationsanteil > 25 % zeigt): `LoudnessAccumulator.addInterleaved(samples, count)`; PCM-Konvertierung in kleine reine Hilfsklasse (neue Datei, JVM-testbar). Ergebnis muss dem Sample-für-Sample-Pfad entsprechen (Test).
+- [ ] **2.1 Auswertung** von Messlauf 1 in `docs/ANALYSIS.md` (Abschnitt „Performance-Befunde“). Der Quellcode-Befund ist dokumentiert; CPU-/Wallzeit und Zeitanteile eines realen Geräts liegen noch nicht vor. Regel: CPU-Zeit ≪ Wallzeit → Wartezeit (A, B, D); CPU ≈ Wallzeit → Rechenzeit (C).
+- [x] **2.2 A – Decode-Loop:** `SetAnalyzerDecodeLoop.kt` drainiert Input- und Output-Puffer in non-blocking Schleifen mit Timeout 0. Nur wenn eine vollständige Runde nichts bewegt hat, wird genau eine Seite bis maximal 10 ms blockierend abgefragt; Input/Output-Warte-Seite wechselt. Der Idle-Abbruch basiert auf 5 Sekunden Wallzeit. `SetAudioAnalyzer.kt` ist Orchestrator mit 115 Zeilen (Ziel ≤ 200).
+- [x] **2.3 B – Fortschritt drosseln:** Beide WorkManager-Analysepfade schreiben Progress nur bei geänderter Prozentzahl und mindestens 500 ms monotoner Wallzeit seit dem letzten asynchronen Update.
+- [ ] **2.4 C – Block-Verarbeitung** nur wenn Messlauf 1/2 einen Akkumulationsanteil > 25 % zeigt: `LoudnessAccumulator.addInterleaved(samples, count)`; PCM-Konvertierung in kleine reine Hilfsklasse (neue Datei, JVM-testbar). Ergebnis muss dem Sample-für-Sample-Pfad entsprechen (Test).
 - [ ] **2.5 D – Datenquelle**, falls der Extractor-Read-Anteil groß ist: `ContentResolver.openFileDescriptor(uri, "r")` statt `setDataSource(context, uri, null)`.
 - [ ] **2.6 E – Async-`MediaCodec`** nur, wenn A–D nicht reichen. Kein Selbstzweck.
-- [ ] **2.7 JVM-Tests** (`LoudnessAccumulatorGateTest.kt`, synthetische Signale):
+- [x] **2.7 JVM-Tests** (`LoudnessAccumulatorGateTest.kt`, synthetische Signale):
   - Stereo, 997 Hz, −23 dBFS Spitze auf beiden Kanälen → −23,0 LUFS (±0,1).
   - 40 s bei −20 dBFS + 20 s bei −45 dBFS (> 10 LU leiser) → ≈ −20,0 LUFS (leiser Teil vom relativen Gate verworfen).
   - 40 s bei −20 dBFS + 20 s bei −26 dBFS → ≈ −21,25 LUFS (±0,15; beide Teile über dem Gate).
   - Stille → `integratedLufs == null`.
-  - Mono liefert dasselbe wie Stereo mit identischen Kanälen (Dual-Mono, bewusst). ffmpeg `ebur128` zeigt für Mono-Dateien 3 LU weniger; in `docs/ANALYSIS.md` vermerken.
-  - Echte Dateien (MP3/AAC/FLAC/WAV) gehen in JVM-Tests nicht (`MediaCodec`/`MediaExtractor` sind Android-only). Der Referenzvergleich mit `ffmpeg -i set.mp3 -af ebur128=peak=true -f null -` ist ✋ Nutzeraufgabe.
+  - Mono entspricht Stereo mit identischen Kanälen (Dual-Mono). ffmpeg `ebur128` kann für Mono-Dateien 3 LU niedriger ausweisen; siehe `docs/ANALYSIS.md`.
+  - Echte Dateien (MP3/AAC/FLAC/WAV) bleiben Android-/Gerätetests; ein Referenzvergleich mit ffmpeg ist eine separate Geräte-/Dateiprüfung.
 
-* **Ziel:** ≥ 20× Echtzeit (2-h-Set ≤ 6 min); Untergrenze der alten Planung: 8× (2 h ≤ 15 min). Zusätzlich relevant: Auf neueren Android-Versionen ist die Laufzeit von `dataSync`-Foreground-Diensten begrenzt (ca. 6 h je 24 h); bei der heutigen Geschwindigkeit bräuchte ein 2-h-Set rechnerisch rund 5 h.
-* **✋ Messlauf 2** nach den Maßnahmen, Log wie in Messlauf 1.
+* **Ziel:** ≥ 20× Echtzeit (2-h-Set ≤ 6 min); Untergrenze der alten Planung: 8× (2 h ≤ 15 min). Eine echte Geschwindigkeitsmessung wird durch CI/JVM-Tests nicht behauptet.
+* **✋ Messlauf 1** für reale CPU-/Wallzeit und Decoder-Anteile bleibt offen; **✋ Messlauf 2** nach den Maßnahmen dient dem direkten Vorher/Nachher-Vergleich.
 
 ## Phase 3 — Aufräumen (vier Commits, jeder CI-grün)
 

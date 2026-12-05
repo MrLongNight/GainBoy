@@ -47,13 +47,16 @@ class SetAnalysisWorker(
         val sourceFingerprint = MediaStoreAudioFingerprintReader.read(applicationContext, uri)
         val dspSettings = SetAnalysisLogReporter.readDspSettings(applicationContext)
         return try {
+            val progressThrottler = AnalysisProgressThrottler()
             val result = SetAudioAnalyzer().analyze(applicationContext, uri) { percent, _ ->
-                setProgressAsync(
-                    workDataOf(
-                        KEY_PROGRESS_COMPLETED to percent,
-                        KEY_PROGRESS_TOTAL to 100
+                if (progressThrottler.shouldPublish(percent)) {
+                    setProgressAsync(
+                        workDataOf(
+                            KEY_PROGRESS_COMPLETED to percent,
+                            KEY_PROGRESS_TOTAL to 100
+                        )
                     )
-                )
+                }
             }
             SetAnalysisLogReporter.analysisSucceeded(applicationContext, uri, result, dspSettings)
             AnalysisFailureStore.clear(applicationContext, uri)

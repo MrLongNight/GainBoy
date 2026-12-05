@@ -190,6 +190,45 @@ class SetAnalysisArchitectureAuditTest {
                 logger.contains("private val elapsedRealtimeMs: () -> Long"))
     }
 
+    @Test
+    fun analyzerDecodeLoopDrainsAvailableBuffersAndUsesOneBoundedIdleWait() {
+        val root = projectRoot()
+        val analyzer = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt").readText()
+        val decodeLoop = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalyzerDecodeLoop.kt").readText()
+
+        assertTrue("SetAudioAnalyzer remains a small orchestration boundary",
+            analyzer.lines().size < 200 &&
+                analyzer.contains("SetAnalyzerDecodeLoop.decodeCodecStream"))
+        assertTrue("All ready input and output buffers are drained without blocking",
+            decodeLoop.contains("dequeueInputBuffer(0L)") &&
+                decodeLoop.contains("dequeueOutputBuffer(info, 0L)") &&
+                decodeLoop.contains("while (!inputEnded)") &&
+                decodeLoop.contains("while (!outputEnded)"))
+        assertTrue("An idle pass performs only one bounded blocking wait",
+            decodeLoop.contains("if (madeProgress)") &&
+                decodeLoop.contains("val blockForInput = !inputEnded && waitForInputNext") &&
+                decodeLoop.contains("DEQUEUE_WAIT_TIMEOUT_US = 10_000L"))
+        assertTrue("A stalled decoder is aborted by wall time, not an arbitrary poll count",
+            decodeLoop.contains("SystemClock.elapsedRealtime()") &&
+                decodeLoop.contains("IDLE_TIMEOUT_MS = 5_000L") &&
+                !decodeLoop.contains("MAX_IDLE_POLLS"))
+    }
+
+    @Test
+    fun analysisWorkersThrottleProgressByChangedPercentageAndWallTime() {
+        val root = projectRoot()
+        val batchWorker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWorker.kt").readText()
+        val singleWorker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisWorker.kt").readText()
+        val throttler = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/AnalysisProgressThrottler.kt").readText()
+
+        assertTrue("Both analysis workers use percentage-change throttling",
+            batchWorker.contains("progressThrottler.shouldPublish(trackPercent)") &&
+                singleWorker.contains("progressThrottler.shouldPublish(percent)"))
+        assertTrue("Progress writes are separated by at least 500 ms of monotonic wall time",
+            throttler.contains("MIN_INTERVAL_MS = 500L") &&
+                throttler.contains("System.nanoTime()"))
+    }
+
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
         while (!File(current, "settings.gradle.kts").isFile && current.parentFile != null) {
