@@ -18,7 +18,7 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     private val metering = MeteringTapStage()
     @Volatile private var sampleRate = 48_000
     @Volatile private var channelCount = 2
-    private var preGain = 1f
+    private val preGainLinear = dbToLinear(GainPolicy.PRE_GAIN_DB)
     private var automaticTrimGain = 1f
     /** Snapshot used by the last audio block; EOS padding must use the same DSP configuration. */
     private var lastProcessedSettings = settings.get()
@@ -53,7 +53,6 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
             limiter.configure(this.sampleRate, this.channelCount)
             metering.configure(this.sampleRate, this.channelCount)
             val current = settings.get()
-            preGain = dbToLinear(current.preGainDb)
             automaticTrimGain = dbToLinear(current.automaticTrimDb)
         }
     }
@@ -92,17 +91,14 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     ) {
         lastProcessedSettings = current
         metering.captureInput(left, right, frameCount)
-        val smoothing = 1f - exp(-frameCount.toFloat() / (sampleRate * GAIN_SMOOTHING_SECONDS))
-        val startPreGain = preGain
-        preGain += (dbToLinear(current.preGainDb) - preGain) * smoothing
         val trimSmoothing = 1f - exp(
             -frameCount.toFloat() / (sampleRate * AUTOMATIC_TRIM_SMOOTHING_SECONDS)
         )
         val startAutomaticTrimGain = automaticTrimGain
         automaticTrimGain += (dbToLinear(current.automaticTrimDb) - automaticTrimGain) * trimSmoothing
-        val startCombinedGain = (startPreGain * startAutomaticTrimGain)
+        val startCombinedGain = (preGainLinear * startAutomaticTrimGain)
             .coerceIn(dbToLinear(GainPolicy.MIN_TOTAL_GAIN_DB), dbToLinear(GainPolicy.MAX_TOTAL_GAIN_DB))
-        val targetCombinedGain = (preGain * automaticTrimGain)
+        val targetCombinedGain = (preGainLinear * automaticTrimGain)
             .coerceIn(dbToLinear(GainPolicy.MIN_TOTAL_GAIN_DB), dbToLinear(GainPolicy.MAX_TOTAL_GAIN_DB))
         applyGainRamp(left, right, frameCount, startCombinedGain, targetCombinedGain)
 
@@ -115,7 +111,6 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
 
     private fun resetStages() {
         limiter.reset()
-        preGain = 1f
         automaticTrimGain = 1f
     }
 
@@ -138,7 +133,6 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     private fun finite(value: Float) = if (value.isFinite()) value else 0f
 
     private companion object {
-        const val GAIN_SMOOTHING_SECONDS = 0.02f
         const val AUTOMATIC_TRIM_SMOOTHING_SECONDS = 0.6f
     }
 }

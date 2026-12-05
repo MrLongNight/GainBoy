@@ -28,7 +28,7 @@ class PlaybackPipelineLoggerTest {
         val events = mutableListOf<String>()
         val logger = PlaybackPipelineLogger(events::add) { 0L }
         val uri = "content://audio/track"
-        val settings = DspSettings().copy(preGainDb = -6f)
+        val settings = DspSettings()
 
         logger.onTrackAnalysis(uri, analyzedResult())
         logger.onPlaybackSnapshot(uri, 2f, settings, false, false, 0f)

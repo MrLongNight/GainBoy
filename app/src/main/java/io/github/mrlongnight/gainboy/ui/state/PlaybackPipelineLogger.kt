@@ -7,6 +7,7 @@ import io.github.mrlongnight.gainboy.data.PipelineLog
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisGainDiagnostics
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisResult
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import io.github.mrlongnight.gainboy.dsp.model.GainPolicy
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.Locale
@@ -23,7 +24,6 @@ internal class PlaybackPipelineLogger(
     private var observedUri: String? = null
     private var hasObservedUri = false
     private var lastTrimDb = 0f
-    private var lastPreGainDb = 0f
     private var lastBoundary: String? = null
     private var hasLoggedTrim = false
     private var limiterWindowStartMs: Long? = null
@@ -95,14 +95,13 @@ internal class PlaybackPipelineLogger(
             lastPlaybackState = playbackState
         }
         val safeTrim = trimDb.takeIf { it.isFinite() } ?: 0f
-        val safePreGain = settings.preGainDb.takeIf { it.isFinite() } ?: 0f
+        val safePreGain = GainPolicy.PRE_GAIN_DB
         val matchingAnalysis = analysisResult.takeIf { analyzedUri == uri }
         val boundary = matchingAnalysis?.let {
             SetAnalysisGainDiagnostics.activeLimit(it.integratedLufs, it.maxPeakDbfs, settings)
         }
         if (!hasLoggedTrim ||
             abs(safeTrim - lastTrimDb) > DB_EPSILON ||
-            abs(safePreGain - lastPreGainDb) > DB_EPSILON ||
             boundary != lastBoundary
         ) {
             writeEvent(
@@ -112,7 +111,6 @@ internal class PlaybackPipelineLogger(
                     " boundary=" + (boundary ?: "unknown")
             )
             lastTrimDb = safeTrim
-            lastPreGainDb = safePreGain
             lastBoundary = boundary
             hasLoggedTrim = true
         }

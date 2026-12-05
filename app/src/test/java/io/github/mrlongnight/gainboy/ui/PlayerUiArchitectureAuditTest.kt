@@ -199,6 +199,22 @@ class PlayerUiArchitectureAuditTest {
     }
 
     @Test
+    fun fixedPreGainAndLimiterDriveMakeupAreNotUserAdjustable() {
+        val root = projectRoot()
+        val settings = source(root, "dsp/model/DspSettings.kt")
+        val limiterPanel = source(root, "ui/controls/LookaheadLimiterPanel.kt")
+
+        assertTrue("Pre-gain is fixed by GainPolicy instead of stored as a setting",
+            !settings.contains("val preGainDb:"))
+        assertTrue("Limiter drive and makeup are neutralized at the DSP handoff",
+            settings.contains("driveDb = 0f") && settings.contains("makeupDb = 0f"))
+        assertTrue("The limiter panel exposes only its functional controls",
+            !limiterPanel.contains("Output Drive") &&
+                !limiterPanel.contains("Makeup") &&
+                limiterPanel.contains("PrecisionSlider(\"Ceiling\""))
+    }
+
+    @Test
     fun savedQueueAndCompleteDspSettingsAreRestoredInsteadOfDiscarded() {
         val root = projectRoot()
         val preferences = source(root, "data/DspPreferencesRepository.kt")

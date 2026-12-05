@@ -1,171 +1,90 @@
-# TODO: GainBoy Audio-Pipeline Überarbeitung (v2)
+# GainBoy – Audio-Pipeline: offene Arbeit
 
-*Revidierte Fassung für einen Coding Agent ohne Codeausführung (nur CI) · Basis: Commit 383a52d (main) · Stand 05.12.2026*
+GainBoy normalisiert unterschiedlich laute DJ-Sets anhand vollständiger Set-Analysen. Bei Abweichungen wird der Algorithmus korrigiert, nicht der Nutzer. Dieses Dokument enthält nur aktuelle Regeln, Entscheidungen und offene Aufgaben.
 
-GainBoy macht genau eine Sache: automatische Pegelvereinheitlichung über Set-Analyse. Alles, was das nicht direkt unterstützt, wird entfernt. Waveform, Level Meter, System Boost und Limiter bleiben. Solange dieses Dokument offen ist, hat es Vorrang vor den Invarianten in `AGENTS.md` zu Master-Bypass, Advanced-DSP und DSP-Reihenfolge (siehe 0.1).
+**✋ = Geräteprüfung/Messung durch den Nutzer.** CI-Erfolg ersetzt keine Laufzeit- oder Hörprüfung.
 
-**✋ = nur der Nutzer kann das (Gerät/Messung).** Alles andere erledigt der Agent. Phasen in Reihenfolge abarbeiten. CI wird pro Commit nachgeführt; auf Ergebnisse wird nicht gewartet. Eine Phase gilt erst als abgeschlossen, wenn für ihren letzten maßgeblichen Commit Debug, Release, Tests und Lint erfolgreich sind.
+## Arbeitsregeln
 
-## A. Arbeitsregeln für CI-only
+1. Kleine, unabhängige Commits direkt auf `main`; nach jedem Commit den nächsten unabhängigen Task beginnen, nicht auf CI warten.
+2. CI-Status nur in der Tabelle unten führen. Offene Runs beim nächsten Commit einmal prüfen; Fehler bis zur erfolgreichen Korrektur offen halten. Höchstens drei offene Einträge.
+3. Vor Löschen/Umbenennen Aufrufer, Definitionen, Tests, Audit-Assertions und `docs/SOURCE_ROUTING_MAP.md` prüfen; Änderungen gemeinsam committen.
+4. Kotlin-Dateien < 400 Zeilen; `CustomDspAudioProcessor.kt` und `SetAudioAnalyzer.kt` < 250. Audio-Thread: keine Allokationen, Locks, Logs oder I/O. Canvas-Draw: keine Allokationen.
+5. Persistierte Felder mit Defaults und tolerantem JSON; DataStore niemals destruktiv migrieren. Neue/entfernte Kotlin-Dateien in derselben Änderung in der Routing Map nachführen.
+6. Codeänderungen samt betroffener Doku und Tests committen. Keine Binär-/Audiodateien. Geräteverhalten nur als geprüft melden, wenn es am Gerät geprüft wurde.
 
-1. **Kleine Commits, direkt weiterarbeiten.** Jeder Commit löst einen CI-Lauf für seinen SHA aus. Nach dem Push weder warten noch pollen; unmittelbar mit dem nächsten eindeutig spezifizierten Task fortfahren. Frühere CI-Läufe werden bei jedem folgenden Commit einmalig geprüft. Der Workflow verwendet SHA-spezifische Concurrency-Gruppen und `cancel-in-progress: false`, damit Folge-Commits vorherige Läufe nicht abbrechen.
-2. **Referenzen vor dem Löschen.** Vor jedem Löschen/Umbenennen Symbol und Dateiname in `app/src/main`, `app/src/test`, `docs/` und `AGENTS.md` suchen. Reihenfolge: Aufrufer → Definition → Tests → Routing Map. Alles im selben Commit.
-3. **Audit-Tests sind String-Greps über den Quelltext** (`GainBoyArchitectureAuditTest`, `PlayerUiArchitectureAuditTest`, `SetAnalysisArchitectureAuditTest`; außerdem `ReleaseArchitectureAuditTest` und `StereoRmsEventArchitectureTest` — vor Berührung von Release-Config bzw. `StereoRmsEvents` lesen). Vor jeder Änderung die Assertions lesen, die die Datei erwähnen, und im selben Commit auf den neuen Sollzustand umschreiben. Nicht abschwächen; löschen nur, wenn das Feature entfällt.
-4. **Zeilenlimits.** Jede `.kt` (auch Tests) < 400 Zeilen. `CustomDspAudioProcessor.kt` und `SetAudioAnalyzer.kt` < 250 (Ziel ≤ 220). Neue Logik immer in neue Dateien. Nach dem Schreiben die Datei neu lesen und Zeilen zählen.
-5. **Routing Map.** Jede neue/gelöschte/verschobene `.kt` (inkl. Tests) im selben Commit in `docs/SOURCE_ROUTING_MAP.md` eintragen bzw. entfernen.
-6. **Echtzeit-Pfad.** In `processBlock()` und allem, was es aufruft: kein Logging, keine Allokation, keine Locks, kein I/O. Logging nur außerhalb des Audio-Threads.
-7. **Canvas-Draw.** Keine Allokationen (`FloatArray(`, `Paint(`, `listOf`, `.map`). Text über vorallokierte `CharArray` wie `writeMeterValue()` in `OutputMeters.kt`, kein `String.format` im Draw.
-8. **Persistenz.** Neue Felder mit Default; JSON bleibt tolerant (`ignoreUnknownKeys` ist bereits aktiv). DataStore nie destruktiv; der Room-Cache darf (`fallbackToDestructiveMigration`).
-9. **CI sieht nicht:** Compose-Laufzeitfehler (z. B. `LazyColumn` in `verticalScroll` stürzt zur Laufzeit ab), MediaCodec-Verhalten, FileProvider-Konfiguration, WorkManager, Hörbares. Dafür gibt es ✋-Checkpoints. Nichts als „verifiziert“ melden, was nur CI-grün ist.
-10. **Docs im selben Commit** wie die Code-Änderung. Geräte-Checkboxen in `docs/DEVICE_VALIDATION.md` hakt nur der Nutzer ab.
-11. Keine Audiodateien oder andere Binärdateien ins Repo.
+## CI-Laufstatus
 
+| Task | Commit | CI-Run | Status | Nacharbeit |
+|---|---|---|---|---|
+| 4.4 | dieser Commit | nach Push zugeordnet | ausstehend | CI-Fehler beheben, falls vorhanden |
 
-### CI-Laufstatus
+## Verbindliche Entscheidungen
 
-Stand: **05.12.2026**, geprüft gegen GitHub Actions für `main` (Branch-HEAD `383a52d`).
+- **E1 Pre-Gain:** Konstant −6 dB (`GainPolicy.PRE_GAIN_DB`). Der Track-Trim wird relativ dazu berechnet; Pre-Gain + Trim ergibt den Gesamtgain zum Ziel.
+- **E2 Analyse:** Batch beim App-Start und über „Alle Sets neu analysieren“. Wiedergabe startet keine Analyse. Nicht analysiert → nur Pre-Gain.
+- **E3 Limiter:** Nur Ceiling, Lookahead und Release sind bedienbar. Drive und Makeup bleiben 0.
+- **E4 Peak-Regel:** `min(Lautheits-Gain, Peak-Gain)`; aktive Grenze LOUDNESS / PEAK / CLAMP wird protokolliert. Algorithmusänderungen erst nach Messdaten.
+- **E5 Meter:** RETRO_GBC nutzt `RetroMetering`, modern nutzt `OutputMeters`; gemeinsame Telemetrie in `OutputMeterTelemetry`.
+- **E6 Akku-Link:** Entfernt. Bei Abbruch der Analyse im Nubia-Hintergrundbetrieb wieder einführen.
+- **E7 System Boost:** Logik unverändert; Text beschreibt Kopfhörer-Bindung und Pause während GainBoy-Wiedergabe.
 
-Aktuell sind keine offenen, laufenden oder unbestätigten CI-Fehler in der Tabelle. Der neueste Lauf #548 ist für den aktuellen `main`-SHA erfolgreich. Die fehlgeschlagenen Läufe #544–#547 sind durch den erfolgreichen Folge-Lauf #548 auf dem aktuellen Stand abgelöst.
+## Phase 2 — Analyzer-Performance
 
-| Commit | CI-Run | Status | Befund / nächster Fix |
-|---|---|---|---|
-| – | – | – | Keine offenen CI-Läufe oder unbestätigten CI-Fehler. |
+- [x] PCM-Block-Verarbeitung: wiederverwendeter Float-Puffer und `LoudnessAccumulator.addInterleaved(samples, count)`; Ergebnisgleichheit durch JVM-Tests und CI bestätigt.
+- [ ] ✋ **Messlauf 2:** dieselbe Datei auf demselben Gerät wie Messlauf 1 analysieren. Wallzeit und `accumulationMs` vergleichen; kein Geschwindigkeitsgewinn aus CI/JVM-Tests ableiten.
+- Datenquellen-Wechsel und asynchroner MediaCodec sind derzeit nicht freigegeben: nur nach Messlauf 2 bei belegtem Extractor-/Decoder-Engpass neu bewerten.
 
-Zuletzt erfolgreich: [#548](https://github.com/MrLongNight/GainBoy/actions/runs/47553583841) (`383a52d`, aktueller `main`-HEAD), [#543](https://github.com/MrLongNight/GainBoy/actions/runs/47552851713) (`06aeb42`), [#540](https://github.com/MrLongNight/GainBoy/actions/runs/47544412017) (`db3f135`), [#536](https://github.com/MrLongNight/GainBoy/actions/runs/47542833623) (`1be5816`) und [#535](https://github.com/MrLongNight/GainBoy/actions/runs/47542774026) (`5d2deda`).
+## Phase 4 — Gain-Pipeline
 
-**Letzte Fehler und Ablösung:**
-- #544 (`9df8211`), #545 (`208d3b7`) und #546 (`e5eaaee`) schlugen bei der Gain-Initialisierung bzw. einem einzelnen Seqlock-Test fehl. Der Korrekturstand wurde mit #548 SUCCESS bestätigt.
-- #547 (`036635c`) schlug nach der CI-Workflow-Änderung fehl. Der unmittelbar folgende Lauf #548 auf dem aktuellen `main`-HEAD ist SUCCESS.
-- #542 wurde bereits durch #543 SUCCESS abgelöst.
+Ziel: Input → fester Pre-Gain → statischer Track-Trim → Lookahead-Limiter → Metering-Tap.
 
-**Pflege-Regeln:**
-- Nach jedem Commit den zugehörigen Run in diese Tabelle aufnehmen, sobald GitHub eine Run-ID liefert.
-- Bei jedem weiteren Commit die Status aller in dieser Tabelle geführten Runs einmal abrufen und die Tabelle aktualisieren. Nicht pollen und nicht auf aktive Läufe warten.
-- Bei `FAILURE` den fehlgeschlagenen Job-Log lesen, die konkrete Ursache beheben und den Fix im unmittelbar nächsten passenden Commit aufnehmen. Audit-Tests niemals abschwächen, nur um CI grün zu bekommen.
-- Einen Fehler erst aus der offenen Tabelle entfernen, wenn ein nachfolgender CI-Lauf die Korrektur erfolgreich bestätigt.
-- Abgeschlossene erfolgreiche oder durch einen verifizierten Fix abgelöste Läufe aus dieser Tabelle entfernen. Nie mehr als drei offene/aktive/fehlerhafte Läufe gleichzeitig in der Tabelle führen.
-
-## B. Entscheidungen (Default, bis der Nutzer widerspricht)
-
-- **E1 Pre-Gain:** Konstante −6 dB (`GainPolicy.PRE_GAIN_DB`), wirkt für nicht analysierte Sets. Der Track-Trim wird **relativ zum Pre-Gain** berechnet, sodass Pre-Gain + Trim = Gesamtgain zum Ziel. Ohne das landen alle Sets 6 dB unter `targetLufs`.
-- **E2 Analyse-Auslösung** bleibt wie im Code: Batch beim App-Start und „Alle Sets neu analysieren“. Wiedergabe startet nie eine Analyse (Audit-Tests erzwingen das). Nicht analysiert → nur Pre-Gain.
-- **E3 Limiter-Panel:** Nur Ceiling, Lookahead und Release bleiben bedienbar. Drive und Makeup werden fest 0 (sie verschieben die Lautheit an der Analyse vorbei).
-- **E4 Peak-Regel** (`min(Lautheits-Gain, Peak-Gain)`) bleibt vorerst. Die aktive Grenze (LOUDNESS / PEAK / CLAMP) wird geloggt und angezeigt. Algorithmusänderungen erst nach Messdaten (Phase 7).
-- **E5 Meter:** Standardtheme ist RETRO\_GBC (`RetroMetering`), das moderne Theme nutzt `OutputMeters`. Beide müssen dieselben Neuerungen zeigen; Gemeinsames in `OutputMeterTelemetry`.
-- **E6 Akku-Link** wird entfernt. Bricht die Analyse auf dem Nubia im Hintergrund ab, wieder einführen.
-- **E7 System Boost** bleibt unverändert; nur der Text wird angepasst (wirkt nur mit Kopfhörern und nur, wenn GainBoy nicht spielt).
-
-## Phase 0 — Basis schaffen
-
-- [x] **0.1 AGENTS.md + Scope:** Abschnitt „Aktiver Umbau“ ergänzen: verweist auf dieses Dokument und nennt die Vorrangregel (Master-Bypass-, Advanced-DSP- und DSP-Reihenfolge-Invarianten gelten nicht mehr; Neufassung in Phase 8). `docs/SCOPE.md` anlegen: „GainBoy normalisiert die Lautstärke unterschiedlich lauter DJ-Sets automatisch auf ein einheitliches Ziel-Niveau. Bei Abweichungen wird der Algorithmus korrigiert, nicht der Nutzer.“ plus Entscheidungen E1–E7.
-- [x] **0.2 CI-Signal verbessern** (eigener Commit): In `.github/workflows/android.yml` den Lint-Schritt mit `if: ${{ !cancelled() }}` versehen (er läuft sonst nicht, wenn Tests fehlschlagen). In `app/build.gradle.kts` Testfehler mit voller Meldung ins Log schreiben (`testOptions.unitTests.all { it.testLogging { events("failed"); exceptionFormat = FULL } }`), damit die Audit-Meldungen im CI-Log stehen. Strings, die `GainBoyArchitectureAuditTest` in der Gradle-Datei prüft, nicht verändern.
-- [x] **0.3 Grüne Baseline:** `PlayerUiArchitectureAuditTest.kt` hat 408 Zeilen. Die vier Settings-Tests (`playerAndSettingsAreTheOnlyDestinations…`, `settingsKeepAutoLevel…`, `settingsDynamicsExpose…`, `experimentalDspControls…`) in neue `PlayerUiSettingsAuditTest.kt` verschieben (eigene private Helfer `source()`/`projectRoot()`), Routing Map ergänzen. Sonst nichts ändern. CI bestätigt die Baseline über die CI-Laufstatus-Tabelle; die weitere Task-Arbeit wird nicht bis zum Ergebnis angehalten.
-
-
-**Stand 1.2:** Vollständige Analyse-Diagnostik wird am Laufzeitergebnis mitgeführt und in beiden WorkManager-Analysepfaden außerhalb des Audio-Threads in `PipelineLog` geschrieben. Die Room-Persistenz bleibt unverändert.
-
-## Phase 1 — Logging und Messinstrumentierung
-
-Zuerst, damit Messdaten früh entstehen und der Nutzer parallel zum Aufräumen messen kann.
-
-- [x] **1.1 `PipelineLog`** (neu in `data/`, nie im Audio-Thread): ein einzelner Hintergrund-Writer. Rotation: zwei Dateien à max. 512 KB. Kopfzeile mit `BuildConfig.VERSION_NAME`/`VERSION_CODE`, Gerät, Android-Version. Reine Format-/Rotationslogik in eigener, testbarer Klasse.
-- [x] **1.2 Analyse-Log pro Set und Lebenszyklus:** Vollständige Decoder-Diagnostik plus Beginn, Erfolg, Fehler, Abbruch und Skip-Grund. Auch ohne optionale `SetAnalysisResult.diagnostics` werden die verfügbaren Ergebniswerte protokolliert. Fehler enthalten Fehlerklasse, Cause-Chain und begrenzten Stack-Ausschnitt. Batch-Start/Ende, Preferences, Bibliotheks-Scan, Fingerprint-/Cache-Lookups, Skip-Gründe und Persistenzfehler werden phasenbezogen erfasst. URI-Werte nur als Schema plus Hash. Zeit pro Puffer messen, nie pro Sample. Neue Logik in neue Dateien (Analyzer-Limit!).
-- [x] **1.3 Wiedergabe-Log:** Ereignisse bei Trackwechsel (URI-Hash, analysiert ja/nein) und Trim-Änderung (Ziel-Trim, Pre-Gain, Grenze); 1-Hz-Sample der Limiter-Reduktion (Maximum seit dem letzten Sample), nur während der Wiedergabe. Gesampelt im ViewModel-Polling, nicht im Audio-Thread. Ist Metering im Hintergrund inaktiv, nur Ereignisse loggen.
-- [x] **1.4 Export und Zwischenablage:** Button „LOGFILE EXPORTIEREN“ im SYSTEM-Tab über `FileProvider` und `ACTION_SEND` mit `FLAG_GRANT_READ_URI_PERMISSION`; zusätzlich „NUR LOG-INHALT KOPIEREN“ zum direkten Kopieren der chronologisch aneinandergehängten Logdatei-Inhalte ohne Dateinamen/Trenner. Export-/Kopier-Anforderungen und Fehler werden ebenfalls protokolliert. Kein Log-Text im Intent (Binder-Limit).
-- [x] **1.5 Tests:** Rotation, Formatierung, chronologische Zusammenführung, Exception-Kontext und getrennte Clipboard-Aktion als JVM-/Architekturtests.
-
-* **✋ Messlauf 1:** Debug-APK aus dem CI-Artefakt installieren, ein langes Set (idealerweise 2 h) und ein kurzes Set per „ALLE SETS NEU ANALYSIEREN“ analysieren, Log exportieren und als `docs/measurements/messlauf-1.txt` ins Repo legen (oder dem Agent geben). Dabei prüfen, ob der Export-Button das Share-Sheet öffnet.
-
-## Phase 2 — Analyzer-Performance (datengetrieben)
-
-Vorheriger Quellcode-Befund: Der Decode-Loop wartete pro Durchlauf bis zu 2 × 10 ms (Input- und Output-Dequeue) und verarbeitete höchstens einen Puffer je Seite. Außerdem löste der Fortschritts-Callback pro Sekunde Audiozeit einen WorkManager-Schreibvorgang aus. Die fest spezifizierten Wartezeit- und Progress-Engpässe sind in den Tasks 2.2 und 2.3 adressiert; die Rechenanteile 2.4/2.5/2.6 bleiben bis zu tatsächlichen Diagnosedaten konditional.
-
-- [x] **2.1 Auswertung Messlauf 1:** `docs/ANALYSIS.md` dokumentiert die Gerätedaten. Die PCM-Akkumulation beträgt 304.047 ms bzw. 50,85 % der 597.957 ms Wallzeit. Die Prozess-CPU-Zeit ist wegen möglicher paralleler App-Arbeit nicht isoliert interpretierbar.
-- [x] **2.2 A – Decode-Loop:** `SetAnalyzerDecodeLoop.kt` drainiert Input- und Output-Puffer in non-blocking Schleifen mit Timeout 0. Nur wenn eine vollständige Runde nichts bewegt hat, wird genau eine Seite bis maximal 10 ms blockierend abgefragt; Input/Output-Warte-Seite wechselt. Der Idle-Abbruch basiert auf 5 Sekunden Wallzeit. `SetAudioAnalyzer.kt` ist Orchestrator mit 115 Zeilen (Ziel ≤ 200).
-- [x] **2.3 B – Fortschritt drosseln:** Beide WorkManager-Analysepfade schreiben Progress nur bei geänderter Prozentzahl und mindestens 500 ms monotoner Wallzeit seit dem letzten asynchronen Update.
-- [ ] **2.4 C – Block-Verarbeitung:** Messlauf 1 überschreitet mit 50,85 % die >25-%-Schwelle. Umsetzung in PR #32: `LoudnessAccumulator.addInterleaved(samples, count)`, wiederverwendeter Float-Puffer und JVM-Tests für Ergebnisgleichheit. CI-Verifikation und Messlauf 2 stehen noch aus.
-- [ ] **2.5 D – Datenquelle**, falls der Extractor-Read-Anteil groß ist: `ContentResolver.openFileDescriptor(uri, "r")` statt `setDataSource(context, uri, null)`.
-- [ ] **2.6 E – Async-`MediaCodec`** nur, wenn A–D nicht reichen. Kein Selbstzweck.
-- [x] **2.7 JVM-Tests** (`LoudnessAccumulatorGateTest.kt`, synthetische Signale):
-  - Stereo, 997 Hz, −23 dBFS Spitze auf beiden Kanälen → −23,0 LUFS (±0,1).
-  - 40 s bei −20 dBFS + 20 s bei −45 dBFS (> 10 LU leiser) → ≈ −20,0 LUFS (leiser Teil vom relativen Gate verworfen).
-  - 40 s bei −20 dBFS + 20 s bei −26 dBFS → ≈ −21,25 LUFS (±0,15; beide Teile über dem Gate).
-  - Stille → `integratedLufs == null`.
-  - Mono entspricht Stereo mit identischen Kanälen (Dual-Mono). ffmpeg `ebur128` kann für Mono-Dateien 3 LU niedriger ausweisen; siehe `docs/ANALYSIS.md`.
-  - Echte Dateien (MP3/AAC/FLAC/WAV) bleiben Android-/Gerätetests; ein Referenzvergleich mit ffmpeg ist eine separate Geräte-/Dateiprüfung.
-
-* **Ziel:** ≥ 20× Echtzeit (2-h-Set ≤ 6 min); Untergrenze der alten Planung: 8× (2 h ≤ 15 min). Eine echte Geschwindigkeitsmessung wird durch CI/JVM-Tests nicht behauptet.
-* **✋ Messlauf 1** für reale CPU-/Wallzeit und Decoder-Anteile bleibt offen; **✋ Messlauf 2** nach den Maßnahmen dient dem direkten Vorher/Nachher-Vergleich.
-
-## Phase 3 — Aufräumen (vier Commits, jeder CI-grün)
-
-Pro Commit gelten die Regeln A2, A3 und A5.
-
-- [x] **3.A Kalibrierung und Akku-Link:** Kalibrierungscontroller, WAV-/Tonplan-Dateien und Tests entfernt; Kalibrierungszustand, Start/Stop-Methoden, Sonderbehandlung im Player und Cache-Datei-Löschung entfernt. Testton-UI und Akku-Optimierungs-Link aus Settings entfernt. Implementierung in Commit `2482fbc`; durch Android CI #534 (`SUCCESS`) auf dem Nachfolge-Commit `0ba01d6` mitgeprüft.
-- [x] **3.B Presets und Master-Bypass:** Preset-Modell/-UI, ViewModel- und DataStore-Preset-Flows sowie Preset-Serializer-Funktionen entfernt. `masterBypass` aus `DspSettings` und `DspChain` entfernt; Lookahead-Latenz hängt nur noch vom Limiterstatus ab. Settings-Serializer-Roundtrip und Alt-JSON-Kompatibilität bleiben getestet. Implementierung in Commit `dff13e4`; durch Android CI #534 (`SUCCESS`) auf dem Nachfolge-Commit `0ba01d6` mitgeprüft.
-- [ ] **3.C Advanced-DSP:** EQ-, Dynamic-Balancer- und Sidechain-AGC-Stages, Panels, Tests und Fünf-Band-Visualizer entfernt. `DspChain` besteht nur aus Pre-Gain/Trim, Lookahead-Limiter und Metering-Tap; `DspSettings` enthält keine Advanced-Modelle mehr. Balancer-Telemetrie entfernt; `BiquadFilter` samt Test nach Referenzprüfung gelöscht, `FftEngine` bleibt. Implementierung in Commit `cf1c12b`; CI #537/#538 zeigte zwei veraltete UI-Audit-Assertions; `db3f135` korrigiert sie, Bestätigung durch #540 offen.
-- [ ] **3.D AutoLevel-Reste:** `AutoLevelSettings` und das Feld `autoLevel` entfernt; alter JSON-Input mit `masterBypass`, `advancedDspEnabled`, `autoLevel` und Advanced-DSP-Feldern bleibt tolerant. Implementierung in Commit `045e4dc`; CI #538 scheiterte nur an denselben UI-Audit-Assertions; Korrektur in `db3f135`, Bestätigung durch #540 offen.
-
-* **✋ Kurzcheck** nach 3.D: App startet, Settings öffnen, Musik spielt.
-
-## Phase 4 — Schlanke Pipeline und Gain-Mathematik
-
-Ziel: Input → Pre-Gain → Track-Trim → Limiter → Metering-Tap.
-
-- [ ] **4.1 `GainPolicy`** (neu, `dsp/model/`, reines JVM): `PRE_GAIN_DB = -6f`, `MIN_TOTAL_GAIN_DB = -12f`, `MAX_TOTAL_GAIN_DB = 18f`; Trim-Bereich = Gesamtbereich − Pre-Gain. Die heute duplizierten Klemmwerte in `SetAnalysisMath`, `AutomaticTrimState`, `freezeForHandoff`, `DspChain` und der Diagnosegrenze in `SetAnalysisGainDiagnostics` darauf umstellen. Implementierung in diesem Commit; CI-Gate offen.
-- [ ] **4.2 Trim relativ zum Pre-Gain:** `SetAnalysisMath.calculateStaticTrimDb(..., preGainDb: Float = 0f)` — Name und Default erhalten, sonst brechen Tests und Audit-Strings. `AutomaticTrimState.applyAnalysis` übergibt `GainPolicy.PRE_GAIN_DB`. Die aktive Grenze (LOUDNESS/PEAK/CLAMP) über eine zweite Funktion liefern, ohne die bestehende Signatur zu ändern. Tests in `SetAnalysisMathTest`: bei Pre-Gain −6 und Ziel −8, Set −14 LUFS, Peak −6 dBFS → Gesamtgain +6, Trim +12; Set mit Peak 0 dBFS → durch Peak begrenzt. Implementierung in diesem Commit; CI-Gate offen. Das Peak-begrenzte Beispiel verwendet 1,5 dB Limiter-Budget.
-- [ ] **4.3 `DspChain` auf drei Stufen:** Pre-Gain und Trim werden als eine kombinierte Rampe angewendet; `outputTrimDb` entfällt. In `configure()` startet der Gain-Zustand direkt beim Zielwert statt bei 1,0 (kein kurzer Lautstärkesprung nach Formatwechsel). `AUTOMATIC_TRIM_SMOOTHING_SECONDS` ist auf 0,6 s gesetzt (≈ 99 % nach 2,8 s). Umsetzung auf `main`; CI-Gate offen.
-- [ ] **4.4 `DspSettings`:** `preGainDb`, `outputTrimDb` entfernen. **Verschachteltes `limiter`-Objekt und bestehende Feldnamen behalten** (nicht flachziehen, sonst gehen gespeicherte Limiter-Werte verloren). In `freezeForHandoff` `limiter.driveDb` und `makeupDb` auf 0 erzwingen (E3) und `automaticTrimDb` auf den Trim-Bereich klemmen. Drive-/Makeup-Regler aus `LookaheadLimiterPanel` entfernen.
-- [ ] **4.5 Metering-Umbenennung:** `agcGainDb` → `trimGainDb`. Veröffentlicht wird der **tatsächlich angewendete (geglättete)** Trim in dB statt des Ziels `automaticTrimDb`. Betroffen: `DspMetering`, `DspMeteringSnapshot`, `EmptyDspMetering`, `MeteringTapStage`, `DspChain`, `OutputMeterTelemetry`, `DspChainTest` (der Test, der `agcGainDb == automaticTrimDb` fordert) und die Audit-Strings `agcGainDb`/`"AGC"` in `PlayerUiArchitectureAuditTest`.
-- [ ] **4.6 Audit-Strings in `PlayerViewModel` unverändert lassen:** `applyAutomaticAnalysisTrim`, `automaticTrimState.applyAnalysis(trackUri, result, _uiState.value.dspSettings)`, `settings.copy(automaticTrimDb = automaticTrimState.trimDb)`, `resetForTrack`. Die Mathematik ändert sich unterhalb dieser Aufrufe.
-
-* **✋ Hörtest:** zwei Sets mit deutlich unterschiedlicher Lautheit; gleicher Eindruck? Fade beim Start hörbar, aber unauffällig?
+- [ ] **4.4 Settings und Limiter:** `preGainDb` aus `DspSettings` entfernen; verschachteltes `limiter`-Objekt und Feldnamen erhalten. `freezeForHandoff` erzwingt `driveDb = 0` und `makeupDb = 0`; beide Regler aus `LookaheadLimiterPanel` entfernen.
+- [ ] **4.5 Metering:** `agcGainDb` in `trimGainDb` umbenennen. Den tatsächlich angewendeten/geglätteten Trim veröffentlichen, nicht den Zielwert `automaticTrimDb`. Betroffene Modelle, Stage, Telemetrie, Tests und Audit-Assertions aktualisieren.
+- [ ] **4.6 ViewModel-Audit:** Die erwarteten Aufrufe `applyAutomaticAnalysisTrim`, `automaticTrimState.applyAnalysis(...)`, `settings.copy(automaticTrimDb = ...)` und `resetForTrack` erhalten; Mathematik unterhalb dieser Grenze ändern.
 
 ## Phase 5 — Level Meter und Spektrum
 
-- [ ] **5.1 Original-Pegel:** `DspMetering` liefert `inputPeakL/R` und `inputRmsL/R` bereits (vor Pre-Gain gemessen, `captureInput`). Kein neuer Messpunkt in `CustomDspAudioProcessor` nötig; die Datei bleibt unangetastet. `StereoRmsFrame` enthält nur den Output; den Original-Pegel im Canvas über `meteringProvider()` lesen (vom Audit verlangt).
-- [ ] **5.2 Dual-Anzeige** in `OutputMeters` und `RetroMetering` (gemeinsame Zeichenhilfe in neuer Datei in `ui/visualizer/`): Output wie bisher als RMS-Segmente, Original als schmale Markierung oder zweite dünne Leiste je Kanal.
-- [ ] **5.3 Gain-Anzeige** als eigene Leiste unter dem Pegel (Skala −12…+18 dB, 0 dB markiert), nicht als Umfärbung der Pegelsegmente (deren Farben bedeuten SAFE/WARNING/CLIPPING). Modus A: Gesamtgain in einer Farbe. Modus B: Pre-Gain und Trim getrennt.
-- [ ] **5.4 Minidisplays** in `OutputMeterTelemetry` (von beiden Themes genutzt): Pre-Gain, Trim, Gesamt, jeweils dB und %. % = 10^(dB/20) × 100. Text per `CharArray`-Writer; Gesamt = `PRE_GAIN_DB` + `trimGainDb`. Aus „AGC“ wird „TRIM“.
-- [ ] **5.5 Spektrum und Toggles:** Heute liegt `LiveVisualizerHeader` (Spektrum + Meter) im ANALYSE-Tab der Settings, die Pegelanzeige zusätzlich im Player. Ziel: Level Meter und Spektrum im Player-Deck, Spektrum unter dem Meter; Visualizer aus den Settings entfernen. Neue Felder in `UiAppearanceSettings` (Defaults: alles an, Modus A): `showLevelMeter`, `showSpectrum`, `showPreGain`, `showTrim`, `showTotalGain`, `gainDisplayMode`. Setter in `UiAppearanceController`, Schalter im DESIGN-Tab (`AppearanceSettingsPanel`), `UiAppearanceSettingsTest` erweitern. Audit-Assertion `LiveVisualizerHeader(viewModel)` in Settings anpassen.
+- [ ] **5.1 Original-Pegel:** Vor Pre-Gain gemessene `inputPeakL/R` und `inputRmsL/R` über `meteringProvider()` im Canvas lesen. `CustomDspAudioProcessor` nicht erneut instrumentieren.
+- [ ] **5.2 Dual-Anzeige:** In `OutputMeters` und `RetroMetering` Output-RMS-Segmente und Original-Pegel als schmale Markierung/zweite Leiste je Kanal darstellen; gemeinsame Zeichenhilfe in `ui/visualizer/`.
+- [ ] **5.3 Gain-Leiste:** Separate Skala −12…+18 dB mit 0-dB-Markierung unter dem Pegel. SAFE/WARNING/CLIPPING-Farben des Pegelmeters unverändert lassen. Modus A: Gesamtgain; Modus B: Pre-Gain und Trim getrennt.
+- [ ] **5.4 Minidisplays:** Pre-Gain, Trim und Gesamtgain in dB und Prozent (`10^(dB/20) × 100`) über `OutputMeterTelemetry` für beide Themes. Text per vorallokiertem `CharArray`; AGC-Beschriftung durch TRIM ersetzen.
+- [ ] **5.5 Player-Toggles:** Spektrum unter das Level Meter im Player-Deck verlagern und aus Settings entfernen. `UiAppearanceSettings`: `showLevelMeter`, `showSpectrum`, `showPreGain`, `showTrim`, `showTotalGain`, `gainDisplayMode`; Setter, DESIGN-Schalter, Tests und Audit aktualisieren.
 
-* **✋ Sichtcheck** in beiden Themes (RETRO\_GBC und modern): Original-/Output-Pegel, Gain-Leiste, Minidisplays, Toggles.
+*✋ Sichtcheck in RETRO_GBC und modern: Original-/Output-Pegel, Gain-Leiste, Minidisplays und Toggles.*
 
 ## Phase 6 — Erklärtexte und Analyse-Tab
 
-- [ ] **6.1 Audio-Tab-Texte** (gegenüber der alten Fassung korrigiert):
-  - `targetLufs`: „Ziel-Lautheit. Der Trim jedes bereits analysierten Sets wird sofort daraus neu berechnet; die Analyse selbst bleibt unverändert.“ (Der Regler wirkt also sofort, nicht erst nach einer Analyse.)
-  - `allowedLimiterGrDb`: „Wie stark der Limiter ein Set beim Anheben dauerhaft begrenzen darf. 0 = nie. Bei Sets mit hohen Spitzen bestimmt dieser Wert, wie weit sie angehoben werden.“
-  - Limiter-Panel (nur Ceiling/Lookahead/Release): Ceiling geht in die Trim-Berechnung ein; Lookahead und Release wirken live.
-- [ ] **6.2 System-Tab:** System Boost: „Zusätzlicher Verstärker für andere Apps, nur mit angeschlossenem Kopfhörer. Pausiert, solange GainBoy spielt. Experimentell, nicht jedes Gerät unterstützt ihn.“ Logfile-Export hier.
-- [ ] **6.3 Kontexttexte** in den Minidisplays: Pre-Gain = fester Startwert für nicht analysierte Sets (Headroom). Trim = pro Set berechnet, sodass Pre-Gain + Trim das Ziel erreicht, soweit Peak- und Limiter-Budget es erlauben.
-- [ ] **6.4 Analyse-Tab:** Status-Text, „Alle Sets neu analysieren“ und „Abbrechen“ bleiben. Neue schreibgeschützte Liste je Set: integrated LUFS, Peak, Trim, aktive Grenze (Lautheit/Peak), Dauer, Status. Dafür neue DAO-Abfrage `getAllLoudness()` plus kleiner Controller. **Keine `LazyColumn`:** die Settings liegen in einer `verticalScroll`-Column, das stürzt zur Laufzeit ab. Normale `Column`, höchstens 50 Zeilen sichtbar, dazu „Mehr anzeigen“.
+- [ ] **6.1 Audio-Texte:** Ziel-Lautheit erklärt die sofortige Neuberechnung des Trims ohne erneute Analyse. Limiter-Gr erklärt das erlaubte dauerhafte Begrenzen beim Anheben. Ceiling beeinflusst Trim; Lookahead/Release wirken live.
+- [ ] **6.2 System-Text:** System Boost als experimentellen Zusatzverstärker für andere Apps beschreiben, nur mit Kopfhörer und pausiert während GainBoy spielt. Logfile-Export bleibt hier.
+- [ ] **6.3 Gain-Kontext:** Pre-Gain als festen Headroom-Startwert erklären; Trim als pro Set berechnete Ergänzung zum Ziel unter Berücksichtigung von Peak-/Limiter-Budget.
+- [ ] **6.4 Analyse-Liste:** Pro Set LUFS, Peak, Trim, aktive Grenze, Dauer und Status anzeigen. Neue DAO-Abfrage `getAllLoudness()` plus kleiner Controller. Wegen bestehender `verticalScroll`-Column keine `LazyColumn`; normale Column mit maximal 50 sichtbaren Zeilen und „Mehr anzeigen“.
 
-* **✋ Sichtcheck** Analyse-Tab und Log-Export.
+*✋ Sichtcheck Analyse-Tab und Logfile-Export.*
 
-## Phase 7 — Algorithmus-Spezifikation und Gate-Validierung
+## Phase 7 — Algorithmus und Gate-Validierung
 
-- [ ] **7.1 `docs/ANALYSIS.md`:** Ist-Stand dokumentieren: BS.1770-4 K-Filter, 400-ms-Blöcke mit 100 ms Hop, absolutes Gate −70 LUFS, relatives Gate −10 LU, Histogramm mit 0,1-LU-Bins, Mono als Dual-Mono, mehr als 2 Kanäle nicht analysierbar, Trim-Formel inklusive Peak-Regel (nur Sample-Peak, kein True Peak), Verhalten bei Intro/Break/Outro (leise Blöcke verwirft das relative Gate).
-- [ ] **7.2 Datenbasis ✋:** mindestens 5 Sets analysieren (typisch laut, langes Ambient-Intro, langer Break, sehr laut/geclippt, leise). Die Logs liefern LUFS für −10 LU, −15 LU und ohne relatives Gate sowie den verworfenen Blockanteil.
-- [ ] **7.3 Entscheidungsregel:** Standard (−10 LU) beibehalten, solange |LUFS(−10) − LUFS(−15)| ≤ 1,5 LU. Bei größerer Abweichung das Set nach Gehör vergleichen (✋) und die Entscheidung begründet in `docs/ANALYSIS.md` festhalten. Ebenso auswerten, wie oft die Peak-Grenze statt der Lautheit den Trim bestimmt. Ist das häufig, ist das Ziel-Niveau mit dem aktuellen Limiter-Budget nicht für alle Sets erreichbar → Entscheidung E4 überprüfen.
-- [ ] **7.4 Falls der Algorithmus geändert wird:** Room-`version` erhöhen (Cache ist regenerierbar, `fallbackToDestructiveMigration` ist aktiv) und die Audit-Assertion `version = 3` anpassen. Danach analysiert der App-Start automatisch neu.
-- [ ] **7.5 Verhalten ohne Analyse** in `docs/ANALYSIS.md` festschreiben: neues Set → Pre-Gain; Analyse nur über Batch (E2); Trim vorhanden → Fade über ca. 3 s (4.3); Analyse fehlgeschlagen → Wiedergabe mit Pre-Gain, Log-Eintrag.
+- [ ] **7.1 `docs/ANALYSIS.md`:** BS.1770-4 K-Filter, 400-ms-Blöcke/100-ms-Hop, absolutes Gate −70 LUFS, relatives Gate −10 LU, 0,1-LU-Histogramm, Dual-Mono, Kanalgrenze, Sample-Peak statt True Peak und Verhalten bei Intro/Break/Outro dokumentieren.
+- [ ] ✋ **7.2 Datenbasis:** Mindestens fünf Sets (typisch laut, langes Ambient-Intro, langer Break, sehr laut/geclippt, leise) analysieren. Logs für −10 LU, −15 LU, ohne relatives Gate und verworfenen Blockanteil sichern.
+- [ ] **7.3 Entscheidung:** −10-LU-Standard beibehalten, solange die Abweichung zu −15 LU ≤ 1,5 LU ist. Größere Abweichung nach Gehör bewerten und E4 anhand der Häufigkeit der Peak-Begrenzung überprüfen.
+- [ ] **7.4 Cache-Version:** Nur bei Algorithmusänderung Room-Version erhöhen und Audit-Assertion aktualisieren; App-Start analysiert den regenerierbaren Cache neu.
+- [ ] **7.5 Analyse-Fallback:** Neues/fehlgeschlagen analysiertes Set → Pre-Gain; Analyse nur über Batch; gespeicherter Trim mit ca. 3-s-Fade; Fehler im Log.
 
-## Phase 8 — Abschluss, Docs, CI
+## Phase 8 — Abschluss
 
-- [ ] **8.1 `AGENTS.md` neu fassen:** Master-Bypass-Invariante, Advanced-Opt-in und alte DSP-Reihenfolge entfernen. Neu: Reihenfolge Pre-Gain + Trim → Limiter → Metering-Tap, `GainPolicy`, Logging nie im Audio-Thread, Verweis auf `docs/ANALYSIS.md` und `docs/SCOPE.md`. Abschnitt „Aktiver Umbau“ entfernen.
-- [ ] **8.2 `README.md`, `docs/ARCHITECTURE.md`, `docs/SOURCE_ROUTING_MAP.md`** angleichen (gelöschte und neue Dateien).
-- [ ] **8.3 `docs/DEVICE_VALIDATION.md`:** Abschnitte „Erweiterter DSP“ und „Kalibrierung“ streichen. Pflichtteil ergänzen um „Zwei Sets, gleiche Lautheit“, „Fade am Setstart“, „Limiter ohne Pumpen/Clipping“, „Log-Export“. Setup bleibt: Nubia mit kabelgebundenen JBL-In-Ears.
-- [ ] **8.4 `TODO.md`:** Erledigtes entfernen, Offenes (Gerätetest, Dependency-Updates) belassen. Dieses Dokument löschen, wenn alles erledigt ist.
-- [ ] **8.5 Vollständige CI** für den letzten `main`-SHA: Debug, Release, Tests, Lint, alles SUCCESS.
+- [ ] **8.1 `AGENTS.md`:** Alte Master-Bypass-/Advanced-DSP-Invarianten und „Aktiver Umbau“ entfernen; neue Reihenfolge, GainPolicy, Audio-Thread-Logging-Regel und Verweise auf `ANALYSIS.md`/`SCOPE.md` aufnehmen.
+- [ ] **8.2 Doku:** README, Architektur-Referenz und Source Routing Map mit dem tatsächlichen Stand abgleichen.
+- [ ] **8.3 Geräte-Checkliste:** Alte Abschnitte zu erweitertem DSP/Kalibrierung entfernen; Lautheitsvergleich, Fade, Limiter und Log-Export ergänzen. Setup: Nubia + JBL-In-Ears.
+- [ ] **8.4 `TODO.md`:** Nur offene Gerätetests und Dependency-Updates belassen. Diese Datei löschen, wenn alle Aufgaben abgeschlossen sind.
+- [ ] **8.5 Vollständige CI:** Debug, Release, JVM-/Architekturtests und Lint für den letzten `main`-SHA erfolgreich.
 
-## Phase 9 — ✋ Gerätetest (nur Nutzer)
+## Phase 9 — ✋ Gerätetest
 
-- [ ] Nubia + JBL-In-Ears, Checkliste aus `docs/DEVICE_VALIDATION.md`.
-- [ ] Zwei unterschiedlich laute Sets: Analyse abwarten, abspielen. Gleiche wahrgenommene Lautstärke?
-- [ ] Fade beim Wechsel von „nur Pre-Gain“ zu „Pre-Gain + Trim“ hörbar, aber nicht störend?
-- [ ] Limiter greift nicht hörbar ein (kein Pumpen, kein Clipping); das Log zeigt die Limiter-Reduktion.
-- [ ] Ergebnis (PASS/FAIL, Commit, Android-Version) in `docs/DEVICE_VALIDATION.md` eintragen.
+- [ ] Nubia + JBL-In-Ears gemäß `docs/DEVICE_VALIDATION.md`.
+- [ ] Zwei unterschiedlich laute Sets: gleiche wahrgenommene Lautheit?
+- [ ] Wechsel von Pre-Gain zu Pre-Gain + Trim: Fade hörbar, aber unauffällig?
+- [ ] Limiter ohne Pumpen/Clipping; Log zeigt die Limiter-Reduktion.
+- [ ] PASS/FAIL, Commit und Android-Version in `docs/DEVICE_VALIDATION.md` eintragen.
 
 ## Nicht im Scope
 

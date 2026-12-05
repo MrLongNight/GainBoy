@@ -54,7 +54,7 @@ class DspEngineBridgeTest {
             chain.processBlock(FloatArray(64) { 1f }, FloatArray(64) { 1f }, 64)
             assertSame(snapshot, DspEngineBridge.readMeteringSnapshot())
 
-            val updated = initial.copy(preGainDb = -3f)
+            val updated = initial.copy(automaticTrimDb = 2f)
             DspEngineBridge.setSettings(updated)
             assertEquals(updated, chain.currentSettings())
         } finally {

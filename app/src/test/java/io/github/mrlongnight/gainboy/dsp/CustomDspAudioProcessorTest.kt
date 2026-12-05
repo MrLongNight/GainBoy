@@ -71,8 +71,8 @@ class CustomDspAudioProcessorTest {
     @Test fun partialFloatFrameIsCarriedAcrossInputBuffers() {
         DspEngineBridge.setSettings(
             DspSettings(
-                // These tests isolate PCM framing and buffering from the default -6 dB pre-gain.
-                preGainDb = 0f,
+                // +6 dB trim offsets the fixed -6 dB pre-gain for unity-gain framing checks.
+                automaticTrimDb = 6f,
                 limiter = LookaheadLimiterSettings(enabled = false)
             )
         )
@@ -93,8 +93,8 @@ class CustomDspAudioProcessorTest {
             val output = processor.getOutput().order(ByteOrder.nativeOrder())
             assertEquals("the split 4-byte sample must be reconstructed with the next frame",
                 8, output.remaining())
-            assertEquals(0.5f, output.float, 0f)
-            assertEquals(0.5f, output.float, 0f)
+            assertEquals(0.5f, output.float, 0.00001f)
+            assertEquals(0.5f, output.float, 0.00001f)
         } finally {
             processor.reset()
             DspEngineBridge.setSettings(DspSettings())
@@ -104,8 +104,8 @@ class CustomDspAudioProcessorTest {
     @Test fun largeInputUsesFixedReusableOutputBufferWithoutDroppingFrames() {
         DspEngineBridge.setSettings(
             DspSettings(
-                // These tests isolate PCM framing and buffering from the default -6 dB pre-gain.
-                preGainDb = 0f,
+                // +6 dB trim offsets the fixed -6 dB pre-gain for unity-gain framing checks.
+                automaticTrimDb = 6f,
                 limiter = LookaheadLimiterSettings(enabled = false)
             )
         )
@@ -134,7 +134,7 @@ class CustomDspAudioProcessorTest {
                     assertTrue("BaseAudioProcessor output storage must be reused", reusableOutput === output)
                 }
                 outputFrames += output.remaining() / Float.SIZE_BYTES
-                while (output.hasRemaining()) assertEquals(0.25f, output.float, 0f)
+                while (output.hasRemaining()) assertEquals(0.25f, output.float, 0.00001f)
                 assertTrue("queueInput must advance the source buffer", input.position() > before)
             }
             assertEquals(sourceFrames, outputFrames)
@@ -147,8 +147,8 @@ class CustomDspAudioProcessorTest {
     @Test fun newFormatRemainsPendingUntilFlushAndOldBuffersKeepTheirOriginalLayout() {
         DspEngineBridge.setSettings(
             DspSettings(
-                // These tests isolate PCM framing and buffering from the default -6 dB pre-gain.
-                preGainDb = 0f,
+                // +6 dB trim offsets the fixed -6 dB pre-gain for unity-gain framing checks.
+                automaticTrimDb = 6f,
                 limiter = LookaheadLimiterSettings(enabled = false)
             )
         )
@@ -166,8 +166,8 @@ class CustomDspAudioProcessorTest {
             processor.queueInput(oldInput)
             val oldOutput = processor.getOutput().order(ByteOrder.nativeOrder())
             assertEquals(2 * Float.SIZE_BYTES, oldOutput.remaining())
-            assertEquals(0.25f, oldOutput.float, 0f)
-            assertEquals(-0.5f, oldOutput.float, 0f)
+            assertEquals(0.25f, oldOutput.float, 0.00001f)
+            assertEquals(-0.5f, oldOutput.float, 0.00001f)
 
             processor.flush()
             val newInput = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder())
@@ -262,8 +262,8 @@ class CustomDspAudioProcessorTest {
 
     @Test fun endOfStreamDrainsLookaheadSamplesAndPreservesTheTrackTail() {
         val settings = DspSettings(
-            // This test measures limiter tail preservation, not the pre-gain ramp.
-            preGainDb = 0f,
+            // +6 dB trim offsets the fixed -6 dB pre-gain for this limiter-tail test.
+            automaticTrimDb = 6f,
             limiter = LookaheadLimiterSettings(ceilingDbtp = 0f, lookaheadMs = 5f)
         )
         DspEngineBridge.setSettings(settings)

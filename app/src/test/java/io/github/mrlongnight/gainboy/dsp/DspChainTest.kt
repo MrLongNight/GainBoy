@@ -1,6 +1,7 @@
 package io.github.mrlongnight.gainboy.dsp
 
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import io.github.mrlongnight.gainboy.dsp.model.GainPolicy
 import io.github.mrlongnight.gainboy.dsp.model.StereoRmsEvents
 import io.github.mrlongnight.gainboy.dsp.model.LookaheadLimiterSettings
 import java.io.File
@@ -14,7 +15,6 @@ class DspChainTest {
     fun configureStartsAtTheTargetGainAndLaterChangesUseOneCombinedRamp() {
         val chain = DspChain(
             DspSettings(
-                preGainDb = -6f,
                 automaticTrimDb = 0f,
                 limiter = LookaheadLimiterSettings(enabled = false)
             )
@@ -29,7 +29,6 @@ class DspChainTest {
             0.5f * initialGain, initialLeft[0], 1e-6f)
 
         chain.updateSettings(DspSettings(
-            preGainDb = -3f,
             automaticTrimDb = 2f,
             limiter = LookaheadLimiterSettings(enabled = false)
         ))
@@ -47,14 +46,12 @@ class DspChainTest {
     fun automaticTrimUsesASixHundredMillisecondSmoothingTimeConstant() {
         val chain = DspChain(
             DspSettings(
-                preGainDb = 0f,
                 automaticTrimDb = 0f,
                 limiter = LookaheadLimiterSettings(enabled = false)
             )
         )
         chain.configure(48_000, 2)
         chain.updateSettings(DspSettings(
-            preGainDb = 0f,
             automaticTrimDb = 6f,
             limiter = LookaheadLimiterSettings(enabled = false)
         ))
@@ -63,16 +60,17 @@ class DspChainTest {
 
         chain.processBlock(left, right, left.size)
 
-        val measuredGain = left.last() / 0.1f
-        assertTrue("static trim should be partway through its 600-ms ramp", measuredGain in 1.35f..1.45f)
+        val fixedPreGain = 10f.pow(GainPolicy.PRE_GAIN_DB / 20f)
+        val measuredTrimGain = left.last() / (0.1f * fixedPreGain)
+        assertTrue("static trim should be partway through its 600-ms ramp",
+            measuredTrimGain in 1.35f..1.45f)
     }
 
     @Test
-    fun totalPreGainAllowsEighteenDecibelsAndCapsHigherCombinedGain() {
+    fun fixedPreGainAndStaticTrimAreCappedAtEighteenDecibels() {
         val chain = DspChain(
             DspSettings(
-                preGainDb = 12f,
-                automaticTrimDb = 18f,
+                automaticTrimDb = 24f,
                 limiter = LookaheadLimiterSettings(enabled = false)
             )
         )
@@ -106,12 +104,16 @@ class DspChainTest {
     @Test
     fun settingsPublicationSanitizesTrimBeforeAtomicallyApplyingTheSnapshot() {
         val chain = DspChain()
-        val updated = DspSettings(preGainDb = -3f, automaticTrimDb = Float.NaN)
+        val updated = DspSettings(
+            automaticTrimDb = Float.NaN,
+            limiter = LookaheadLimiterSettings(driveDb = 4f, makeupDb = -3f)
+        )
 
         chain.updateSettings(updated)
 
-        assertEquals(-3f, chain.currentSettings().preGainDb, 0f)
         assertEquals(0f, chain.currentSettings().automaticTrimDb, 0f)
+        assertEquals(0f, chain.currentSettings().limiter.driveDb, 0f)
+        assertEquals(0f, chain.currentSettings().limiter.makeupDb, 0f)
     }
 
     @Test
@@ -132,8 +134,7 @@ class DspChainTest {
     fun completeGainLimiterAndMeteringPipelineProducesFiniteAudio() {
         val chain = DspChain(
             DspSettings(
-                preGainDb = -3f,
-                automaticTrimDb = 2f,
+                automaticTrimDb = 5f,
                 limiter = LookaheadLimiterSettings(ceilingDbtp = -1f)
             )
         )
