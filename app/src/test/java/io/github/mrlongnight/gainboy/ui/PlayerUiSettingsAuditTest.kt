@@ -27,15 +27,16 @@ class PlayerUiSettingsAuditTest {
         assertTrue("The Settings destination renders the actual SettingsScreen",
             appRoot.contains("SettingsScreen(state, viewModel)") &&
                 appRoot.contains("PlayerScreen(state, viewModel)"))
-        assertTrue("Settings expose presets, batch/set loudness controls, limiter, calibration and advanced DSP",
+        assertTrue("Settings expose presets, batch/set loudness controls, limiter and advanced DSP",
             settings.contains("PresetBar(state, viewModel)") &&
                 settings.contains("MUSIKANALYSE") &&
                 settings.contains("Ziel-Lautheit") &&
                 settings.contains("Max. Limiter-Reduktion") &&
                 settings.contains("LiveVisualizerHeader(viewModel)") &&
                 settings.contains("LookaheadLimiterPanel(state, viewModel)") &&
-                settings.contains("TESTTON-KALIBRIERUNG STARTEN") &&
-                settings.contains("ERWEITERT (EXPERIMENTELL)"))
+                settings.contains("ERWEITERT (EXPERIMENTELL)") &&
+                !settings.contains("TESTTON") &&
+                !settings.contains("Akku-Optimierung"))
         assertTrue("The Settings live visualizer is implemented in its dedicated active component",
             visualizer.contains("fun LiveVisualizerHeader(viewModel: PlayerViewModel)") &&
                 visualizer.contains("SpectrumVisualizer") &&
@@ -44,17 +45,13 @@ class PlayerUiSettingsAuditTest {
     }
 
     @Test
-    fun settingsKeepAutoLevelCalibrationAndAdvancedOptInReachable() {
+    fun settingsKeepAutoLevelAndAdvancedOptInReachable() {
         val settings = source(projectRoot(), "ui/screens/SettingsScreen.kt")
 
         assertTrue("Live Auto-Loudness controls are removed; static set target and limiter budget remain adjustable",
             !settings.contains("AUTO-LOUDNESS") &&
                 settings.contains("Ziel-Lautheit") &&
                 settings.contains("Max. Limiter-Reduktion"))
-        assertTrue("The nine-tone calibration remains startable and stoppable",
-            settings.contains("TESTTON-KALIBRIERUNG STARTEN") &&
-                settings.contains("viewModel.playCalibrationTone()") &&
-                settings.contains("viewModel.stopCalibrationTone()"))
         assertTrue("Advanced DSP remains behind a persisted global opt-in",
             settings.contains("ERWEITERT (EXPERIMENTELL)") &&
                 settings.contains("advancedDspEnabled = enabled"))

@@ -49,12 +49,6 @@ Diese Punkte sind keine Voraussetzung für die normale private Nutzung. Nicht ve
 - [ ] Dynamic Balancer und Sidechain AGC nur dann separat testen, wenn du sie tatsächlich verwenden möchtest.
 - [ ] Prüfen, dass das Ausschalten von Advanced-DSP wieder zum normalen Klang zurückführt.
 
-### Kalibrierung
-
-- [ ] Einen Kalibrierungston starten, anhören und wieder stoppen.
-- [ ] Prüfen, dass nach dem Stoppen kein Ton weiterläuft.
-- Weitere Referenzfrequenzen nur prüfen, wenn du die Kalibrierungsfunktion verwenden möchtest.
-
 ### System Boost
 
 - [ ] Nur testen, wenn System Boost bewusst aktiviert und verwendet wird.

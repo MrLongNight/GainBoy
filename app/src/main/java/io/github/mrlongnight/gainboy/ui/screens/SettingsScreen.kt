@@ -1,7 +1,5 @@
 package io.github.mrlongnight.gainboy.ui.screens
 
-import android.content.Intent
-import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,7 +28,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mrlongnight.gainboy.BuildConfig
@@ -58,7 +55,6 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
     val batchState by viewModel.batchAnalysisController.state.collectAsState()
     val systemBoostState by viewModel.systemBoostController.state.collectAsState()
     val appearance by viewModel.uiAppearanceController.settings.collectAsState()
-    val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableStateOf(SettingsTab.DISPLAY) }
 
     Column(
@@ -208,13 +204,6 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                         onClick = viewModel.batchAnalysisController::cancel
                     )
                 }
-                TextButton(
-                    onClick = {
-                        context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                    }
-                ) {
-                    Text("Akku-Optimierung")
-                }
             }
 
             LiveVisualizerHeader(viewModel)
@@ -275,24 +264,9 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
         }
 
         SettingsSection(
-            title = "KALIBRIERUNG & ERWEITERTE DSP",
-            summary = "Referenzton und optionale Klangbearbeitung"
+            title = "ERWEITERTE DSP",
+            summary = "Optionale Klangbearbeitung"
         ) {
-            Text("TESTTON", color = GainBoyColors.Olive)
-            Text(
-                "Neun Referenztöne: −24, −18 und −12 dBFS jeweils bei 100 Hz, 1 kHz und 10 kHz. " +
-                    "Jeder Ton dauert zwei Sekunden; statischer Set-Gain ist deaktiviert, Limiter steht auf −0,1 dBTP.",
-                color = GainBoyColors.Muted
-            )
-            TactileChip(
-                if (state.isCalibrationToneActive) "TESTTON STOPPEN" else "TESTTON-KALIBRIERUNG STARTEN",
-                active = !state.isCalibrationToneActive,
-                play = !state.isCalibrationToneActive,
-                onClick = {
-                    if (state.isCalibrationToneActive) viewModel.stopCalibrationTone()
-                    else viewModel.playCalibrationTone()
-                }
-            )
             if (isRetroGbc()) {
                 RetroMetering(
                     meteringProvider = viewModel::readMeteringSnapshot,
@@ -306,11 +280,6 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                     compact = true
                 )
             }
-            Text(
-                "Gain-Anzeige und maximaler Ausgangspeak werden pro Kombination " +
-                    "in gainboy-calibration-log.txt und im Logcat unter GainBoyCalibration protokolliert.",
-                color = GainBoyColors.Muted
-            )
             DspModuleCard(
                 title = "ERWEITERT (EXPERIMENTELL)",
                 enabled = settings.advancedDspEnabled,

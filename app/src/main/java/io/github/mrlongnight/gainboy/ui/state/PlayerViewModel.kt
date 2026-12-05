@@ -16,7 +16,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import io.github.mrlongnight.gainboy.data.AudioLibraryTrack
-import io.github.mrlongnight.gainboy.data.CalibrationToneFile
 import io.github.mrlongnight.gainboy.data.DspPreferencesRepository
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisResult
 import io.github.mrlongnight.gainboy.dsp.model.DspMetering
@@ -69,8 +68,6 @@ import kotlinx.coroutines.launch
     private var pendingItems: List<MediaItem> = emptyList()
     private var pendingStartIndex = 0
     private var pendingAutoPlay = false
-    private var calibrationToneUri: String? = null
-    private val calibrationController = CalibrationController(application, viewModelScope)
     private val meteringController = PlayerMeteringController(viewModelScope) {
         _meteringState.value = it
     }
@@ -101,9 +98,6 @@ import kotlinx.coroutines.launch
         }
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) = pipelinePlaybackLogger.onPlayerError(controller?.currentMediaItem?.localConfiguration?.uri?.toString(), error)
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            if (_uiState.value.isCalibrationToneActive) {
-                return
-            }
             queueController.persistCurrentIndex(controller?.currentMediaItemIndex ?: -1)
         }
     }
@@ -232,49 +226,6 @@ import kotlinx.coroutines.launch
             repository.hideAudioUri(track.uri.toString())
         }
     }
-    fun playCalibrationTone() {
-        if (calibrationController.isRunning) {
-            return
-        }
-        _uiState.update { it.copy(isCalibrationToneActive = true) }
-        calibrationController.start(
-            settings = _uiState.value.dspSettings,
-            positionProvider = { controller?.currentPosition ?: 0L },
-            isPlayingProvider = { controller?.isPlaying == true },
-            meteringProvider = { _meteringState.value },
-            onStarted = { uri, settings ->
-                calibrationToneUri = uri.toString()
-                _uiState.update { it.copy(dspSettings = settings) }
-                playSingleItem(MediaItem.fromUri(uri))
-            },
-            onFailure = {
-                calibrationToneUri = null
-                _uiState.update { it.copy(isCalibrationToneActive = false) }
-                DspEngineBridge.setSettings(engineSettings(_uiState.value.dspSettings))
-                updatePlayerUi()
-            }
-        )
-    }
-    fun stopCalibrationTone() {
-        if (!calibrationController.isRunning && !_uiState.value.isCalibrationToneActive) {
-            return
-        }
-        finishCalibrationSession()
-        controller?.clearMediaItems()
-    }
-    private fun finishCalibrationSession() {
-        calibrationToneUri = null
-        val restore = calibrationController.finish()
-        _uiState.update {
-            it.copy(
-                dspSettings = restore ?: it.dspSettings,
-                isCalibrationToneActive = false
-            )
-        }
-        if (restore != null) {
-            DspEngineBridge.setSettings(engineSettings(restore))
-        }
-    }
     fun playLibraryQueue(tracks: List<AudioLibraryTrack>, startIndex: Int) =
         queueController.playLibraryQueue(tracks, startIndex)
     fun updateWaveformWindowDuration(seconds: Int) {
@@ -325,8 +276,6 @@ import kotlinx.coroutines.launch
         audioLibraryController.stop()
         waveformController.clear()
         setAnalysisController.clear()
-        finishCalibrationSession()
-        getApplication<Application>().cacheDir.resolve(CalibrationToneFile.FILE_NAME).delete()
         setUiForeground(false)
         controller?.removeListener(playerListener)
         MediaController.releaseFuture(controllerFuture)
@@ -337,17 +286,6 @@ import kotlinx.coroutines.launch
         controller?.let { player ->
             val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE
             player.seekTo((player.currentPosition + deltaMs).coerceIn(0L, duration))
-        }
-    }
-    private fun playSingleItem(item: MediaItem) {
-        pendingItems = listOf(item)
-        pendingStartIndex = 0
-        pendingAutoPlay = true
-        controller?.let { player ->
-            loadMediaItemsNow(listOf(item), 0)
-            pendingItems = emptyList()
-            pendingAutoPlay = false
-            player.play()
         }
     }
     private fun queueMediaItems(items: List<MediaItem>, startIndex: Int) {
@@ -371,29 +309,15 @@ import kotlinx.coroutines.launch
         if (withoutPreviousTrackTrim != automaticTrimState) {
             automaticTrimState = withoutPreviousTrackTrim.also { DspEngineBridge.setSettings(engineSettings(_uiState.value.dspSettings)) }
         }
-        val preparingCalibration = _uiState.value.isCalibrationToneActive && calibrationToneUri == null
-        if (
-            calibrationToneUri != null &&
-            _uiState.value.isCalibrationToneActive &&
-            (uriKey != calibrationToneUri || player.playbackState == Player.STATE_ENDED)
-        ) {
-            val toneEnded = uriKey == calibrationToneUri && player.playbackState == Player.STATE_ENDED
-            finishCalibrationSession()
-            if (toneEnded) {
-                player.clearMediaItems()
-            }
-        }
-        val isCalibrationTrack = _uiState.value.isCalibrationToneActive &&
-            (preparingCalibration || uriKey == calibrationToneUri)
         val waveformDuration = player.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0L) ?: 0L
         waveformController.load(
-            if (isCalibrationTrack) null else currentUri,
+            currentUri,
             waveformDuration,
             player.currentPosition,
             _uiState.value.waveformWindowDurationMs
         )
-        setAnalysisController.onTrackChanged(if (isCalibrationTrack) null else currentUri)
+        setAnalysisController.onTrackChanged(currentUri)
         _uiState.update { PlayerUiStateMapper.merge(it, player) }
-        pipelinePlaybackLogger.onPlaybackSnapshot(uriKey.takeUnless { isCalibrationTrack }, automaticTrimState.trimDb, _uiState.value.dspSettings, player.isPlaying, uiForeground, _meteringState.value.limiterGainReductionDb, player.playbackState)
+        pipelinePlaybackLogger.onPlaybackSnapshot(uriKey, automaticTrimState.trimDb, _uiState.value.dspSettings, player.isPlaying, uiForeground, _meteringState.value.limiterGainReductionDb, player.playbackState)
     }
 }

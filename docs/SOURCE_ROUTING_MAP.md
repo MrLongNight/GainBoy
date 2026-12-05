@@ -15,8 +15,6 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/data/AudioSourceFingerprint.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/data/AudioWaveformRepository.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/data/AudioWaveformWindowPlanner.kt`
-- `app/src/main/java/io/github/mrlongnight/gainboy/data/CalibrationToneFile.kt`
-- `app/src/main/java/io/github/mrlongnight/gainboy/data/CalibrationTonePlan.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/data/DspPreferenceKeys.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/data/DspPreferencesRepository.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/data/DspPresetSerializer.kt`
@@ -97,7 +95,6 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 
 ### UI-State und Controller (`ui/state/`)
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/AudioLibraryController.kt`
-- `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/CalibrationController.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/MediaItemFactory.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PendingAnalysisBannerController.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PendingAnalysisBannerPolicy.kt`
@@ -145,7 +142,6 @@ Tests mirror the source package structure. Die folgenden Testdateien bilden die 
 - `app/src/test/java/io/github/mrlongnight/gainboy/StereoRmsEventArchitectureTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/AudioSourceFingerprintTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/AudioWaveformWindowPlannerTest.kt`
-- `app/src/test/java/io/github/mrlongnight/gainboy/data/CalibrationTonePlanTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/DspPresetSerializerTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/UiAppearanceSettingsTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/screens/GainBoyBootAnimationTest.kt`

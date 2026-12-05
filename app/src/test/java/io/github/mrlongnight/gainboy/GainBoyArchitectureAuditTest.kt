@@ -229,35 +229,6 @@ class GainBoyArchitectureAuditTest {
     }
 
     @Test
-    fun calibrationBuildsNineReferenceTonesAndLogsMeasuredGainOutsideAudioThread() {
-        val root = projectRoot()
-        val controller = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/CalibrationController.kt").readText()
-        val viewModel = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt").readText()
-        val settings = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/SettingsScreen.kt").readText()
-
-        assertTrue("Calibration disables static set trim and preserves the -0.1 dBTP limiter",
-            controller.contains("automaticTrimDb = 0f") &&
-                controller.contains("ceilingDbtp = -0.1f") &&
-                controller.contains("advancedDspEnabled = false") &&
-                !controller.contains("autoLevel = settings.autoLevel"))
-        assertTrue("Gain and post-limiter output peak are sampled outside the DSP audio callback",
-            controller.contains("SAMPLE_INTERVAL_MILLIS = 50L") &&
-                controller.contains("meter.agcGainDb") &&
-                controller.contains("meter.outputPeakL") &&
-                controller.contains("Dispatchers.IO"))
-        assertTrue("Calibration report is written locally and to Logcat",
-            controller.contains("gainboy-calibration-log.txt") && controller.contains("Log.i(LOG_TAG"))
-        assertTrue("Settings expose the nine-tone developer calibration action",
-            settings.contains("TESTTON-KALIBRIERUNG STARTEN") && settings.contains("10 kHz"))
-        assertTrue("Calibration media must not be sent to automatic set analysis",
-            viewModel.contains("isCalibrationTrack") && viewModel.contains("setAnalysisController.onTrackChanged"))
-        assertTrue("Calibration restores prior DSP settings and reapplies the active per-track trim overlay",
-            viewModel.contains("calibrationController.finish()") &&
-                viewModel.contains("DspEngineBridge.setSettings(engineSettings(restore))") &&
-                viewModel.contains("finishCalibrationSession()"))
-    }
-
-    @Test
     fun mediaStoreContentChangesDebounceLibraryReloadAndObserverIsReleased() {
         val root = projectRoot()
         val controller = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/AudioLibraryController.kt").readText()
