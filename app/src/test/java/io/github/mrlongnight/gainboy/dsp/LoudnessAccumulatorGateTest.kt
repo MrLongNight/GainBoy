@@ -75,6 +75,36 @@ class LoudnessAccumulatorGateTest {
         assertEquals(stereoResult.maxPeakDbfs, monoResult.maxPeakDbfs, 0.0001f)
     }
 
+    @Test
+    fun interleavedBlockInputMatchesSampleInputAcrossOddChunkBoundaries() {
+        val samples = FloatArray(96_013) { index ->
+            when (index % 997) {
+                0 -> Float.NaN
+                1 -> Float.POSITIVE_INFINITY
+                else -> (0.7 * sin(index * 0.071)).toFloat()
+            }
+        }
+
+        for (channels in 1..3) {
+            val sampleBySample = LoudnessAccumulator(8_000, channels)
+            for (sample in samples) sampleBySample.add(sample)
+
+            val block = LoudnessAccumulator(8_000, channels)
+            val chunkSizes = intArrayOf(1, 3, 257, 1_024, 31)
+            var offset = 0
+            var chunkIndex = 0
+            while (offset < samples.size) {
+                val count = minOf(chunkSizes[chunkIndex % chunkSizes.size], samples.size - offset)
+                val chunk = samples.copyOfRange(offset, offset + count)
+                block.addInterleaved(chunk, count)
+                offset += count
+                chunkIndex++
+            }
+
+            assertEquals("Channel count $channels", sampleBySample.result(), block.result())
+        }
+    }
+
     private fun addStereoTone(
         accumulator: LoudnessAccumulator,
         sampleRate: Int,
