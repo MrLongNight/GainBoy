@@ -29,9 +29,7 @@ GainBoy is a local-first Android audio player for long-form DJ sets. It combines
 ### DSP and metering
 - Standard playback path includes input pre-gain, cached static track trim, output trim and a lookahead peak limiter.
 - Optional advanced processing includes static EQ, a five-band Dynamic Balancer and sidechain AGC; these stages are off by default.
-- Factory and custom DSP presets are persisted with DataStore.
 - Live visualizers expose spectrum, five-band dynamics and stereo output RMS/peak telemetry.
-- Master bypass is required to preserve input samples bit-for-bit.
 
 ### Appearance and experimental features
 - UI styles: Modern and Retro GBC. New installs default to Retro GBC / GBC Teal; stored user choices take precedence.

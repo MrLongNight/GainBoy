@@ -29,6 +29,7 @@ Diese Punkte nach einer neuen Version einmal durchführen. Die Schritte sind bew
 - [ ] **Normaler Klang:** Ein bekanntes Set einige Minuten hören. Auf Aussetzer, Knackser, unerwartete Lautstärkesprünge oder Verzerrungen achten.
 - [ ] **Lautstärke:** Die Lautstärke am Nubia verändern. Sie muss sich nachvollziehbar und ohne plötzliche Pegelsprünge ändern.
 - [ ] **Einstellungen:** Eine harmlose Einstellung ändern, GainBoy vollständig schließen und erneut öffnen. Die Einstellung muss erhalten bleiben.
+- [ ] **Audio-Settings:** Prüfen, dass keine Preset-Auswahl und kein Master-Bypass angeboten werden. Bei deaktiviertem Lookahead-Limiter muss die angezeigte zusätzliche Latenz `0 ms` betragen.
 
 ### Bibliothek und Analyse
 
@@ -64,7 +65,7 @@ Diese Punkte sind keine Voraussetzung für die normale private Nutzung. Nicht ve
 - Kompatibilitätstests auf zusätzlichen Herstellern, Android-Versionen und Geräten.
 - Bluetooth-, USB-DAC-, Mono- und weitere Audio-Routing-Matrix.
 - Umfangreiche Fehler-, Cache-Invalidierungs-, Abbruch- und Wiederanlauftests der Batch-Analyse.
-- Formale Audio-Messungen von Limiter, Sample-Integrität und Master-Bypass mit externem Messaufbau.
+- Formale Audio-Messungen von Limiter und Sample-Integrität mit externem Messaufbau.
 
 Diese Liste ist kein Versprechen, dass die App auf anderen Geräten funktioniert. Sie hält lediglich fest, was vor einer möglichen Veröffentlichung zusätzlich geprüft werden müsste.
 

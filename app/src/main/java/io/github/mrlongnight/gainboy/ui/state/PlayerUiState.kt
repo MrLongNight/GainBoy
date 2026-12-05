@@ -1,8 +1,6 @@
 package io.github.mrlongnight.gainboy.ui.state
 
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisResult
-import io.github.mrlongnight.gainboy.dsp.model.DspPreset
-import io.github.mrlongnight.gainboy.dsp.model.DspPresets
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 
 /** Slow-changing screen state. Real-time DSP telemetry belongs only in meteringState. */
@@ -16,8 +14,6 @@ data class PlayerUiState(
     val queueIndex: Int = -1,
     val queue: List<QueueTrack> = emptyList(),
     val dspSettings: DspSettings = DspSettings(),
-    val factoryPresets: List<DspPreset> = DspPresets.all,
-    val customPresets: List<DspPreset> = emptyList(),
     val activeTab: PlayerTab = PlayerTab.PLAYER,
     val analysisStatus: String? = null,
     val analysisResult: SetAnalysisResult? = null,

@@ -119,35 +119,6 @@ class DspChainTest {
         return current
     }
 
-    @Test fun masterBypassKeepsLiveMetersRunningWithoutChangingAudio() {
-        val chain = DspChain(DspSettings(masterBypass = true))
-        chain.configure(48_000, 2)
-        chain.setMeteringActive(true)
-        val left = FloatArray(2048) { (0.5 * kotlin.math.sin(2.0 * Math.PI * 1000.0 * it / 48_000.0)).toFloat() }
-        val right = left.copyOf()
-        val expectedLeft = left.copyOf()
-        val expectedRight = right.copyOf()
-
-        chain.processBlock(left, right, left.size)
-
-        assertArrayEquals(expectedLeft, left, 0f)
-        assertArrayEquals(expectedRight, right, 0f)
-        val meters = chain.readMeteringSnapshot()
-        assertTrue("bypass must still publish output peak", meters.outputPeakL > 0.49f)
-        assertTrue("bypass must still publish output RMS", meters.outputRmsL > 0.3f)
-        assertTrue("bypass must report no limiter gain reduction", meters.limiterGainReductionDb == 0f)
-    }
-
-    @Test fun masterBypassIsBitIdentical() {
-        val chain = DspChain(DspSettings(masterBypass = true))
-        chain.configure(48000, 2)
-        val left = floatArrayOf(0f, 0.1f, -0.3f, Float.NaN, 1f)
-        val right = floatArrayOf(-0f, 0.2f, 0.4f, 0.5f, -1f)
-        val expectedL = left.copyOf(); val expectedR = right.copyOf()
-        chain.processBlock(left, right, left.size)
-        assertArrayEquals(expectedL, left, 0f); assertArrayEquals(expectedR, right, 0f)
-    }
-
     @Test fun sampleRateChangesAndClippingStayFiniteAndBelowCeiling() {
         val chain = DspChain(DspSettings(limiter = LookaheadLimiterSettings(ceilingDbtp = -1f)))
         chain.configure(44100, 2)
@@ -223,34 +194,6 @@ class DspChainTest {
         val snapshot = chain.readMeteringSnapshot()
         assertTrue(snapshot.fftBins.size == 64); assertTrue(snapshot.balancerGainsDb.size == 5)
     }
-    @Test fun bypassClearsDelayedAudioBeforeProcessingResumes() {
-        val limiter = LookaheadLimiterSettings(ceilingDbtp = -1f, lookaheadMs = 10f)
-        val chain = DspChain(DspSettings(limiter = limiter))
-        chain.configure(48000, 2)
-
-        val warmLeft = FloatArray(1024)
-        val warmRight = FloatArray(1024)
-        warmLeft[900] = 0.75f
-        warmRight[900] = 0.75f
-        chain.processBlock(warmLeft, warmRight, warmLeft.size)
-
-        val bypassLeft = floatArrayOf(0.125f, -0.25f, 0.5f, -0.75f)
-        val bypassRight = floatArrayOf(-0.125f, 0.25f, -0.5f, 0.75f)
-        val expectedLeft = bypassLeft.copyOf()
-        val expectedRight = bypassRight.copyOf()
-        chain.updateSettings(DspSettings(masterBypass = true, limiter = limiter))
-        chain.processBlock(bypassLeft, bypassRight, bypassLeft.size)
-        assertArrayEquals(expectedLeft, bypassLeft, 0f)
-        assertArrayEquals(expectedRight, bypassRight, 0f)
-
-        chain.updateSettings(DspSettings(limiter = limiter))
-        val afterBypassLeft = FloatArray(1024)
-        val afterBypassRight = FloatArray(1024)
-        chain.processBlock(afterBypassLeft, afterBypassRight, afterBypassLeft.size)
-        assertTrue("pre-bypass samples leaked out after bypass", afterBypassLeft.all { kotlin.math.abs(it) < 1e-6f })
-        assertTrue("pre-bypass samples leaked out after bypass", afterBypassRight.all { kotlin.math.abs(it) < 1e-6f })
-    }
-
     @Test fun endOfStreamDrainMatchesTheLastAppliedLookaheadSetting() {
         val chain = DspChain(
             DspSettings(limiter = LookaheadLimiterSettings(lookaheadMs = 5f))
@@ -278,10 +221,6 @@ class DspChainTest {
         chain.updateSettings(DspSettings(limiter = LookaheadLimiterSettings(enabled = false)))
         assertEquals(0L, chain.lookaheadLatencyUs)
 
-        chain.updateSettings(
-            DspSettings(masterBypass = true, limiter = LookaheadLimiterSettings(lookaheadMs = 5f))
-        )
-        assertEquals(0L, chain.lookaheadLatencyUs)
     }
 
     @Test

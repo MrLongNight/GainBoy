@@ -19,7 +19,6 @@ import io.github.mrlongnight.gainboy.data.AudioLibraryTrack
 import io.github.mrlongnight.gainboy.data.DspPreferencesRepository
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisResult
 import io.github.mrlongnight.gainboy.dsp.model.DspMetering
-import io.github.mrlongnight.gainboy.dsp.model.DspPreset
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.service.DspEngineBridge
 import io.github.mrlongnight.gainboy.service.PlaybackService
@@ -130,11 +129,6 @@ import kotlinx.coroutines.launch
             }
         }
         viewModelScope.launch {
-            repository.customPresets.collect { presets ->
-                _uiState.update { it.copy(customPresets = presets) }
-            }
-        }
-        viewModelScope.launch {
             repository.waveformWindowSeconds.collect { seconds ->
                 _uiState.update {
                     it.copy(waveformWindowDurationMs = seconds * 1_000L)
@@ -240,22 +234,6 @@ import kotlinx.coroutines.launch
         automaticTrimState = automaticTrimState.applyAnalysis(_uiState.value, value)
         DspEngineBridge.setSettings(engineSettings(value))
         repository.saveDspSettingsDebounced(value)
-    }
-    fun selectPreset(preset: DspPreset) = updateDspSettings(preset.settings)
-    fun saveCustomPreset(preset: DspPreset) {
-        viewModelScope.launch {
-            repository.saveCustomPresets(
-                _uiState.value.customPresets
-                    .filterNot { it.id == preset.id } + preset.copy(factory = false)
-            )
-        }
-    }
-    fun deleteCustomPreset(id: String) {
-        viewModelScope.launch {
-            repository.saveCustomPresets(
-                _uiState.value.customPresets.filterNot { it.id == id }
-            )
-        }
     }
     fun dismissPendingAnalysisBanner() = pendingAnalysisBannerController.dismiss()
     fun setActiveTab(tab: PlayerTab) {

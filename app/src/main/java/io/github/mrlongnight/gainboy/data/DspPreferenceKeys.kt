@@ -9,7 +9,6 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 object DspPreferenceKeys {
     val dspSettings = stringPreferencesKey("dsp_settings_json")
     val uiAppearanceSettings = stringPreferencesKey("ui_appearance_json")
-    val customPresets = stringPreferencesKey("custom_presets_json")
     val lastTrackUris = stringPreferencesKey("last_track_uris_json")
     val lastQueueIndex = intPreferencesKey("last_queue_index")
     val hiddenAudioUris = stringPreferencesKey("hidden_audio_uris_json")

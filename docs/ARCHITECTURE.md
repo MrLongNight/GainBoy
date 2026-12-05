@@ -124,7 +124,7 @@ PCM input
 - `automaticTrimDb` basiert auf gespeicherten Messwerten der vollständigen Set-Analyse; es ist statischer Track-Trim und keine Live-Lautheitsregelung.
 - Advanced-DSP ist opt-in und standardmäßig aus.
 - Der Lookahead-Limiter ist die letzte klangverändernde Stufe und dient dem Peak-Schutz.
-- Master-Bypass muss Eingangssamples bit-identisch durchreichen.
+- Ein globaler Master-Bypass existiert nicht; veröffentlichte DSP-Einstellungen durchlaufen stets die Kette. Bei deaktiviertem Lookahead-Limiter beträgt dessen zusätzliche Latenz null.
 - Audio-Offload und Float-Output bleiben deaktiviert, weil die aktuelle Custom-Processor-Pipeline auf den kontrollierten PCM-Pfad angewiesen ist.
 - Formatwechsel, Buffer-Allokation und Filterkonfiguration gehören nicht in die Audio-Callbacks.
 
@@ -167,7 +167,7 @@ GainBoy trennt zwei Metering-Pfade, damit hochfrequente Audio-Telemetrie nicht d
 
 | Speicher | Zuständigkeit | Migrationsregel |
 |---|---|---|
-| DataStore | DSP-Einstellungen, Presets und Appearance | Nicht destruktiv; neue Felder mit Defaults |
+| DataStore | DSP-Einstellungen und Appearance | Nicht destruktiv; neue Felder mit Defaults |
 | Room | Regenerierbarer Waveform- und Loudness-Cache | Destruktives Fallback ist derzeit vorgesehen |
 | SharedPreferences | Fallback-Marker für nicht analysierbare Dateien | Nur Fehlerstatus, keine DSP-Hauptkonfiguration |
 

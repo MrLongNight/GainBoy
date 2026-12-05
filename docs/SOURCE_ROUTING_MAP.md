@@ -32,7 +32,6 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 
 ### DSP-Modelle (`dsp/model/`)
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspMetering.kt`
-- `app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspPresets.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspSettings.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/StereoRmsEvents.kt`
 
@@ -79,7 +78,6 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/PipelineLogExportPanel.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/DynamicBalancerPanel.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/LookaheadLimiterPanel.kt`
-- `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/PresetBar.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/SidechainAgcPanel.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/StaticEqPanel.kt`
 
@@ -142,7 +140,7 @@ Tests mirror the source package structure. Die folgenden Testdateien bilden die 
 - `app/src/test/java/io/github/mrlongnight/gainboy/StereoRmsEventArchitectureTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/AudioSourceFingerprintTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/AudioWaveformWindowPlannerTest.kt`
-- `app/src/test/java/io/github/mrlongnight/gainboy/data/DspPresetSerializerTest.kt`
+- `app/src/test/java/io/github/mrlongnight/gainboy/data/DspSettingsSerializerTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/UiAppearanceSettingsTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/screens/GainBoyBootAnimationTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/GainBoyBootChimeTest.kt`

@@ -1,6 +1,7 @@
 package io.github.mrlongnight.gainboy.ui
 
 import java.io.File
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -27,8 +28,7 @@ class PlayerUiSettingsAuditTest {
         assertTrue("The Settings destination renders the actual SettingsScreen",
             appRoot.contains("SettingsScreen(state, viewModel)") &&
                 appRoot.contains("PlayerScreen(state, viewModel)"))
-        assertTrue("Settings expose presets, batch/set loudness controls, limiter and advanced DSP",
-            settings.contains("PresetBar(state, viewModel)") &&
+        assertTrue("Settings expose batch/set loudness controls, limiter and advanced DSP",
                 settings.contains("MUSIKANALYSE") &&
                 settings.contains("Ziel-Lautheit") &&
                 settings.contains("Max. Limiter-Reduktion") &&
@@ -61,12 +61,33 @@ class PlayerUiSettingsAuditTest {
     }
 
     @Test
-    fun settingsDynamicsExposeAllBreakFreezeAgcAndPresetParameters() {
+    fun presetAndMasterBypassFeaturesAreAbsentFromTheAudioSettingsModel() {
+        val root = projectRoot()
+        val settings = source(root, "ui/screens/SettingsScreen.kt")
+        val state = source(root, "ui/state/PlayerUiState.kt")
+        val viewModel = source(root, "ui/state/PlayerViewModel.kt")
+        val model = source(root, "dsp/model/DspSettings.kt")
+        val chain = source(root, "dsp/DspChain.kt")
+        val preferences = source(root, "data/DspPreferencesRepository.kt")
+        val keys = source(root, "data/DspPreferenceKeys.kt")
+        val serializer = source(root, "data/DspPresetSerializer.kt")
+
+        assertFalse(settings.contains("PresetBar") || settings.contains("PRESETS & MASTER DSP"))
+        assertFalse(state.contains("DspPreset") || state.contains("factoryPresets") || state.contains("customPresets"))
+        assertFalse(viewModel.contains("DspPreset") || viewModel.contains("customPresets") || viewModel.contains("selectPreset"))
+        assertFalse(model.contains("masterBypass"))
+        assertFalse(chain.contains("masterBypass") || chain.contains("bypassed"))
+        assertFalse(preferences.contains("import io.github.mrlongnight.gainboy.dsp.model.DspPreset") || preferences.contains("customPresets") || preferences.contains("saveCustomPresets"))
+        assertFalse(keys.contains("customPresets"))
+        assertFalse(serializer.contains("encodePresets") || serializer.contains("decodePresets"))
+    }
+
+    @Test
+    fun settingsDynamicsExposeAllBreakFreezeAndAgcParameters() {
         val root = projectRoot()
         val settings = source(root, "ui/screens/SettingsScreen.kt")
         val balancer = source(root, "ui/controls/DynamicBalancerPanel.kt")
         val agc = source(root, "ui/controls/SidechainAgcPanel.kt")
-        val presetBar = source(root, "ui/controls/PresetBar.kt")
         val viewModel = source(root, "ui/state/PlayerViewModel.kt")
 
         assertTrue("Settings compose both dynamics panels behind the advanced opt-in",
@@ -88,11 +109,6 @@ class PlayerUiSettingsAuditTest {
         assertTrue("Every parameter update is published immediately and saved debounced",
             viewModel.contains("DspEngineBridge.setSettings(engineSettings(value))") &&
                 viewModel.contains("repository.saveDspSettingsDebounced(value)"))
-        assertTrue("Factory and custom presets are selectable, savable and deletable",
-            presetBar.contains("state.factoryPresets+state.customPresets") &&
-                presetBar.contains("viewModel.selectPreset(preset)") &&
-                presetBar.contains("viewModel.saveCustomPreset") &&
-                presetBar.contains("viewModel.deleteCustomPreset"))
     }
 
     @Test

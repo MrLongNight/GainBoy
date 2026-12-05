@@ -7,7 +7,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
-import io.github.mrlongnight.gainboy.dsp.model.DspPreset
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import io.github.mrlongnight.gainboy.systemboost.SystemBoostPreferences
 import java.io.IOException
@@ -56,9 +55,6 @@ class DspPreferencesRepository(context: Context) {
             ?.let(DspPresetSerializer::decodeUiAppearanceSettings)
             ?: UiAppearanceSettings()
     }.distinctUntilChanged()
-    val customPresets = preferences.map { prefs ->
-        prefs[DspPreferenceKeys.customPresets]?.let(DspPresetSerializer::decodePresets) ?: emptyList()
-    }.distinctUntilChanged()
     val lastTrackUris = preferences.map { prefs ->
         prefs[DspPreferenceKeys.lastTrackUris]?.let(DspPresetSerializer::decodeTrackUris) ?: emptyList()
     }.distinctUntilChanged()
@@ -97,10 +93,6 @@ class DspPreferencesRepository(context: Context) {
             it[DspPreferenceKeys.uiAppearanceSettings] =
                 DspPresetSerializer.encodeUiAppearanceSettings(value)
         }
-    }
-
-    suspend fun saveCustomPresets(value: List<DspPreset>) {
-        safeEdit { it[DspPreferenceKeys.customPresets] = DspPresetSerializer.encodePresets(value) }
     }
 
     /** Persist the queue and selected track atomically so startup can restore the same position. */

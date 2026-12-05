@@ -36,7 +36,6 @@ import io.github.mrlongnight.gainboy.ui.controls.DspModuleCard
 import io.github.mrlongnight.gainboy.ui.controls.DynamicBalancerPanel
 import io.github.mrlongnight.gainboy.ui.controls.GainBoySlider
 import io.github.mrlongnight.gainboy.ui.controls.LookaheadLimiterPanel
-import io.github.mrlongnight.gainboy.ui.controls.PresetBar
 import io.github.mrlongnight.gainboy.ui.controls.PipelineLogExportPanel
 import io.github.mrlongnight.gainboy.ui.controls.PrecisionSlider
 import io.github.mrlongnight.gainboy.ui.controls.SidechainAgcPanel
@@ -113,14 +112,6 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
 
         }
         if (selectedTab == SettingsTab.AUDIO) {
-        SettingsSection(
-            title = "PRESETS & MASTER DSP",
-            summary = "Klangprofil wählen und Master-Verarbeitung schalten",
-            initiallyExpanded = true
-        ) {
-            PresetBar(state, viewModel)
-        }
-
         SettingsSection(
             title = "LAUTHEIT & LIMITER",
             summary = "Lautheitsziel, Begrenzung und Peak-Schutz",

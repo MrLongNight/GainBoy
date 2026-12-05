@@ -30,7 +30,6 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     private var preGain = 1f
     private var automaticTrimGain = 1f
     private var outputTrim = 1f
-    private var bypassed = false
     /** Snapshot used by the last audio block; EOS padding must use the same DSP configuration. */
     private var lastProcessedSettings = settings.get()
 
@@ -48,11 +47,7 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     val lookaheadLatencyUs: Long
         get() {
             val current = settings.get()
-            return if (current.masterBypass || !current.limiter.enabled) {
-                0L
-            } else {
-                limiter.latencyUsFor(current.limiter.lookaheadMs)
-            }
+            return if (!current.limiter.enabled) 0L else limiter.latencyUsFor(current.limiter.lookaheadMs)
         }
 
     /**
@@ -92,7 +87,6 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
             preGain = 1f
             automaticTrimGain = 1f
             outputTrim = 1f
-            bypassed = false
             advancedEnabledOnAudioThread = false
         }
     }
@@ -133,20 +127,6 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
         current: DspSettings
     ) {
         lastProcessedSettings = current
-        if (current.masterBypass) {
-            if (!bypassed) {
-                resetStages()
-                bypassed = true
-            }
-            metering.captureInput(left, right, frameCount)
-            metering.setLimiterGainReductionDb(0f)
-            metering.setAgcGainDb(0f)
-            publishBalancerTelemetry(current.advancedDspEnabled)
-            metering.processBlock(left, right, frameCount, current)
-            return
-        }
-
-        bypassed = false
         updateAdvancedAudioThreadState(current.advancedDspEnabled)
         metering.captureInput(left, right, frameCount)
         val smoothing = 1f - exp(-frameCount.toFloat() / (sampleRate * GAIN_SMOOTHING_SECONDS))

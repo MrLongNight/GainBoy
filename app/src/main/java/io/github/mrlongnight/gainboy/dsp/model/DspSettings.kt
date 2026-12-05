@@ -5,7 +5,6 @@ import java.util.Collections
 
 @Serializable
 data class DspSettings(
-    val masterBypass: Boolean = false,
     val preGainDb: Float = 0f,
     val outputTrimDb: Float = 0f,
     val targetLufs: Float = -8f,

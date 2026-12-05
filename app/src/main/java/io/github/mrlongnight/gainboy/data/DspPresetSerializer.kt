@@ -1,6 +1,5 @@
 package io.github.mrlongnight.gainboy.data
 
-import io.github.mrlongnight.gainboy.dsp.model.DspPreset
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -25,10 +24,6 @@ object DspPresetSerializer {
     fun decodeUiAppearanceSettings(raw: String): UiAppearanceSettings =
         runCatching { json.decodeFromString<UiAppearanceSettings>(raw) }
             .getOrDefault(UiAppearanceSettings())
-
-    fun encodePresets(value: List<DspPreset>): String = json.encodeToString(value)
-    fun decodePresets(raw: String): List<DspPreset> =
-        runCatching { json.decodeFromString<List<DspPreset>>(raw) }.getOrDefault(emptyList())
 
     fun encodeTrackUris(value: List<String>): String = json.encodeToString(value)
     fun decodeTrackUris(raw: String): List<String> =
