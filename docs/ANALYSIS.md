@@ -23,6 +23,26 @@ Das ist ein direkt aus dem Quellcode abgeleiteter Befund, **keine gemessene Ger�
 - Die beiden WorkManager-Worker veröffentlichen Progress nur bei einer neuen ganzzahligen Prozentzahl und mindestens 500 ms seit dem letzten asynchronen Progress-Schreibvorgang.
 - `SetAudioAnalyzer.kt` ist nach dem Auslagern des Decode-Loops ein Orchestrator mit 115 Zeilen.
 
+### Messlauf 1: Gerät Z2462N, Android 16, Build 513
+
+Quelle: vom Nutzer exportiertes Pipeline-Log vom 05.12.2026. Analysiert wurde eine MP3-Datei mit 73.003.702 Bytes, 44,1 kHz, Stereo und 4.151.745 ms Audiodauer.
+
+| Messwert | Wert | Anteil an Wallzeit |
+|---|---:|---:|
+| Wallzeit | 597.957 ms (9:57,957) | 100 % |
+| PCM-Akkumulation inkl. PCM-Konvertierung | 304.047 ms | **50,85 %** |
+| Extractor-Read | 18.246 ms | 3,05 % |
+| Decoder Input-Wait | 42.336 ms | 7,08 % |
+| Decoder Output-Wait | 33.435 ms | 5,59 % |
+| Input + Output Wait | 75.771 ms | 12,67 % |
+
+Echtzeitfaktor: 6,94×. Die gemessene Akkumulationszeit liegt damit deutlich über der in TODO 2.4 festgelegten Schwelle von 25 %. Task 2.4 ist datenbasiert freigegeben. Der Extractor-Anteil ist mit 3,05 % kein Anlass für den Umbau aus Task 2.5; die beiden Decoder-Warteanteile zusammen sind mit 12,67 % ebenfalls kein Anlass, bereits Task 2.6 (asynchroner MediaCodec) zu beginnen.
+
+Die Prozess-CPU-Zeit beträgt 741.832 ms und liegt damit über der Wallzeit. Sie stammt aus der Prozess-CPU-Uhr und kann parallele App-Arbeit enthalten; sie ist deshalb kein isolierter CPU-Messwert des Analyzers und wird nicht als Beweis für CPU-Sättigung interpretiert. 33,43 % der Wallzeit entfallen außerdem auf Anteile außerhalb der vier separat gemessenen Zähler.
+
+**Maßnahme:** Der PCM-Pfad wird auf blockweise Verarbeitung umgestellt. Die Konvertierung schreibt in einen pro Decode-Stream wiederverwendeten Float-Puffer; `LoudnessAccumulator.addInterleaved(samples, count)` verarbeitet Stereo-Samples paarweise. Die Sample-für-Sample-Referenz bleibt durch Gleichheitstests abgesichert.
+
+**Noch offen:** Ein CI-/JVM-Erfolg belegt die Ergebnisgleichheit, nicht den Geschwindigkeitsgewinn auf dem Gerät. Messlauf 2 muss dieselbe Datei auf demselben Gerät analysieren. Erst der direkte Vergleich von Wallzeit und `accumulationMs` belegt, ob die Änderung schneller ist.
 ### Was noch nicht belegt ist
 
 - Es gibt in diesem Commit keinen echten MediaCodec-/MediaExtractor-Gerätebenchmark.
