@@ -229,6 +229,24 @@ class SetAnalysisArchitectureAuditTest {
                 throttler.contains("System.nanoTime()"))
     }
 
+    @Test
+    fun pcmDecoderUsesReusableFloatBlocksAndOptimizedAccumulatorPath() {
+        val root = projectRoot()
+        val accumulator = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/LoudnessAccumulator.kt").readText()
+        val converter = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalyzerPcmAccumulator.kt").readText()
+        val decodeLoop = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalyzerDecodeLoop.kt").readText()
+
+        assertTrue("The loudness accumulator exposes the interleaved block path",
+            accumulator.contains("fun addInterleaved(samples: FloatArray, count: Int)"))
+        assertTrue("PCM conversion writes into a reusable buffer before accumulation",
+            converter.contains("private var samples = FloatArray(0)") &&
+                converter.contains("PcmSampleConverter.convert(buffer, sampleEncoding, samples)") &&
+                converter.contains("accumulator.addInterleaved(samples, convertedSamples)"))
+        assertTrue("Each decode stream reuses one PCM converter across output buffers",
+            decodeLoop.contains("val pcmAccumulator = SetAnalyzerPcmAccumulator()") &&
+                decodeLoop.contains("pcmAccumulator.accumulate(output, pcmConfig[0], accumulator)"))
+    }
+
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
         while (!File(current, "settings.gradle.kts").isFile && current.parentFile != null) {
