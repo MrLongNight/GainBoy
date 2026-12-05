@@ -19,9 +19,6 @@ interface DspMetering {
     val shortTermLufs: Float
     val limiterGainReductionDb: Float
     val agcGainDb: Float
-    val balancerGainsDb: FloatArray
-    val breakFreeze: Boolean
-    val bandKillFreeze: BooleanArray
 
     companion object {
         val EMPTY: DspMetering = EmptyDspMetering
@@ -31,8 +28,6 @@ interface DspMetering {
 /** Fixed-size destination for allocation-free, consistent copies of live meter data. */
 class DspMeteringSnapshot : DspMetering {
     override val fftBins = FloatArray(64)
-    override val balancerGainsDb = FloatArray(5)
-    override val bandKillFreeze = BooleanArray(5)
     override var inputPeakL = 0f
     override var inputPeakR = 0f
     override var outputPeakL = 0f
@@ -44,25 +39,10 @@ class DspMeteringSnapshot : DspMetering {
     override var shortTermLufs = -120f
     override var limiterGainReductionDb = 0f
     override var agcGainDb = 0f
-    override var breakFreeze = false
 
     fun copyFrom(source: DspMetering) {
         source.fftBins.copyInto(fftBins, endIndex = minOf(source.fftBins.size, fftBins.size))
         if (source.fftBins.size < fftBins.size) fftBins.fill(0f, source.fftBins.size)
-        source.balancerGainsDb.copyInto(
-            balancerGainsDb,
-            endIndex = minOf(source.balancerGainsDb.size, balancerGainsDb.size)
-        )
-        if (source.balancerGainsDb.size < balancerGainsDb.size) {
-            balancerGainsDb.fill(0f, source.balancerGainsDb.size)
-        }
-        source.bandKillFreeze.copyInto(
-            bandKillFreeze,
-            endIndex = minOf(source.bandKillFreeze.size, bandKillFreeze.size)
-        )
-        if (source.bandKillFreeze.size < bandKillFreeze.size) {
-            bandKillFreeze.fill(false, source.bandKillFreeze.size)
-        }
         inputPeakL = source.inputPeakL
         inputPeakR = source.inputPeakR
         outputPeakL = source.outputPeakL
@@ -74,14 +54,11 @@ class DspMeteringSnapshot : DspMetering {
         shortTermLufs = source.shortTermLufs
         limiterGainReductionDb = source.limiterGainReductionDb
         agcGainDb = source.agcGainDb
-        breakFreeze = source.breakFreeze
     }
 }
 
 private object EmptyDspMetering : DspMetering {
     override val fftBins = FloatArray(64)
-    override val balancerGainsDb = FloatArray(5)
-    override val bandKillFreeze = BooleanArray(5)
     override val inputPeakL = 0f
     override val inputPeakR = 0f
     override val outputPeakL = 0f
@@ -93,5 +70,4 @@ private object EmptyDspMetering : DspMetering {
     override val shortTermLufs = -120f
     override val limiterGainReductionDb = 0f
     override val agcGainDb = 0f
-    override val breakFreeze = false
 }

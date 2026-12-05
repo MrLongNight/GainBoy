@@ -28,33 +28,30 @@ class PlayerUiSettingsAuditTest {
         assertTrue("The Settings destination renders the actual SettingsScreen",
             appRoot.contains("SettingsScreen(state, viewModel)") &&
                 appRoot.contains("PlayerScreen(state, viewModel)"))
-        assertTrue("Settings expose batch/set loudness controls, limiter and advanced DSP",
-                settings.contains("MUSIKANALYSE") &&
+        assertTrue("Settings expose analysis, loudness, limiter and the remaining visualizer",
+            settings.contains("MUSIKANALYSE") &&
                 settings.contains("Ziel-Lautheit") &&
                 settings.contains("Max. Limiter-Reduktion") &&
                 settings.contains("LiveVisualizerHeader(viewModel)") &&
                 settings.contains("LookaheadLimiterPanel(state, viewModel)") &&
-                settings.contains("ERWEITERT (EXPERIMENTELL)") &&
+                !settings.contains("ERWEITERT (EXPERIMENTELL)") &&
                 !settings.contains("TESTTON") &&
                 !settings.contains("Akku-Optimierung"))
-        assertTrue("The Settings live visualizer is implemented in its dedicated active component",
+        assertTrue("The live visualizer contains spectrum and output meters only",
             visualizer.contains("fun LiveVisualizerHeader(viewModel: PlayerViewModel)") &&
                 visualizer.contains("SpectrumVisualizer") &&
-                visualizer.contains("DynamicBalancerMeter") &&
-                visualizer.contains("OutputMeters"))
+                visualizer.contains("OutputMeters") &&
+                !visualizer.contains("DynamicBalancerMeter"))
     }
 
     @Test
-    fun settingsKeepAutoLevelAndAdvancedOptInReachable() {
+    fun settingsKeepSetLoudnessControlsReachable() {
         val settings = source(projectRoot(), "ui/screens/SettingsScreen.kt")
 
         assertTrue("Live Auto-Loudness controls are removed; static set target and limiter budget remain adjustable",
             !settings.contains("AUTO-LOUDNESS") &&
                 settings.contains("Ziel-Lautheit") &&
                 settings.contains("Max. Limiter-Reduktion"))
-        assertTrue("Advanced DSP remains behind a persisted global opt-in",
-            settings.contains("ERWEITERT (EXPERIMENTELL)") &&
-                settings.contains("advancedDspEnabled = enabled"))
         assertTrue("The installed app version and build number are visible in Settings",
             settings.contains("BuildConfig.VERSION_NAME") &&
                 settings.contains("BuildConfig.VERSION_CODE"))
@@ -77,57 +74,32 @@ class PlayerUiSettingsAuditTest {
         assertFalse(viewModel.contains("DspPreset") || viewModel.contains("customPresets") || viewModel.contains("selectPreset"))
         assertFalse(model.contains("masterBypass"))
         assertFalse(chain.contains("masterBypass") || chain.contains("bypassed"))
-        assertFalse(preferences.contains("import io.github.mrlongnight.gainboy.dsp.model.DspPreset") || preferences.contains("customPresets") || preferences.contains("saveCustomPresets"))
+        assertFalse(preferences.contains("DspPreset") || preferences.contains("customPresets") || preferences.contains("saveCustomPresets"))
         assertFalse(keys.contains("customPresets"))
         assertFalse(serializer.contains("encodePresets") || serializer.contains("decodePresets"))
     }
 
     @Test
-    fun settingsDynamicsExposeAllBreakFreezeAndAgcParameters() {
+    fun advancedDspStagesAndTheirControlsAreRemoved() {
         val root = projectRoot()
         val settings = source(root, "ui/screens/SettingsScreen.kt")
-        val balancer = source(root, "ui/controls/DynamicBalancerPanel.kt")
-        val agc = source(root, "ui/controls/SidechainAgcPanel.kt")
-        val viewModel = source(root, "ui/state/PlayerViewModel.kt")
-
-        assertTrue("Settings compose both dynamics panels behind the advanced opt-in",
-            settings.contains("if (settings.advancedDspEnabled)") &&
-                settings.contains("DynamicBalancerPanel(state, viewModel)") &&
-                settings.contains("SidechainAgcPanel(state, viewModel)"))
-        assertTrue("The balancer exposes five target bands and its complete time/freeze controls",
-            balancer.contains("BAND_NAMES = listOf(\"SUB\", \"LOW\", \"LOW-MID\", \"HIGH-MID\", \"HIGH\")") &&
-                balancer.contains("targetDb") && balancer.contains("strength") &&
-                balancer.contains("attackMs") && balancer.contains("releaseMs") &&
-                balancer.contains("breakFreezeThresholdDb") &&
-                balancer.contains("bandKillFreezeThresholdDb") &&
-                balancer.contains("enabled = balancer.enabled"))
-        assertTrue("The sidechain AGC exposes loudness, RMS, HPF, boost and freeze controls",
-            agc.contains("targetLufs") && agc.contains("targetRmsDb") &&
-                agc.contains("sidechainHpfHz") && agc.contains("maxBoostDb") &&
-                agc.contains("attackMs") && agc.contains("releaseMs") &&
-                agc.contains("freezeThresholdDb") && agc.contains("enabled = agc.enabled"))
-        assertTrue("Every parameter update is published immediately and saved debounced",
-            viewModel.contains("DspEngineBridge.setSettings(engineSettings(value))") &&
-                viewModel.contains("repository.saveDspSettingsDebounced(value)"))
-    }
-
-    @Test
-    fun experimentalDspControlsAreHiddenUntilTheGlobalFeatureFlagIsEnabled() {
-        val root = projectRoot()
-        val settings = source(root, "ui/screens/SettingsScreen.kt")
+        val visualizer = source(root, "ui/screens/LiveVisualizerHeader.kt")
         val model = source(root, "dsp/model/DspSettings.kt")
+        val chain = source(root, "dsp/DspChain.kt")
+        val metering = source(root, "dsp/model/DspMetering.kt")
 
-        assertTrue("The advanced feature flag defaults to disabled",
-            model.contains("advancedDspEnabled: Boolean = false"))
-        assertTrue("Settings expose one explicit experimental opt-in switch",
-            settings.contains("ERWEITERT (EXPERIMENTELL)") &&
-                settings.contains("settings.advancedDspEnabled") &&
-                settings.contains("advancedDspEnabled = enabled"))
-        assertTrue("The advanced panels are composed only inside the enabled branch",
-            settings.contains("if (settings.advancedDspEnabled)") &&
-                settings.contains("StaticEqPanel(state, viewModel)") &&
-                settings.contains("DynamicBalancerPanel(state, viewModel)") &&
-                settings.contains("SidechainAgcPanel(state, viewModel)"))
+        assertFalse(settings.contains("advancedDspEnabled") || settings.contains("StaticEqPanel") ||
+            settings.contains("DynamicBalancerPanel") || settings.contains("SidechainAgcPanel"))
+        assertFalse(visualizer.contains("DynamicBalancerMeter") || visualizer.contains("FIVE_BAND"))
+        assertFalse(model.contains("advancedDspEnabled") || model.contains("StaticEqSettings") ||
+            model.contains("DynamicBalancerSettings") || model.contains("SidechainAgcSettings"))
+        assertFalse(chain.contains("StaticEqStage") || chain.contains("DynamicBalancerStage") ||
+            chain.contains("SidechainAgcStage"))
+        assertFalse(metering.contains("balancerGainsDb") || metering.contains("bandKillFreeze"))
+        assertFalse(File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/StaticEqPanel.kt").exists())
+        assertFalse(File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/DynamicBalancerPanel.kt").exists())
+        assertFalse(File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/SidechainAgcPanel.kt").exists())
+        assertFalse(File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/DynamicBalancerMeter.kt").exists())
     }
 
     @Test

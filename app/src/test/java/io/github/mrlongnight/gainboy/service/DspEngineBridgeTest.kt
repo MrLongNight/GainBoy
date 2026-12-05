@@ -2,10 +2,7 @@ package io.github.mrlongnight.gainboy.service
 
 import io.github.mrlongnight.gainboy.dsp.DspChain
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
-import io.github.mrlongnight.gainboy.dsp.model.DynamicBalancerSettings
-import io.github.mrlongnight.gainboy.dsp.model.EqBand
 import io.github.mrlongnight.gainboy.dsp.model.LookaheadLimiterSettings
-import io.github.mrlongnight.gainboy.dsp.model.StaticEqSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -34,10 +31,7 @@ class DspEngineBridgeTest {
 
     @Test
     fun attachCopiesCurrentSettingsAndMeteringStateAndReceivesLaterUpdates() {
-        val initial = DspSettings(
-            staticEq = StaticEqSettings(enabled = false),
-            limiter = LookaheadLimiterSettings(enabled = false)
-        )
+        val initial = DspSettings(limiter = LookaheadLimiterSettings(enabled = false))
         val chain = DspChain()
 
         DspEngineBridge.setSettings(initial)

@@ -43,17 +43,10 @@ flowchart TD
 
   subgraph AudioPath["Audio-thread processing order"]
     Gain["Pre-gain + cached static track trim"]
-    Advanced{"Advanced DSP enabled?"}
-    EQ["Static EQ"]
-    Balancer["5-band Dynamic Balancer"]
-    AGC["Sidechain AGC"]
     Output["Output trim"]
     Limiter["Lookahead limiter"]
     Meter["MeteringTapStage"]
-    Gain --> Advanced
-    Advanced -->|yes| EQ --> Balancer --> AGC --> Output
-    Advanced -->|no| Output
-    Output --> Limiter --> Meter
+    Gain --> Output --> Limiter --> Meter
   end
   Chain --> Gain
   Meter --> Device["Android audio output"]
@@ -112,9 +105,6 @@ flowchart TD
 ```text
 PCM input
   -> pre-gain + cached automaticTrimDb
-  -> [optional] Static EQ
-  -> [optional] Dynamic Balancer
-  -> [optional] Sidechain AGC
   -> output trim
   -> lookahead limiter
   -> MeteringTapStage (measurement only)
@@ -122,7 +112,7 @@ PCM input
 ```
 
 - `automaticTrimDb` basiert auf gespeicherten Messwerten der vollständigen Set-Analyse; es ist statischer Track-Trim und keine Live-Lautheitsregelung.
-- Advanced-DSP ist opt-in und standardmäßig aus.
+- Die Verarbeitungskette ist fest: Gain-Rampe, Output-Trim, Lookahead-Limiter und anschließendes, nicht klangveränderndes Metering.
 - Der Lookahead-Limiter ist die letzte klangverändernde Stufe und dient dem Peak-Schutz.
 - Ein globaler Master-Bypass existiert nicht; veröffentlichte DSP-Einstellungen durchlaufen stets die Kette. Bei deaktiviertem Lookahead-Limiter beträgt dessen zusätzliche Latenz null.
 - Audio-Offload und Float-Output bleiben deaktiviert, weil die aktuelle Custom-Processor-Pipeline auf den kontrollierten PCM-Pfad angewiesen ist.
@@ -203,7 +193,7 @@ Die folgenden Pfade sind relativ zu `app/src/main/java/io/github/mrlongnight/gai
 |---|---|
 | Android-Einstieg und Navigation | `ui/MainActivity.kt`, `ui/screens/AppRoot.kt`, `ui/state/PlayerViewModel.kt` |
 | Media3-Playback und DSP-Adapter | `service/PlaybackService.kt`, `dsp/CustomDspAudioProcessor.kt`, `service/DspEngineBridge.kt` |
-| DSP-Reihenfolge und Stufen | `dsp/DspChain.kt`, `dsp/stages/StaticEqStage.kt`, `dsp/stages/DynamicBalancerStage.kt`, `dsp/stages/SidechainAgcStage.kt`, `dsp/stages/LookaheadLimiterStage.kt`, `dsp/stages/MeteringTapStage.kt` |
+| DSP-Reihenfolge und Stufen | `dsp/DspChain.kt`, `dsp/stages/LookaheadLimiterStage.kt`, `dsp/stages/MeteringTapStage.kt` |
 | Stereo- und Detail-Metering | `dsp/model/StereoRmsEvents.kt`, `ui/state/PlayerMeteringController.kt`, `ui/visualizer/OutputMeters.kt` |
 | Bibliothek und Analyse | `data/AudioLibraryRepository.kt`, `dsp/SetAudioAnalyzer.kt`, `worker/SetAnalysisWorker.kt`, `worker/SetAnalysisBatchWorker.kt` |
 | Analyse-Diagnostik | `dsp/SetAnalysisDiagnostics.kt`, `dsp/SetAnalyzerPcmAccumulator.kt` |

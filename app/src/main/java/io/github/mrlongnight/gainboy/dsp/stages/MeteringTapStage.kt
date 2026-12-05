@@ -16,9 +16,6 @@ import kotlin.math.log10
 class MeteringTapStage : DspStage {
     class Snapshot(displayFftBins: Int) : DspMetering {
         override val fftBins = FloatArray(displayFftBins)
-        override val balancerGainsDb = FloatArray(5)
-        override val bandKillFreeze = BooleanArray(5)
-        override var breakFreeze = false
         override var agcGainDb = 0f
         override var inputPeakL = 0f; override var inputPeakR = 0f
         override var outputPeakL = 0f; override var outputPeakR = 0f
@@ -52,9 +49,6 @@ class MeteringTapStage : DspStage {
     private var stereoRmsWindowFrames = 0
     private var limiterGrDb = 0f
     private var agcGain = 0f
-    private var balancerGains: FloatArray? = null
-    private var balancerFreeze: BooleanArray? = null
-    private var breakIsFrozen = false
 
     fun setMeteringEnabled(active: Boolean) {
         val wasEnabled = enabled
@@ -63,9 +57,6 @@ class MeteringTapStage : DspStage {
     }
     fun setLimiterGainReductionDb(value: Float) { limiterGrDb = if (value.isFinite()) value.coerceAtLeast(0f) else 0f }
     fun setAgcGainDb(value: Float) { agcGain = if (value.isFinite()) value else 0f }
-    fun setBalancerTelemetry(gains: FloatArray, freeze: BooleanArray, breakFreeze: Boolean) {
-        balancerGains = gains; balancerFreeze = freeze; breakIsFrozen = breakFreeze
-    }
     /** Borrowed engine snapshot; use copySnapshotTo() when a consumer retains data between calls. */
     fun readSnapshot(): Snapshot = published.get()
 
@@ -117,11 +108,6 @@ class MeteringTapStage : DspStage {
         shortTermPower = 0.0; shortTermInitialized = false
         limiterGrDb = 0f
         agcGain = 0f
-        balancerGains?.fill(0f)
-        balancerFreeze?.fill(false)
-        balancerGains = null
-        balancerFreeze = null
-        breakIsFrozen = false
         appliedMeteringEpoch = meteringEpoch.get()
         fft.reset()
         stereoRmsEvents.reset()
@@ -129,9 +115,6 @@ class MeteringTapStage : DspStage {
 
     private fun clearSnapshot(snapshot: Snapshot) {
         snapshot.fftBins.fill(0f)
-        snapshot.balancerGainsDb.fill(0f)
-        snapshot.bandKillFreeze.fill(false)
-        snapshot.breakFreeze = false
         snapshot.agcGainDb = 0f
         snapshot.inputPeakL = 0f
         snapshot.inputPeakR = 0f
@@ -183,14 +166,6 @@ class MeteringTapStage : DspStage {
             target.shortTermLufs = (20.0 * log10(shortTermRms) - 0.691).toFloat()
             target.limiterGainReductionDb = limiterGrDb
             target.agcGainDb = agcGain
-            val gains = balancerGains; val freezes = balancerFreeze
-            i = 0
-            while (i < 5) {
-                target.balancerGainsDb[i] = gains?.get(i) ?: 0f
-                target.bandKillFreeze[i] = freezes?.get(i) ?: false
-                i++
-            }
-            target.breakFreeze = breakIsFrozen
             i = 0
             while (i < target.fftBins.size) { target.fftBins[i] = fft.displayBins[i]; i++ }
             published.set(target)

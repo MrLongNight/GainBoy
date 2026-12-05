@@ -95,7 +95,6 @@ class GainBoyArchitectureAuditTest {
         val root = projectRoot()
         val visualizers = listOf(
             "app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/SpectrumVisualizer.kt",
-            "app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/DynamicBalancerMeter.kt",
             "app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/OutputMeters.kt",
         )
         visualizers.forEach { relative ->
@@ -205,27 +204,35 @@ class GainBoyArchitectureAuditTest {
     }
 
     @Test
-    fun advancedDspStagesRequireExplicitOptInAndAreCreatedOutsideAudioProcessing() {
+    fun dspChainHasNoAdvancedStagesAndRunsLimiterImmediatelyBeforeMetering() {
         val root = projectRoot()
         val settings = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspSettings.kt").readText()
         val chain = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt").readText()
-        val repository = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/DspPreferencesRepository.kt").readText()
+        val metering = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspMetering.kt").readText()
+        val meterStage = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/MeteringTapStage.kt").readText()
+        val processStart = chain.indexOf("private fun processBlockWithSettings(")
+        val processEnd = chain.indexOf("\n    private fun resetStages()", processStart)
+        assertTrue("The audio processing body must be identifiable", processStart >= 0 && processEnd > processStart)
+        val processBody = chain.substring(processStart, processEnd)
+        val gain = processBody.indexOf("applyGainRamp(")
+        val limiter = processBody.indexOf("limiter.processBlock(left, right, frameCount, current)")
+        val meter = processBody.indexOf("metering.processBlock(left, right, frameCount, current)")
 
-        assertTrue("Advanced DSP is disabled by default", settings.contains("advancedDspEnabled: Boolean = false"))
-        assertTrue("Advanced processors are nullable and lazy", chain.contains("private var staticEq: StaticEqStage? = null") && chain.contains("private var balancer: DynamicBalancerStage? = null") && chain.contains("private var agc: SidechainAgcStage? = null"))
-        assertTrue("Advanced stages are created only from the opt-in settings path", chain.contains("if (frozen.advancedDspEnabled)") && chain.contains("ensureAdvancedStages()"))
-        assertTrue("The real-time callback gates advanced processing with the feature flag", chain.contains("if (current.advancedDspEnabled)"))
-        assertTrue("The default path has no live loudness regulation and keeps the limiter last",
-            !chain.contains("AutoLevelStage") &&
-                !chain.contains("autoLevel.processBlock(") &&
-                chain.contains("limiter.processBlock(left, right, frameCount, current)"))
-        assertTrue("The repository must preserve every persisted DSP field without rewriting child enable flags",
-            repository.contains("DspPresetSerializer::decodeSettings") &&
-                !repository.contains("stored.advancedDspEnabled && stored.staticEq.enabled") &&
-                !repository.contains("stored.advancedDspEnabled && stored.dynamicBalancer.enabled") &&
-                !repository.contains("stored.advancedDspEnabled && stored.sidechainAgc.enabled"))
-        assertTrue("The processing boundary, not persistence, gates advanced child modules",
-            chain.contains("if (current.advancedDspEnabled)") && chain.contains("if (frozen.advancedDspEnabled)"))
+        assertTrue("The normal chain applies gain, then the limiter, then read-only metering",
+            gain >= 0 && limiter > gain && meter > limiter)
+        assertTrue("Advanced DSP settings and stages are absent",
+            !settings.contains("advancedDspEnabled") &&
+                !settings.contains("StaticEqSettings") &&
+                !settings.contains("DynamicBalancerSettings") &&
+                !settings.contains("SidechainAgcSettings") &&
+                !chain.contains("StaticEqStage") &&
+                !chain.contains("DynamicBalancerStage") &&
+                !chain.contains("SidechainAgcStage") &&
+                !chain.contains("configureAdvancedStages"))
+        assertTrue("Metering no longer contains five-band balancer telemetry",
+            !metering.contains("balancerGainsDb") &&
+                !metering.contains("bandKillFreeze") &&
+                !meterStage.contains("setBalancerTelemetry"))
     }
 
     @Test

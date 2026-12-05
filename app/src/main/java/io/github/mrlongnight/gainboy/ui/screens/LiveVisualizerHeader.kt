@@ -21,11 +21,10 @@ import androidx.compose.ui.unit.dp
 import io.github.mrlongnight.gainboy.ui.controls.TactileChip
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
-import io.github.mrlongnight.gainboy.ui.visualizer.DynamicBalancerMeter
 import io.github.mrlongnight.gainboy.ui.visualizer.OutputMeters
 import io.github.mrlongnight.gainboy.ui.visualizer.SpectrumVisualizer
 
-private enum class VisualizerMode { SPEC, FIVE_BAND, OUT }
+private enum class VisualizerMode { SPEC, OUT }
 
 @Composable
 private fun VisualizerCard(
@@ -53,11 +52,6 @@ private fun VisualizerCard(
                     onClick = { onModeChange(VisualizerMode.SPEC) }
                 )
                 TactileChip(
-                    "5-BND",
-                    active = mode == VisualizerMode.FIVE_BAND,
-                    onClick = { onModeChange(VisualizerMode.FIVE_BAND) }
-                )
-                TactileChip(
                     "OUT",
                     active = mode == VisualizerMode.OUT,
                     onClick = { onModeChange(VisualizerMode.OUT) }
@@ -66,7 +60,6 @@ private fun VisualizerCard(
             if (expanded) {
                 when (mode) {
                     VisualizerMode.SPEC -> SpectrumVisualizer(viewModel::readMeteringSnapshot, compact = true)
-                    VisualizerMode.FIVE_BAND -> DynamicBalancerMeter(viewModel::readMeteringSnapshot)
                     VisualizerMode.OUT -> OutputMeters(viewModel::readMeteringSnapshot, compact = false)
                 }
             }

@@ -81,8 +81,6 @@ class MeteringTapStageTest {
         assertNotSame(initial, published)
         assertSame(published, stage.readSnapshot())
         assertEquals(64, published.fftBins.size)
-        assertEquals(5, published.balancerGainsDb.size)
-        assertEquals(5, published.bandKillFreeze.size)
         assertEquals(0.25f, published.inputPeakL, 0.001f)
         assertEquals(0.5f, published.outputPeakR, 0.001f)
     }
@@ -93,8 +91,6 @@ class MeteringTapStageTest {
         val second = DspMetering.EMPTY
         assertSame(first, second)
         assertEquals(64, first.fftBins.size)
-        assertEquals(5, first.balancerGainsDb.size)
-        assertEquals(5, first.bandKillFreeze.size)
     }
     @Test
     fun publishesStableStereoRmsAndPeakSnapshotsAtTwentyFiveMillisecondIntervals() {

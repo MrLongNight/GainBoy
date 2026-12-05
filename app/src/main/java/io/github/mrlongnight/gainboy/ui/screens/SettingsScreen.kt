@@ -32,14 +32,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mrlongnight.gainboy.BuildConfig
 import io.github.mrlongnight.gainboy.ui.controls.AppearanceSettingsPanel
-import io.github.mrlongnight.gainboy.ui.controls.DspModuleCard
-import io.github.mrlongnight.gainboy.ui.controls.DynamicBalancerPanel
 import io.github.mrlongnight.gainboy.ui.controls.GainBoySlider
 import io.github.mrlongnight.gainboy.ui.controls.LookaheadLimiterPanel
 import io.github.mrlongnight.gainboy.ui.controls.PipelineLogExportPanel
 import io.github.mrlongnight.gainboy.ui.controls.PrecisionSlider
-import io.github.mrlongnight.gainboy.ui.controls.SidechainAgcPanel
-import io.github.mrlongnight.gainboy.ui.controls.StaticEqPanel
 import io.github.mrlongnight.gainboy.ui.controls.TactileChip
 import io.github.mrlongnight.gainboy.ui.state.PlayerUiState
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
@@ -254,41 +250,7 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
             PipelineLogExportPanel()
         }
 
-        SettingsSection(
-            title = "ERWEITERTE DSP",
-            summary = "Optionale Klangbearbeitung"
-        ) {
-            if (isRetroGbc()) {
-                RetroMetering(
-                    meteringProvider = viewModel::readMeteringSnapshot,
-                    modifier = Modifier.fillMaxWidth(),
-                    compact = true
-                )
-            } else {
-                OutputMeters(
-                    meteringProvider = viewModel::readMeteringSnapshot,
-                    modifier = Modifier.fillMaxWidth(),
-                    compact = true
-                )
-            }
-            DspModuleCard(
-                title = "ERWEITERT (EXPERIMENTELL)",
-                enabled = settings.advancedDspEnabled,
-                onEnabledChange = { enabled ->
-                    viewModel.updateDspSettings(settings.copy(advancedDspEnabled = enabled))
-                }
-            ) {
-                Text(
-                    "Aktiviert optionale Klangbearbeitung. Standardmäßig bleiben diese Module vollständig inaktiv.",
-                    color = GainBoyColors.Muted
-                )
-            }
-            if (settings.advancedDspEnabled) {
-                StaticEqPanel(state, viewModel)
-                DynamicBalancerPanel(state, viewModel)
-                SidechainAgcPanel(state, viewModel)
-            }
-        }
+
 
         }
         Text(

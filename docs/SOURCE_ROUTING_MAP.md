@@ -27,7 +27,6 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/data/WaveformPeakCodec.kt`
 
 ### DSP-Mathematik (`dsp/math/`)
-- `app/src/main/java/io/github/mrlongnight/gainboy/dsp/math/BiquadFilter.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/math/FftEngine.kt`
 
 ### DSP-Modelle (`dsp/model/`)
@@ -37,11 +36,8 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 
 ### DSP-Stages (`dsp/stages/`)
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/DspStage.kt`
-- `app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/DynamicBalancerStage.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/LookaheadLimiterStage.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/MeteringTapStage.kt`
-- `app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/SidechainAgcStage.kt`
-- `app/src/main/java/io/github/mrlongnight/gainboy/dsp/stages/StaticEqStage.kt`
 
 ### DSP-Orchestrierung und Audio-Analyse (`dsp/`)
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessor.kt`
@@ -76,10 +72,7 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/RetroControls.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/AppearanceSettingsPanel.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/PipelineLogExportPanel.kt`
-- `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/DynamicBalancerPanel.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/LookaheadLimiterPanel.kt`
-- `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/SidechainAgcPanel.kt`
-- `app/src/main/java/io/github/mrlongnight/gainboy/ui/controls/StaticEqPanel.kt`
 
 ### UI-Screens (`ui/screens/`)
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/AppRoot.kt`
@@ -116,7 +109,6 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/theme/Type.kt`
 
 ### UI-Visualizer (`ui/visualizer/`)
-- `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/DynamicBalancerMeter.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/OutputMeters.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/RetroMetering.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/SpectrumVisualizer.kt`
@@ -147,10 +139,8 @@ Tests mirror the source package structure. Die folgenden Testdateien bilden die 
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/PipelineLogStoreTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/PendingAnalysisPolicyTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/WaveformPeakCodecTest.kt`
-- `app/src/test/java/io/github/mrlongnight/gainboy/dsp/BiquadFilterTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessorTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/DspChainTest.kt`
-- `app/src/test/java/io/github/mrlongnight/gainboy/dsp/DynamicBalancerStageTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/FftEngineTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/LookaheadLimiterStageTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/MeteringTapStageTest.kt`
@@ -159,8 +149,6 @@ Tests mirror the source package structure. Die folgenden Testdateien bilden die 
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisProgressTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/LoudnessAccumulatorDiagnosticsTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisGainDiagnosticsTest.kt`
-- `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SidechainAgcStageTest.kt`
-- `app/src/test/java/io/github/mrlongnight/gainboy/dsp/StaticEqStageTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/service/DspEngineBridgeTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/systemboost/SystemBoostPolicyTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ui/PlayerUiArchitectureAuditTest.kt`

@@ -43,13 +43,6 @@ Diese Punkte nach einer neuen Version einmal durchführen. Die Schritte sind bew
 
 Diese Punkte sind keine Voraussetzung für die normale private Nutzung. Nicht verwendete Funktionen können einfach übersprungen werden.
 
-### Erweiterter DSP
-
-- [ ] Advanced-DSP einschalten und zunächst nur eine Funktion verändern, z. B. EQ.
-- [ ] Klangänderung bei geringer Lautstärke prüfen und anschließend wieder ausschalten.
-- [ ] Dynamic Balancer und Sidechain AGC nur dann separat testen, wenn du sie tatsächlich verwenden möchtest.
-- [ ] Prüfen, dass das Ausschalten von Advanced-DSP wieder zum normalen Klang zurückführt.
-
 ### System Boost
 
 - [ ] Nur testen, wenn System Boost bewusst aktiviert und verwendet wird.
