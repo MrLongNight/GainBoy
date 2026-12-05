@@ -134,10 +134,15 @@ class ReleaseArchitectureAuditTest {
                 panel.contains("Intent.EXTRA_STREAM") &&
                 panel.contains("FLAG_GRANT_READ_URI_PERMISSION") &&
                 !panel.contains("Intent.EXTRA_TEXT"))
-        assertTrue("Export waits behind queued log writes and merges the rotated files",
+        assertTrue("The system tab has a separate log-text-only clipboard action",
+            panel.contains("NUR LOG-INHALT KOPIEREN") &&
+                panel.contains("PipelineLog.readLogText(context)") &&
+                panel.contains("ClipboardManager") &&
+                panel.contains("ClipData.newPlainText"))
+        assertTrue("Both export and clipboard reads wait behind queued log writes",
             log.contains("writer.submit(Callable<File>") &&
-                log.contains("logs.forEachIndexed") &&
-                log.contains("file.inputStream().buffered()"))
+                log.contains("writer.submit(Callable<String>") &&
+                log.contains("PipelineLogStore.combineLogFiles(logFiles(context))"))
     }
 
     private fun projectRoot(): File {

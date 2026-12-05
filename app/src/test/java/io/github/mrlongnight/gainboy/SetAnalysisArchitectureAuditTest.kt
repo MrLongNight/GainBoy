@@ -161,6 +161,38 @@ class SetAnalysisArchitectureAuditTest {
     }
 
     @Test
+    fun pipelineLogCapturesAnalysisLifecycleCacheMissesAndBatchOutcomes() {
+        val root = projectRoot()
+        val reporter = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisLogReporter.kt").readText()
+        val batchWorker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWorker.kt").readText()
+        val controller = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisController.kt").readText()
+        val batchController = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisBatchController.kt").readText()
+
+        assertTrue("Analysis start, skip, cancellation and missing diagnostics must all produce records",
+            reporter.contains("analysis=started") &&
+                reporter.contains("analysis=skipped") &&
+                reporter.contains("analysis=cancelled") &&
+                reporter.contains("diagnostics=unavailable"))
+        assertTrue("Failure records preserve exception type, cause and stack context",
+            reporter.contains("PipelineLog.formatFailure(failure)") &&
+                reporter.contains("analysis=failure"))
+        assertTrue("Batch logs its queue, scan, per-track and terminal states",
+            batchWorker.contains("batchEvent(applicationContext, \"started\"") &&
+                batchWorker.contains("\"scan_complete\"") &&
+                batchWorker.contains("source = \"batch\"") &&
+                batchWorker.contains("\"completed\"") &&
+                batchWorker.contains("batchFailure("))
+        assertTrue("Cache lookup logs distinct miss reasons and failures",
+            controller.contains("analysis=cache_lookup status=") &&
+                controller.contains("reason=cache_entry_missing") &&
+                controller.contains("reason=fingerprint_mismatch") &&
+                controller.contains("PipelineLog.formatFailure(failure)"))
+        assertTrue("Startup wait is observable before WorkManager begins",
+            batchController.contains("waiting_for_library") &&
+                batchController.contains("library_ready_enqueue_missing"))
+    }
+
+    @Test
     fun playbackLoggingIsViewModelPolledAndNeverRunsFromDspCallbacks() {
         val root = projectRoot()
         val viewModel = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/PlayerViewModel.kt").readText()
@@ -174,6 +206,14 @@ class SetAnalysisArchitectureAuditTest {
                 logger.contains("LIMITER_SAMPLE_INTERVAL_MS = 1_000L"))
         assertTrue("Background metering inactivity suppresses limiter samples",
             logger.contains("if (!isPlaying || !meteringActive)"))
+        assertTrue("Player errors include error codes and exception details",
+            viewModel.contains("override fun onPlayerError") &&
+                logger.contains("playback=player_error") &&
+                logger.contains("PipelineLog.formatFailure(error)"))
+        assertTrue("Playback state changes are deduplicated and logged from ViewModel polling",
+            logger.contains("playback=state_changed") &&
+                logger.contains("playback=is_playing_changed") &&
+                logger.contains("lastPlaybackState"))
         assertTrue("DSP audio processing does not call the log writer",
             !chain.contains("PipelineLog") && !chain.contains("PlaybackPipelineLogger"))
     }

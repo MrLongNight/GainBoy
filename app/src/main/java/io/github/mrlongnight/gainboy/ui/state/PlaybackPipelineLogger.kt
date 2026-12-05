@@ -1,6 +1,9 @@
 package io.github.mrlongnight.gainboy.ui.state
 
 import android.os.SystemClock
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import io.github.mrlongnight.gainboy.data.PipelineLog
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisGainDiagnostics
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisResult
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
@@ -25,6 +28,8 @@ internal class PlaybackPipelineLogger(
     private var hasLoggedTrim = false
     private var limiterWindowStartMs: Long? = null
     private var maxLimiterReductionDb = 0f
+    private var lastLoggedPlaying: Boolean? = null
+    private var lastPlaybackState: Int? = null
 
     /** Called after the fingerprint-matched cache lookup, so the result belongs to this URI. */
     fun onTrackAnalysis(uri: String?, result: SetAnalysisResult?) {
@@ -38,6 +43,15 @@ internal class PlaybackPipelineLogger(
         )
     }
 
+    fun onPlayerError(uri: String?, error: PlaybackException) {
+        writeEvent(
+            "playback=player_error uriHash=" + (uri?.let(::hashUri) ?: "unknown") +
+                " errorCode=" + error.errorCode +
+                " errorCodeName=" + error.errorCodeName +
+                " " + PipelineLog.formatFailure(error)
+        )
+    }
+
     /** Called by PlayerViewModel's existing 250-ms polling loop; never called by DSP callbacks. */
     fun onPlaybackSnapshot(
         uri: String?,
@@ -45,17 +59,40 @@ internal class PlaybackPipelineLogger(
         settings: DspSettings,
         isPlaying: Boolean,
         meteringActive: Boolean,
-        limiterReductionDb: Float
+        limiterReductionDb: Float,
+        playbackState: Int = 0
     ) {
         if (!hasObservedUri || uri != observedUri) {
             observedUri = uri
             hasObservedUri = true
             hasLoggedTrim = false
+            lastLoggedPlaying = null
+            lastPlaybackState = null
             resetLimiterWindow()
         }
         if (uri == null) {
             resetLimiterWindow()
+            lastLoggedPlaying = null
+            lastPlaybackState = null
             return
+        }
+        if (lastLoggedPlaying != isPlaying) {
+            writeEvent("playback=is_playing_changed uriHash=" + hashUri(uri) + " isPlaying=" + isPlaying)
+            lastLoggedPlaying = isPlaying
+        }
+        if (lastPlaybackState != playbackState) {
+            val state = when (playbackState) {
+                Player.STATE_IDLE -> "idle"
+                Player.STATE_BUFFERING -> "buffering"
+                Player.STATE_READY -> "ready"
+                Player.STATE_ENDED -> "ended"
+                else -> "unknown"
+            }
+            writeEvent(
+                "playback=state_changed uriHash=" + hashUri(uri) +
+                    " state=" + state + " stateCode=" + playbackState
+            )
+            lastPlaybackState = playbackState
         }
         val safeTrim = trimDb.takeIf { it.isFinite() } ?: 0f
         val safePreGain = settings.preGainDb.takeIf { it.isFinite() } ?: 0f

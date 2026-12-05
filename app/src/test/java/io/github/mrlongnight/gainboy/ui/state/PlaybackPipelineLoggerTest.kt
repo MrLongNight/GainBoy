@@ -44,6 +44,24 @@ class PlaybackPipelineLoggerTest {
     }
 
     @Test
+    fun playbackStateAndPlayingChangesAreLoggedOncePerTransition() {
+        val events = mutableListOf<String>()
+        val logger = PlaybackPipelineLogger(events::add) { 0L }
+        val uri = "content://audio/state-track"
+        val settings = DspSettings()
+
+        logger.onPlaybackSnapshot(uri, 0f, settings, false, false, 0f, playbackState = 3)
+        logger.onPlaybackSnapshot(uri, 0f, settings, false, false, 0f, playbackState = 3)
+        logger.onPlaybackSnapshot(uri, 0f, settings, true, false, 0f, playbackState = 3)
+        logger.onPlaybackSnapshot(uri, 0f, settings, true, false, 0f, playbackState = 2)
+
+        assertEquals(1, events.count { it.startsWith("playback=is_playing_changed") && it.contains("isPlaying=false") })
+        assertEquals(1, events.count { it.startsWith("playback=is_playing_changed") && it.contains("isPlaying=true") })
+        assertEquals(1, events.count { it.startsWith("playback=state_changed") && it.contains("state=ready") })
+        assertEquals(1, events.count { it.startsWith("playback=state_changed") && it.contains("state=buffering") })
+    }
+
+    @Test
     fun limiterLogsTheMaximumOverOneSecondOnlyWhilePlayingAndMeteringIsActive() {
         val events = mutableListOf<String>()
         var now = 0L
