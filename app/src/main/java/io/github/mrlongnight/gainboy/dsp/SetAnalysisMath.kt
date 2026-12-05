@@ -1,5 +1,6 @@
 package io.github.mrlongnight.gainboy.dsp
 
+import io.github.mrlongnight.gainboy.dsp.model.GainPolicy
 import kotlin.math.log10
 import kotlin.math.min
 
@@ -28,6 +29,6 @@ internal object SetAnalysisMath {
         }
         val loudnessGainDb = targetLufs - integrated
         val peakGainDb = ceilingDb - maxPeakDbfs - 0.5f + allowedLimiterGrDb.coerceAtLeast(0f)
-        return min(loudnessGainDb, peakGainDb).coerceIn(-12f, 18f)
+        return min(loudnessGainDb, peakGainDb).coerceIn(GainPolicy.MIN_TOTAL_GAIN_DB, GainPolicy.MAX_TOTAL_GAIN_DB)
     }
 }

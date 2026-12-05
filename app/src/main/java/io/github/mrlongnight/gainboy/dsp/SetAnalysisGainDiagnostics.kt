@@ -1,6 +1,7 @@
 package io.github.mrlongnight.gainboy.dsp
 
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import io.github.mrlongnight.gainboy.dsp.model.GainPolicy
 import kotlin.math.min
 
 /** Applies the existing static-trim math to runtime diagnostics for an auditable boundary label. */
@@ -32,13 +33,10 @@ internal object SetAnalysisGainDiagnostics {
         val peakGainDb = ceiling - maxPeakDbfs - 0.5f + limiterBudget.coerceAtLeast(0f)
         val requestedGainDb = min(loudnessGainDb, peakGainDb)
         return when {
-            requestedGainDb < MIN_TOTAL_GAIN_DB || requestedGainDb > MAX_TOTAL_GAIN_DB -> "CLAMP"
+            requestedGainDb < GainPolicy.MIN_TOTAL_GAIN_DB || requestedGainDb > GainPolicy.MAX_TOTAL_GAIN_DB -> "CLAMP"
             loudnessGainDb <= peakGainDb -> "LOUDNESS"
             else -> "PEAK"
         }
     }
 
-
-    private const val MIN_TOTAL_GAIN_DB = -12f
-    private const val MAX_TOTAL_GAIN_DB = 18f
 }

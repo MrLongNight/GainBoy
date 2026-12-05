@@ -24,5 +24,5 @@ data class LookaheadLimiterSettings(
 
 /** Sanitize values before publishing an immutable settings snapshot across threads. */
 internal fun DspSettings.freezeForHandoff(): DspSettings = copy(
-    automaticTrimDb = (if (automaticTrimDb.isFinite()) automaticTrimDb else 0f).coerceIn(-12f, 18f)
+    automaticTrimDb = GainPolicy.clampTotalGainDb(automaticTrimDb)
 )

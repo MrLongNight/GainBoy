@@ -2,6 +2,7 @@ package io.github.mrlongnight.gainboy.dsp
 
 import io.github.mrlongnight.gainboy.dsp.model.DspMeteringSnapshot
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import io.github.mrlongnight.gainboy.dsp.model.GainPolicy
 import io.github.mrlongnight.gainboy.dsp.model.freezeForHandoff
 import io.github.mrlongnight.gainboy.dsp.stages.LookaheadLimiterStage
 import io.github.mrlongnight.gainboy.dsp.stages.MeteringTapStage
@@ -100,12 +101,10 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
         )
         val startAutomaticTrimGain = automaticTrimGain
         automaticTrimGain += (dbToLinear(current.automaticTrimDb) - automaticTrimGain) * trimSmoothing
-        val minimumCombinedGain = dbToLinear(MIN_TOTAL_PRE_GAIN_DB)
-        val maximumCombinedGain = dbToLinear(MAX_TOTAL_PRE_GAIN_DB)
         val startCombinedGain = (startPreGain * startAutomaticTrimGain)
-            .coerceIn(minimumCombinedGain, maximumCombinedGain)
+            .coerceIn(dbToLinear(GainPolicy.MIN_TOTAL_GAIN_DB), dbToLinear(GainPolicy.MAX_TOTAL_GAIN_DB))
         val targetCombinedGain = (preGain * automaticTrimGain)
-            .coerceIn(minimumCombinedGain, maximumCombinedGain)
+            .coerceIn(dbToLinear(GainPolicy.MIN_TOTAL_GAIN_DB), dbToLinear(GainPolicy.MAX_TOTAL_GAIN_DB))
         applyGainRamp(left, right, frameCount, startCombinedGain, targetCombinedGain)
 
         val startTrim = outputTrim
@@ -146,7 +145,5 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     private companion object {
         const val GAIN_SMOOTHING_SECONDS = 0.02f
         const val AUTOMATIC_TRIM_SMOOTHING_SECONDS = 0.3f
-        const val MIN_TOTAL_PRE_GAIN_DB = -12f
-        const val MAX_TOTAL_PRE_GAIN_DB = 18f
     }
 }

@@ -6,6 +6,7 @@ import io.github.mrlongnight.gainboy.data.AudioAnalysisCacheRepository
 import io.github.mrlongnight.gainboy.data.MediaStoreAudioFingerprintReader
 import io.github.mrlongnight.gainboy.data.PipelineLog
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisMath
+import io.github.mrlongnight.gainboy.dsp.model.GainPolicy
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisResult
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
 import java.util.Locale
@@ -136,7 +137,7 @@ internal data class AutomaticTrimState(
 ) {
     fun apply(trackUri: String, recommendedTrimDb: Float): AutomaticTrimState {
         val recommendation = if (recommendedTrimDb.isFinite()) {
-            recommendedTrimDb.coerceIn(-12f, 18f)
+            GainPolicy.clampTotalGainDb(recommendedTrimDb)
         } else {
             0f
         }
@@ -168,7 +169,7 @@ internal data class AutomaticTrimState(
         if (trackUri == currentUri) this else AutomaticTrimState(trackUri = currentUri)
 
     fun effectivePreGainDb(basePreGainDb: Float): Float =
-        ((if (basePreGainDb.isFinite()) basePreGainDb else 0f) + trimDb).coerceIn(-12f, 18f)
+        ((if (basePreGainDb.isFinite()) basePreGainDb else 0f) + trimDb).coerceIn(GainPolicy.MIN_TOTAL_GAIN_DB, GainPolicy.MAX_TOTAL_GAIN_DB)
 }
 
 internal object SetAnalysisTrackPolicy {

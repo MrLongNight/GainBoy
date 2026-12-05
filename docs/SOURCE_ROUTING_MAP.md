@@ -31,6 +31,7 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 
 ### DSP-Modelle (`dsp/model/`)
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspMetering.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/GainPolicy.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/DspSettings.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/model/StereoRmsEvents.kt`
 
@@ -141,6 +142,7 @@ Tests mirror the source package structure. Die folgenden Testdateien bilden die 
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/WaveformPeakCodecTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/CustomDspAudioProcessorTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/DspChainTest.kt`
+- `app/src/test/java/io/github/mrlongnight/gainboy/dsp/GainPolicyTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/FftEngineTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/LookaheadLimiterStageTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/MeteringTapStageTest.kt`

@@ -28,8 +28,9 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
 | `cf1c12b` | [#537](https://github.com/MrLongNight/GainBoy/actions/runs/47543598007) | `IN_PROGRESS` | Entfernt die optionalen Advanced-DSP-Stufen samt Tests, Settings und Balancer-Metering. |
+| `045e4dc` | [#538](https://github.com/MrLongNight/GainBoy/actions/runs/47543731897) | `IN_PROGRESS` | Entfernt die ungenutzten AutoLevel-Einstellungen und testet die Kompatibilität alter JSON-Felder. |
 
-Zuletzt erfolgreich: #536 (`1be5816`), #535 (`5d2deda`) und #534 (`0ba01d6`). CI #534 bestätigte außerdem die Behebung der Room-Fallback-Audit-Fehler aus #532/#533.
+Zuletzt erfolgreich: #536 (`1be5816`), #535 (`5d2deda`) und #534 (`0ba01d6`). CI #534 bestätigte außerdem die Korrektur der Room-Fallback-Audits aus #532/#533.
 
 **Pflege-Regeln:**
 - Direkt nach einem Commit den zugehörigen Run in diese Tabelle aufnehmen, sobald GitHub eine Run-ID liefert. Danach sofort weiterarbeiten.
@@ -105,7 +106,7 @@ Pro Commit gelten die Regeln A2, A3 und A5.
 
 Ziel: Input → Pre-Gain → Track-Trim → Limiter → Metering-Tap.
 
-- [ ] **4.1 `GainPolicy`** (neu, `dsp/model/`, reines JVM): `PRE_GAIN_DB = -6f`, `MIN_TOTAL_GAIN_DB = -12f`, `MAX_TOTAL_GAIN_DB = 18f`; Trim-Bereich = Gesamtbereich − Pre-Gain. Die heute an vier Stellen duplizierten Klemmwerte (`SetAnalysisMath`, `AutomaticTrimState`, `freezeForHandoff`, `DspChain`) darauf umstellen.
+- [ ] **4.1 `GainPolicy`** (neu, `dsp/model/`, reines JVM): `PRE_GAIN_DB = -6f`, `MIN_TOTAL_GAIN_DB = -12f`, `MAX_TOTAL_GAIN_DB = 18f`; Trim-Bereich = Gesamtbereich − Pre-Gain. Die heute duplizierten Klemmwerte in `SetAnalysisMath`, `AutomaticTrimState`, `freezeForHandoff`, `DspChain` und der Diagnosegrenze in `SetAnalysisGainDiagnostics` darauf umstellen. Implementierung in diesem Commit; CI-Gate offen.
 - [ ] **4.2 Trim relativ zum Pre-Gain:** `SetAnalysisMath.calculateStaticTrimDb(..., preGainDb: Float = 0f)` — Name und Default erhalten, sonst brechen Tests und Audit-Strings. `AutomaticTrimState.applyAnalysis` übergibt `GainPolicy.PRE_GAIN_DB`. Die aktive Grenze (LOUDNESS/PEAK/CLAMP) über eine zweite Funktion liefern, ohne die bestehende Signatur zu ändern. Tests in `SetAnalysisMathTest`: bei Pre-Gain −6 und Ziel −8, Set −14 LUFS, Peak −6 dBFS → Gesamtgain +6, Trim +12; Set mit Peak 0 dBFS → durch Peak begrenzt.
 - [ ] **4.3 `DspChain` auf drei Stufen:** Pre-Gain und Trim als kombinierte Rampe (besteht bereits), `outputTrimDb` entfernen, Limiter. In `configure()` den Pre-Gain-Zustand auf den Zielwert initialisieren statt auf 1,0 (sonst startet jedes Set nach Formatwechsel kurz zu laut). `AUTOMATIC_TRIM_SMOOTHING_SECONDS` von 0,3 auf 0,6 s erhöhen (≈ 99 % nach 2,8 s): Das ist der gewünschte Soft-Fade, er existiert bereits und muss nicht neu gebaut werden. `DspChainTest` anpassen.
 - [ ] **4.4 `DspSettings`:** `preGainDb`, `outputTrimDb` entfernen. **Verschachteltes `limiter`-Objekt und bestehende Feldnamen behalten** (nicht flachziehen, sonst gehen gespeicherte Limiter-Werte verloren). In `freezeForHandoff` `limiter.driveDb` und `makeupDb` auf 0 erzwingen (E3) und `automaticTrimDb` auf den Trim-Bereich klemmen. Drive-/Makeup-Regler aus `LookaheadLimiterPanel` entfernen.
