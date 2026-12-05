@@ -1,5 +1,8 @@
 package io.github.mrlongnight.gainboy.dsp
 
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -73,6 +76,87 @@ class LoudnessAccumulatorGateTest {
         val stereoResult = stereo.result()
         assertEquals(stereoResult.integratedLufs!!, monoResult.integratedLufs!!, 0.0001f)
         assertEquals(stereoResult.maxPeakDbfs, monoResult.maxPeakDbfs, 0.0001f)
+    }
+
+    @Test
+    fun interleavedBlockInputMatchesSampleInputAcrossOddChunkBoundaries() {
+        val samples = FloatArray(96_013) { index ->
+            when (index % 997) {
+                0 -> Float.NaN
+                1 -> Float.POSITIVE_INFINITY
+                else -> (0.7 * sin(index * 0.071)).toFloat()
+            }
+        }
+
+        for (channels in 1..3) {
+            val sampleBySample = LoudnessAccumulator(8_000, channels)
+            for (sample in samples) sampleBySample.add(sample)
+
+            val block = LoudnessAccumulator(8_000, channels)
+            val chunkSizes = intArrayOf(1, 3, 257, 1_024, 31)
+            var offset = 0
+            var chunkIndex = 0
+            while (offset < samples.size) {
+                val count = minOf(chunkSizes[chunkIndex % chunkSizes.size], samples.size - offset)
+                val chunk = samples.copyOfRange(offset, offset + count)
+                block.addInterleaved(chunk, count)
+                offset += count
+                chunkIndex++
+            }
+
+            assertEquals("Channel count $channels", sampleBySample.result(), block.result())
+        }
+    }
+
+    @Test
+    fun pcmConverterDecodesAllSupportedLittleEndianSampleFormats() {
+        val floatBuffer = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
+        floatBuffer.putFloat(0.25f).putFloat(-0.5f).flip()
+        assertArrayEquals(
+            floatArrayOf(0.25f, -0.5f),
+            convertPcm(floatBuffer, PcmSampleEncoding.FLOAT32),
+            0.000001f
+        )
+
+        val pcm16 = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN)
+        pcm16.putShort(Short.MAX_VALUE).putShort(Short.MIN_VALUE).flip()
+        assertArrayEquals(
+            floatArrayOf(Short.MAX_VALUE / 32768f, -1f),
+            convertPcm(pcm16, PcmSampleEncoding.PCM_16_BIT),
+            0.000001f
+        )
+
+        val pcm8 = ByteBuffer.allocate(3)
+        pcm8.put(0).put(128.toByte()).put(255.toByte()).flip()
+        assertArrayEquals(
+            floatArrayOf(-1f, 0f, 127f / 128f),
+            convertPcm(pcm8, PcmSampleEncoding.PCM_8_BIT),
+            0.000001f
+        )
+
+        val pcm24 = ByteBuffer.allocate(6)
+        pcm24.put(0).put(0).put(0x80.toByte())
+        pcm24.put(0xFF.toByte()).put(0xFF.toByte()).put(0x7F)
+        pcm24.flip()
+        assertArrayEquals(
+            floatArrayOf(-1f, 8_388_607f / 8_388_608f),
+            convertPcm(pcm24, PcmSampleEncoding.PCM_24_BIT_PACKED),
+            0.000001f
+        )
+
+        val pcm32 = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
+        pcm32.putInt(Int.MIN_VALUE).putInt(Int.MAX_VALUE).flip()
+        assertArrayEquals(
+            floatArrayOf(-1f, Int.MAX_VALUE / 2_147_483_648f),
+            convertPcm(pcm32, PcmSampleEncoding.PCM_32_BIT),
+            0.000001f
+        )
+    }
+
+    private fun convertPcm(buffer: ByteBuffer, encoding: PcmSampleEncoding): FloatArray {
+        val samples = FloatArray(PcmSampleConverter.sampleCount(buffer, encoding))
+        val count = PcmSampleConverter.convert(buffer, encoding, samples)
+        return samples.copyOf(count)
     }
 
     private fun addStereoTone(

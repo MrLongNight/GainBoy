@@ -76,6 +76,55 @@ class LoudnessAccumulator(
         }
     }
 
+    /**
+     * Adds one interleaved PCM block. Stereo samples are processed in pairs so the hot loop
+     * avoids the per-sample dispatch and channel-state branches of [add].
+     */
+    fun addInterleaved(samples: FloatArray, count: Int) {
+        require(count in 0..samples.size) { "Sample count must fit the supplied block" }
+        if (count == 0) return
+        if (!applicable || channelCount > 2) {
+            var index = 0
+            while (index < count) add(samples[index++])
+            return
+        }
+
+        if (channelCount == 1) {
+            var peak = maximumPeak
+            var index = 0
+            while (index < count) {
+                val raw = samples[index++]
+                sampleCount++
+                val value = if (raw.isFinite()) raw.toDouble() else 0.0
+                peak = max(peak, abs(value))
+                val left = filters[0].process(value)
+                val right = filters[1].process(value)
+                recordFrameEnergy(left * left + right * right)
+            }
+            maximumPeak = peak
+            return
+        }
+
+        var index = 0
+        if (channelIndex == 1) {
+            add(samples[index++])
+        }
+        var peak = maximumPeak
+        while (index + 1 < count) {
+            val leftRaw = samples[index++]
+            val rightRaw = samples[index++]
+            sampleCount += 2L
+            val leftValue = if (leftRaw.isFinite()) leftRaw.toDouble() else 0.0
+            val rightValue = if (rightRaw.isFinite()) rightRaw.toDouble() else 0.0
+            peak = max(peak, max(abs(leftValue), abs(rightValue)))
+            val left = filters[0].process(leftValue)
+            val right = filters[1].process(rightValue)
+            recordFrameEnergy(left * left + right * right)
+        }
+        maximumPeak = peak
+        if (index < count) add(samples[index])
+    }
+
     fun result(): Result {
         val peakDbfs = (20.0 * log10(max(maximumPeak, MIN_PEAK))).toFloat()
         if (!applicable) {

@@ -27,7 +27,9 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `1b3f77b` | [#511](https://github.com/MrLongNight/GainBoy/actions/runs/47448468686) | `IN_PROGRESS` | Non-blocking MediaCodec-Drain, zeitbasierter Idle-Abbruch, WorkManager-Progress-Throttling und synthetische Lautheits-Regressionstests. |
+| `6efc2ce` | [#519](https://github.com/MrLongNight/GainBoy/actions/runs/47483731500) | `FAILURE` | Zwischenstand: PCM-Converter war bereits eine Instanz, der Decode-Loop rief noch die alte statische API auf. In den Folge-Commits verdrahtet; endgültige Verifikation steht aus. |
+| `7712d60` | [#521](https://github.com/MrLongNight/GainBoy/actions/runs/47483772089) | `IN_PROGRESS` | Korrigiert beide Decoder-Ausgabepfade auf dieselbe wiederverwendete Converter-Instanz. |
+| `1008641` | [#523](https://github.com/MrLongNight/GainBoy/actions/runs/47483855644) | `QUEUED` | Dokumentiert Messlauf 1 und den nachgewiesenen PCM-Akkumulationsanteil von 50,85 %. |
 
 #506–#508 waren Fehler auf älteren Commits vor dem Logger-Fix; #509 und der Main-Merge #510 haben diesen Fix mit `SUCCESS` bestätigt. Aktueller Performance-Commit: `1b3f77b`.
 
@@ -73,10 +75,10 @@ Zuerst, damit Messdaten früh entstehen und der Nutzer parallel zum Aufräumen m
 
 Vorheriger Quellcode-Befund: Der Decode-Loop wartete pro Durchlauf bis zu 2 × 10 ms (Input- und Output-Dequeue) und verarbeitete höchstens einen Puffer je Seite. Außerdem löste der Fortschritts-Callback pro Sekunde Audiozeit einen WorkManager-Schreibvorgang aus. Die fest spezifizierten Wartezeit- und Progress-Engpässe sind in den Tasks 2.2 und 2.3 adressiert; die Rechenanteile 2.4/2.5/2.6 bleiben bis zu tatsächlichen Diagnosedaten konditional.
 
-- [ ] **2.1 Auswertung** von Messlauf 1 in `docs/ANALYSIS.md` (Abschnitt „Performance-Befunde“). Der Quellcode-Befund ist dokumentiert; CPU-/Wallzeit und Zeitanteile eines realen Geräts liegen noch nicht vor. Regel: CPU-Zeit ≪ Wallzeit → Wartezeit (A, B, D); CPU ≈ Wallzeit → Rechenzeit (C).
+- [x] **2.1 Auswertung Messlauf 1:** `docs/ANALYSIS.md` dokumentiert die Gerätedaten. Die PCM-Akkumulation beträgt 304.047 ms bzw. 50,85 % der 597.957 ms Wallzeit. Die Prozess-CPU-Zeit ist wegen möglicher paralleler App-Arbeit nicht isoliert interpretierbar.
 - [x] **2.2 A – Decode-Loop:** `SetAnalyzerDecodeLoop.kt` drainiert Input- und Output-Puffer in non-blocking Schleifen mit Timeout 0. Nur wenn eine vollständige Runde nichts bewegt hat, wird genau eine Seite bis maximal 10 ms blockierend abgefragt; Input/Output-Warte-Seite wechselt. Der Idle-Abbruch basiert auf 5 Sekunden Wallzeit. `SetAudioAnalyzer.kt` ist Orchestrator mit 115 Zeilen (Ziel ≤ 200).
 - [x] **2.3 B – Fortschritt drosseln:** Beide WorkManager-Analysepfade schreiben Progress nur bei geänderter Prozentzahl und mindestens 500 ms monotoner Wallzeit seit dem letzten asynchronen Update.
-- [ ] **2.4 C – Block-Verarbeitung** nur wenn Messlauf 1/2 einen Akkumulationsanteil > 25 % zeigt: `LoudnessAccumulator.addInterleaved(samples, count)`; PCM-Konvertierung in kleine reine Hilfsklasse (neue Datei, JVM-testbar). Ergebnis muss dem Sample-für-Sample-Pfad entsprechen (Test).
+- [ ] **2.4 C – Block-Verarbeitung:** Messlauf 1 überschreitet mit 50,85 % die >25-%-Schwelle. Umsetzung in PR #32: `LoudnessAccumulator.addInterleaved(samples, count)`, wiederverwendeter Float-Puffer und JVM-Tests für Ergebnisgleichheit. CI-Verifikation und Messlauf 2 stehen noch aus.
 - [ ] **2.5 D – Datenquelle**, falls der Extractor-Read-Anteil groß ist: `ContentResolver.openFileDescriptor(uri, "r")` statt `setDataSource(context, uri, null)`.
 - [ ] **2.6 E – Async-`MediaCodec`** nur, wenn A–D nicht reichen. Kein Selbstzweck.
 - [x] **2.7 JVM-Tests** (`LoudnessAccumulatorGateTest.kt`, synthetische Signale):
