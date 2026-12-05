@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import io.github.mrlongnight.gainboy.data.AudioAnalysisCacheRepository
 import io.github.mrlongnight.gainboy.data.MediaStoreAudioFingerprintReader
+import io.github.mrlongnight.gainboy.data.PipelineLog
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisMath
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisResult
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
@@ -35,37 +36,59 @@ internal class SetAnalysisController(
         job?.cancel()
 
         if (uri == null) {
+            logCacheEvent(null, "no_track")
             onState(null, "Nicht analysiert", null)
             job = null
             return
         }
         val requestUriKey = uri.toString()
+        logCacheEvent(uri, "started")
 
         job = scope.launch {
             try {
                 val fingerprint = MediaStoreAudioFingerprintReader.read(appContext, uri)
+                if (!isCurrentRequest(requestGeneration, requestUriKey)) return@launch
+                if (fingerprint == null) {
+                    logCacheEvent(uri, "miss", "reason=fingerprint_unavailable")
+                    onState(uri, "Nicht analysiert", null)
+                    return@launch
+                }
+
                 val cachedEntry = audioCache.loudnessEntry(uri)
                 if (!isCurrentRequest(requestGeneration, requestUriKey)) return@launch
-                if (
-                    fingerprint == null ||
-                    cachedEntry == null ||
-                    cachedEntry.sourceFingerprint != fingerprint.cacheKey() ||
-                    !cachedEntry.analyzable
-                ) {
+                if (cachedEntry == null) {
+                    logCacheEvent(uri, "miss", "reason=cache_entry_missing")
+                    onState(uri, "Nicht analysiert", null)
+                    return@launch
+                }
+                if (cachedEntry.sourceFingerprint != fingerprint.cacheKey()) {
+                    logCacheEvent(uri, "miss", "reason=fingerprint_mismatch")
+                    onState(uri, "Nicht analysiert", null)
+                    return@launch
+                }
+                if (!cachedEntry.analyzable) {
+                    logCacheEvent(uri, "miss", "reason=previously_not_analyzable")
                     onState(uri, "Nicht analysiert", null)
                     return@launch
                 }
 
                 val cachedResult = audioCache.resultFrom(cachedEntry)
                 if (!isCurrentRequest(requestGeneration, requestUriKey)) return@launch
-                if (cachedResult == null || !cachedResult.loudnessApplicable) {
+                if (cachedResult == null) {
+                    logCacheEvent(uri, "miss", "reason=cached_result_missing")
+                    onState(uri, "Nicht analysiert", null)
+                } else if (!cachedResult.loudnessApplicable) {
+                    logCacheEvent(uri, "miss", "reason=loudness_not_applicable")
                     onState(uri, "Nicht analysiert", null)
                 } else {
+                    logCacheEvent(uri, "hit")
                     onState(uri, "Analysiert", cachedResult)
                 }
             } catch (cancelled: CancellationException) {
+                logCacheEvent(uri, "cancelled")
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
+                logCacheEvent(uri, "failure", PipelineLog.formatFailure(failure))
                 if (isCurrentRequest(requestGeneration, requestUriKey)) {
                     onState(uri, "Nicht analysiert", null)
                 }
@@ -73,6 +96,13 @@ internal class SetAnalysisController(
                 if (activeGeneration == requestGeneration) job = null
             }
         }
+    }
+
+    private fun logCacheEvent(uri: Uri?, status: String, details: String = "") {
+        val event = "analysis=cache_lookup status=" + status +
+            " uriScheme=" + (uri?.scheme ?: "unknown") +
+            " uriHash=" + (uri?.let { PipelineLog.uriHash(it.toString()) } ?: "unknown")
+        runCatching { PipelineLog.record(appContext, event + if (details.isBlank()) "" else " " + details) }
     }
 
     fun clear() {

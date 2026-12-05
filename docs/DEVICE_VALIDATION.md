@@ -36,6 +36,7 @@ Diese Punkte nach einer neuen Version einmal durchführen. Die Schritte sind bew
 - [ ] **Medienberechtigung:** Falls Android nach Zugriff auf Musik fragt, Zugriff erlauben. Die Bibliothek muss anschließend geladen werden.
 - [ ] **Set-Analyse:** Ein längeres Set einmal analysieren lassen. Warten, bis die Analyse abgeschlossen ist; die App darf dabei nicht abstürzen oder die Wiedergabe anderer Titel dauerhaft blockieren.
 - [ ] **Pipeline-Log-Export:** Im SYSTEM-Tab „LOGFILE EXPORTIEREN“ antippen und prüfen, dass das Android-Share-Sheet mit der Textdatei geöffnet wird.
+- [ ] **Nur Log-Inhalt kopieren:** Im SYSTEM-Tab „NUR LOG-INHALT KOPIEREN“ antippen. Prüfen, dass eine Bestätigung erscheint und beim Einfügen ausschließlich der chronologische Logtext – ohne Dateiname, Pfad oder Share-Sheet-Anhang – eingefügt wird.
 
 ## 2. Optional: nur testen, wenn du die Funktion nutzt
 

@@ -99,6 +99,7 @@ import kotlinx.coroutines.launch
             refreshUiPollingState(player.isPlaying)
             updatePlayerUi()
         }
+        override fun onPlayerError(error: androidx.media3.common.PlaybackException) = pipelinePlaybackLogger.onPlayerError(controller?.currentMediaItem?.localConfiguration?.uri?.toString(), error)
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (_uiState.value.isCalibrationToneActive) {
                 return
@@ -394,6 +395,6 @@ import kotlinx.coroutines.launch
         )
         setAnalysisController.onTrackChanged(if (isCalibrationTrack) null else currentUri)
         _uiState.update { PlayerUiStateMapper.merge(it, player) }
-        pipelinePlaybackLogger.onPlaybackSnapshot(uriKey.takeUnless { isCalibrationTrack }, automaticTrimState.trimDb, _uiState.value.dspSettings, player.isPlaying, uiForeground, _meteringState.value.limiterGainReductionDb)
+        pipelinePlaybackLogger.onPlaybackSnapshot(uriKey.takeUnless { isCalibrationTrack }, automaticTrimState.trimDb, _uiState.value.dspSettings, player.isPlaying, uiForeground, _meteringState.value.limiterGainReductionDb, player.playbackState)
     }
 }

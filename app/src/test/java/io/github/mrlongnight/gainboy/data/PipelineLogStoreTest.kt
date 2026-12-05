@@ -55,6 +55,39 @@ class PipelineLogStoreTest {
     }
 
     @Test
+    fun combinedLogTextKeepsRotatedFilesChronologicalAndCopiesOnlyTheirContents() {
+        val directory = Files.createTempDirectory("gainboy-pipeline-log-combined").toFile()
+        try {
+            val previous = File(directory, PipelineLogStore.PREVIOUS_FILE_NAME)
+            val current = File(directory, PipelineLogStore.CURRENT_FILE_NAME)
+            previous.writeText("older entry\n")
+            current.writeText("newer entry\n")
+
+            val combined = PipelineLogStore.combineLogFiles(listOf(previous, current))
+
+            assertEquals(
+                "older entry\n\n--- aktuelle Logdatei ---\nnewer entry\n",
+                combined
+            )
+            assertTrue(combined.contains("older entry") && combined.contains("newer entry"))
+            assertTrue(!combined.contains(directory.absolutePath))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun failureFormattingIncludesExceptionCauseAndStackContext() {
+        val failure = IllegalStateException("decoder failed", IllegalArgumentException("unsupported PCM"))
+
+        val formatted = PipelineLogFormatter.formatFailure(failure)
+
+        assertTrue(formatted.contains("errorType=java.lang.IllegalStateException"))
+        assertTrue(formatted.contains("java.lang.IllegalArgumentException:unsupported PCM"))
+        assertTrue(formatted.contains("stackTop="))
+    }
+
+    @Test
     fun oversizedRecordIsTruncatedToKeepTheFileWithinItsLimit() {
         val directory = Files.createTempDirectory("gainboy-pipeline-log-large").toFile()
         try {
