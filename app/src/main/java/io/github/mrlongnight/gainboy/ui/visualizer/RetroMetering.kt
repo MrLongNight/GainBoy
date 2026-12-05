@@ -40,8 +40,14 @@ fun RetroMetering(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 6.dp)
     ) {
-        RetroMeterRow("L", stereoMeter.leftRms, stereoMeter.leftPeak, compact)
-        RetroMeterRow("R", stereoMeter.rightRms, stereoMeter.rightPeak, compact)
+        RetroMeterRow(
+            "L", stereoMeter.leftRms, stereoMeter.leftPeak,
+            meteringProvider, isLeft = true, compact
+        )
+        RetroMeterRow(
+            "R", stereoMeter.rightRms, stereoMeter.rightPeak,
+            meteringProvider, isLeft = false, compact
+        )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             listOf("-54", "-36", "-18", "-6", "0 dBFS").forEach { label ->
                 Text(label, color = palette.muted, fontFamily = FontFamily.Monospace,
@@ -53,7 +59,14 @@ fun RetroMetering(
 }
 
 @Composable
-private fun RetroMeterRow(label: String, rms: Float, peak: Float, compact: Boolean) {
+private fun RetroMeterRow(
+    label: String,
+    rms: Float,
+    peak: Float,
+    meteringProvider: () -> DspMetering,
+    isLeft: Boolean,
+    compact: Boolean
+) {
     val palette = currentGainBoyPalette()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -80,6 +93,9 @@ private fun RetroMeterRow(label: String, rms: Float, peak: Float, compact: Boole
             val peakX = peakSegments.toFloat() / StereoMeterScale.SEGMENT_COUNT * size.width
             drawRect(palette.highlight, Offset((peakX - 1.dp.toPx()).coerceAtLeast(0f), 0f),
                 Size(2.dp.toPx(), size.height))
+            val meter = meteringProvider()
+            val inputRms = if (isLeft) meter.inputRmsL else meter.inputRmsR
+            drawOriginalInputRmsMarker(inputRms, palette.text)
         }
     }
 }

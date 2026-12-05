@@ -55,12 +55,16 @@ fun OutputMeters(
             label = "L",
             rms = stereoMeter.leftRms,
             peak = stereoMeter.leftPeak,
+            meteringProvider = meteringProvider,
+            isLeft = true,
             compact = compact
         )
         StereoMeterRow(
             label = "R",
             rms = stereoMeter.rightRms,
             peak = stereoMeter.rightPeak,
+            meteringProvider = meteringProvider,
+            isLeft = false,
             compact = compact
         )
         MeterScaleLabels(compact = compact)
@@ -139,6 +143,8 @@ private fun StereoMeterRow(
     label: String,
     rms: Float,
     peak: Float,
+    meteringProvider: () -> DspMetering,
+    isLeft: Boolean,
     compact: Boolean
 ) {
     val palette = currentGainBoyPalette()
@@ -187,6 +193,9 @@ private fun StereoMeterRow(
                 )
                 index++
             }
+            val meter = meteringProvider()
+            val inputRms = if (isLeft) meter.inputRmsL else meter.inputRmsR
+            drawOriginalInputRmsMarker(inputRms, palette.text)
         }
     }
 }

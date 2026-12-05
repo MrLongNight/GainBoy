@@ -199,6 +199,28 @@ class PlayerUiArchitectureAuditTest {
     }
 
     @Test
+    fun bothMeterThemesOverlayTheOriginalInputLevelOnTheOutputRmsMeter() {
+        val root = projectRoot()
+        val outputMeter = source(root, "ui/visualizer/OutputMeters.kt")
+        val retroMeter = source(root, "ui/visualizer/RetroMetering.kt")
+        val marker = source(root, "ui/visualizer/OriginalInputMeterMarker.kt")
+
+        assertTrue("The modern meter reads each channel's pre-gain input RMS",
+            outputMeter.contains("meteringProvider()") &&
+                outputMeter.contains("meter.inputRmsL") &&
+                outputMeter.contains("meter.inputRmsR"))
+        assertTrue("The retro meter reads each channel's pre-gain input RMS",
+            retroMeter.contains("meteringProvider()") &&
+                retroMeter.contains("meter.inputRmsL") &&
+                retroMeter.contains("meter.inputRmsR"))
+        assertTrue("Both themes share a thin marker positioned on the RMS segment scale",
+            outputMeter.contains("drawOriginalInputRmsMarker") &&
+                retroMeter.contains("drawOriginalInputRmsMarker") &&
+                marker.contains("StereoMeterScale.segmentsForRms(safeInputRms)") &&
+                marker.contains("Size(markerWidth, size.height)"))
+    }
+
+    @Test
     fun fixedPreGainAndLimiterDriveMakeupAreNotUserAdjustable() {
         val root = projectRoot()
         val settings = source(root, "dsp/model/DspSettings.kt")

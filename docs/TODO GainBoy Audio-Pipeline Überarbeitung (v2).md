@@ -18,7 +18,8 @@ GainBoy normalisiert unterschiedlich laute DJ-Sets anhand vollständiger Set-Ana
 | Task | Commit | CI-Run | Status | Nacharbeit |
 |---|---|---|---|---|
 | 4.4 | 65329d4 | [#550](https://github.com/MrLongNight/GainBoy/actions/runs/47557366512) | in_progress | Bei Fehler sofort nacharbeiten |
-| 4.5 | dieser Commit | nach Push zugeordnet | ausstehend | CI-Fehler beheben, falls vorhanden |
+| 4.5 | 21aace8 | [#551](https://github.com/MrLongNight/GainBoy/actions/runs/47557576260) | in_progress | Bei Fehler sofort nacharbeiten |
+| 5.2 | dieser Commit | nach Push zugeordnet | ausstehend | CI-Fehler beheben, falls vorhanden |
 
 ## Verbindliche Entscheidungen
 
@@ -40,13 +41,13 @@ GainBoy normalisiert unterschiedlich laute DJ-Sets anhand vollständiger Set-Ana
 
 Ziel: Input → fester Pre-Gain → statischer Track-Trim → Lookahead-Limiter → Metering-Tap.
 
-- [ ] **4.4 Settings und Limiter:** `preGainDb` aus `DspSettings` entfernen; verschachteltes `limiter`-Objekt und Feldnamen erhalten. `freezeForHandoff` erzwingt `driveDb = 0` und `makeupDb = 0`; beide Regler aus `LookaheadLimiterPanel` entfernen.
-- [ ] **4.5 Metering:** `agcGainDb` in `trimGainDb` umbenennen. Den tatsächlich angewendeten/geglätteten Trim veröffentlichen, nicht den Zielwert `automaticTrimDb`. Betroffene Modelle, Stage, Telemetrie, Tests und Audit-Assertions aktualisieren.
-- [ ] **4.6 ViewModel-Audit:** Die erwarteten Aufrufe `applyAutomaticAnalysisTrim`, `automaticTrimState.applyAnalysis(...)`, `settings.copy(automaticTrimDb = ...)` und `resetForTrack` erhalten; Mathematik unterhalb dieser Grenze ändern.
+- [x] **4.4 Settings und Limiter:** `preGainDb` aus `DspSettings` entfernen; verschachteltes `limiter`-Objekt und Feldnamen erhalten. `freezeForHandoff` erzwingt `driveDb = 0` und `makeupDb = 0`; beide Regler aus `LookaheadLimiterPanel` entfernen.
+- [x] **4.5 Metering:** `agcGainDb` in `trimGainDb` umbenennen. Den tatsächlich angewendeten/geglätteten Trim veröffentlichen, nicht den Zielwert `automaticTrimDb`. Betroffene Modelle, Stage, Telemetrie, Tests und Audit-Assertions aktualisieren.
+- [x] **4.6 ViewModel-Audit:** Die erwarteten Aufrufe `applyAutomaticAnalysisTrim`, `automaticTrimState.applyAnalysis(...)`, `settings.copy(automaticTrimDb = ...)` und `resetForTrack` erhalten; Mathematik unterhalb dieser Grenze ändern.
 
 ## Phase 5 — Level Meter und Spektrum
 
-- [ ] **5.1 Original-Pegel:** Vor Pre-Gain gemessene `inputPeakL/R` und `inputRmsL/R` über `meteringProvider()` im Canvas lesen. `CustomDspAudioProcessor` nicht erneut instrumentieren.
+- [x] **5.1 Original-Pegel:** Vor Pre-Gain gemessene `inputPeakL/R` und `inputRmsL/R` über `meteringProvider()` im Canvas lesen. `CustomDspAudioProcessor` nicht erneut instrumentieren.
 - [ ] **5.2 Dual-Anzeige:** In `OutputMeters` und `RetroMetering` Output-RMS-Segmente und Original-Pegel als schmale Markierung/zweite Leiste je Kanal darstellen; gemeinsame Zeichenhilfe in `ui/visualizer/`.
 - [ ] **5.3 Gain-Leiste:** Separate Skala −12…+18 dB mit 0-dB-Markierung unter dem Pegel. SAFE/WARNING/CLIPPING-Farben des Pegelmeters unverändert lassen. Modus A: Gesamtgain; Modus B: Pre-Gain und Trim getrennt.
 - [ ] **5.4 Minidisplays:** Pre-Gain, Trim und Gesamtgain in dB und Prozent (`10^(dB/20) × 100`) über `OutputMeterTelemetry` für beide Themes. Text per vorallokiertem `CharArray`; AGC-Beschriftung durch TRIM ersetzen.
