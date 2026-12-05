@@ -7,45 +7,64 @@ import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.pow
 
 class DspChainTest {
     @Test
-    fun gainRampsStartAtThePreviousBlockGain() {
+    fun configureStartsAtTheTargetGainAndLaterChangesUseOneCombinedRamp() {
         val chain = DspChain(
             DspSettings(
                 preGainDb = -6f,
-                outputTrimDb = -3f,
+                automaticTrimDb = 0f,
                 limiter = LookaheadLimiterSettings(enabled = false)
             )
         )
         chain.configure(48_000, 2)
-        val left = FloatArray(8) { 0.5f }
-        val right = left.copyOf()
+        val initialGain = 10f.pow(-6f / 20f)
+        val initialLeft = FloatArray(8) { 0.5f }
+        val initialRight = initialLeft.copyOf()
+        chain.processBlock(initialLeft, initialRight, initialLeft.size)
 
-        chain.processBlock(left, right, left.size)
+        assertEquals("The first configured block must not start at unity gain",
+            0.5f * initialGain, initialLeft[0], 1e-6f)
 
-        assertEquals("The first sample must use the previous block gain", 0.5f, left[0], 1e-6f)
-        assertEquals("The first stereo sample must use the previous block gain", 0.5f, right[0], 1e-6f)
-        assertTrue("The ramp should move toward the new gain over the block", left.last() < left.first())
+        chain.updateSettings(DspSettings(
+            preGainDb = -3f,
+            automaticTrimDb = 2f,
+            limiter = LookaheadLimiterSettings(enabled = false)
+        ))
+        val changedLeft = FloatArray(8) { 0.5f }
+        val changedRight = changedLeft.copyOf()
+        chain.processBlock(changedLeft, changedRight, changedLeft.size)
+
+        assertEquals("The next block begins at the previous combined gain",
+            0.5f * initialGain, changedLeft[0], 1e-5f)
+        assertTrue("The combined gain ramp moves toward the new target",
+            changedLeft.last() > changedLeft.first())
     }
 
     @Test
-    fun automaticTrimUsesAnIndependentThreeHundredMillisecondSmoothingTimeConstant() {
+    fun automaticTrimUsesASixHundredMillisecondSmoothingTimeConstant() {
         val chain = DspChain(
             DspSettings(
                 preGainDb = 0f,
-                automaticTrimDb = 6f,
+                automaticTrimDb = 0f,
                 limiter = LookaheadLimiterSettings(enabled = false)
             )
         )
         chain.configure(48_000, 2)
+        chain.updateSettings(DspSettings(
+            preGainDb = 0f,
+            automaticTrimDb = 6f,
+            limiter = LookaheadLimiterSettings(enabled = false)
+        ))
         val left = FloatArray(14_400) { 0.1f }
         val right = left.copyOf()
 
         chain.processBlock(left, right, left.size)
 
         val measuredGain = left.last() / 0.1f
-        assertTrue("static trim should be partway through its 300-ms ramp", measuredGain in 1.5f..1.8f)
+        assertTrue("static trim should be partway through its 600-ms ramp", measuredGain in 1.35f..1.45f)
     }
 
     @Test

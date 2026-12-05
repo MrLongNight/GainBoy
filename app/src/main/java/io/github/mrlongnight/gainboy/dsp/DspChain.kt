@@ -20,7 +20,6 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
     @Volatile private var channelCount = 2
     private var preGain = 1f
     private var automaticTrimGain = 1f
-    private var outputTrim = 1f
     /** Snapshot used by the last audio block; EOS padding must use the same DSP configuration. */
     private var lastProcessedSettings = settings.get()
 
@@ -53,9 +52,9 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
             this.channelCount = channelCount.coerceIn(1, 2)
             limiter.configure(this.sampleRate, this.channelCount)
             metering.configure(this.sampleRate, this.channelCount)
-            preGain = 1f
-            automaticTrimGain = 1f
-            outputTrim = 1f
+            val current = settings.get()
+            preGain = dbToLinear(current.preGainDb)
+            automaticTrimGain = dbToLinear(current.automaticTrimDb)
         }
     }
 
@@ -107,9 +106,6 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
             .coerceIn(dbToLinear(GainPolicy.MIN_TOTAL_GAIN_DB), dbToLinear(GainPolicy.MAX_TOTAL_GAIN_DB))
         applyGainRamp(left, right, frameCount, startCombinedGain, targetCombinedGain)
 
-        val startTrim = outputTrim
-        outputTrim += (dbToLinear(current.outputTrimDb) - outputTrim) * smoothing
-        applyGainRamp(left, right, frameCount, startTrim, outputTrim)
         limiter.processBlock(left, right, frameCount, current)
 
         metering.setLimiterGainReductionDb(limiter.gainReductionDb)
@@ -121,7 +117,6 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
         limiter.reset()
         preGain = 1f
         automaticTrimGain = 1f
-        outputTrim = 1f
     }
 
     /** Linear per-sample ramp so block-rate gain changes never produce zipper steps. */
@@ -144,6 +139,6 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
 
     private companion object {
         const val GAIN_SMOOTHING_SECONDS = 0.02f
-        const val AUTOMATIC_TRIM_SMOOTHING_SECONDS = 0.3f
+        const val AUTOMATIC_TRIM_SMOOTHING_SECONDS = 0.6f
     }
 }

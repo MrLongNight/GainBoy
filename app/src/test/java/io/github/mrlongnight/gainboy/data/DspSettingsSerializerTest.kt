@@ -11,7 +11,6 @@ class DspSettingsSerializerTest {
     fun settingsRoundTripPreservesEveryRemainingField() {
         val settings = DspSettings(
             preGainDb = 4.5f,
-            outputTrimDb = -3.25f,
             targetLufs = -9.5f,
             allowedLimiterGrDb = 2.5f,
             automaticTrimDb = 2.25f,
@@ -34,7 +33,7 @@ class DspSettingsSerializerTest {
     @Test
     fun legacyRemovedDspFieldsAreIgnoredWhileTargetAndLimiterSurvive() {
         val decoded = DspPresetSerializer.decodeSettings(
-            """{"masterBypass":true,"advancedDspEnabled":true,"autoLevel":{"enabled":true,"targetRmsDb":-10.0},"staticEq":{"enabled":true},"dynamicBalancer":{},"sidechainAgc":{},"preGainDb":2.0,"targetLufs":-10.0,"allowedLimiterGrDb":2.5,"automaticTrimDb":-3.0,"limiter":{"enabled":true,"ceilingDbtp":-1.2,"lookaheadMs":7.5,"releaseMs":120.0},"futureSetting":true}"""
+            """{"masterBypass":true,"advancedDspEnabled":true,"autoLevel":{"enabled":true,"targetRmsDb":-10.0},"staticEq":{"enabled":true},"dynamicBalancer":{},"sidechainAgc":{},"preGainDb":2.0,"outputTrimDb":-3.25,"targetLufs":-10.0,"allowedLimiterGrDb":2.5,"automaticTrimDb":-3.0,"limiter":{"enabled":true,"ceilingDbtp":-1.2,"lookaheadMs":7.5,"releaseMs":120.0},"futureSetting":true}"""
         )
 
         assertEquals(2f, decoded.preGainDb, 0f)

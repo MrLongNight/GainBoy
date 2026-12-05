@@ -5,7 +5,6 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class DspSettings(
     val preGainDb: Float = GainPolicy.PRE_GAIN_DB,
-    val outputTrimDb: Float = 0f,
     val targetLufs: Float = -8f,
     val allowedLimiterGrDb: Float = 1f,
     val automaticTrimDb: Float = 0f,

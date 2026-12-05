@@ -27,7 +27,7 @@ GainBoy is a local-first Android audio player for long-form DJ sets. It combines
 - Use cached measurements to calculate a static per-track input trim. This is not a continuous live loudness normalizer.
 
 ### DSP and metering
-- Standard playback path includes input pre-gain, cached static track trim, output trim and a lookahead peak limiter.
+- Standard playback path combines fixed input pre-gain and cached static track trim in one smoothed gain ramp, followed by a lookahead peak limiter.
 - Live visualizers expose the spectrum and stereo output RMS/peak telemetry.
 
 ### Appearance and experimental features

@@ -42,11 +42,10 @@ flowchart TD
   Bridge <--> Chain
 
   subgraph AudioPath["Audio-thread processing order"]
-    Gain["Pre-gain + cached static track trim"]
-    Output["Output trim"]
+    Gain["Combined pre-gain + cached static track trim ramp"]
     Limiter["Lookahead limiter"]
     Meter["MeteringTapStage"]
-    Gain --> Output --> Limiter --> Meter
+    Gain --> Limiter --> Meter
   end
   Chain --> Gain
   Meter --> Device["Android audio output"]
@@ -104,15 +103,15 @@ flowchart TD
 
 ```text
 PCM input
-  -> pre-gain + cached automaticTrimDb
-  -> output trim
+  -> combined pre-gain + cached automaticTrimDb ramp
   -> lookahead limiter
   -> MeteringTapStage (measurement only)
   -> Android audio output
 ```
 
 - `automaticTrimDb` basiert auf gespeicherten Messwerten der vollständigen Set-Analyse; es ist statischer Track-Trim und keine Live-Lautheitsregelung.
-- Die Verarbeitungskette ist fest: Gain-Rampe, Output-Trim, Lookahead-Limiter und anschließendes, nicht klangveränderndes Metering.
+- Pre-Gain und statischer Track-Trim werden in einer gemeinsamen, begrenzten Gain-Rampe angewendet; der Trim wird mit 0,6 s Zeitkonstante geglättet.
+- Der Lookahead-Limiter folgt direkt auf die kombinierte Gain-Rampe; danach misst der nicht klangverändernde Metering-Tap.
 - Der Lookahead-Limiter ist die letzte klangverändernde Stufe und dient dem Peak-Schutz.
 - Ein globaler Master-Bypass existiert nicht; veröffentlichte DSP-Einstellungen durchlaufen stets die Kette. Bei deaktiviertem Lookahead-Limiter beträgt dessen zusätzliche Latenz null.
 - Audio-Offload und Float-Output bleiben deaktiviert, weil die aktuelle Custom-Processor-Pipeline auf den kontrollierten PCM-Pfad angewiesen ist.
