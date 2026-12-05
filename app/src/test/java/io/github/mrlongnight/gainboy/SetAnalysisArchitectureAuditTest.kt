@@ -117,7 +117,7 @@ class SetAnalysisArchitectureAuditTest {
             waveform.contains("AudioAnalysisCacheRepository(context)") &&
                 waveform.contains("catch (_: Exception)") &&
                 worker.contains("AudioAnalysisCacheRepository(applicationContext)") &&
-                worker.contains("phase = \"initialize_cache\"") &&
+                worker.contains("SetAnalysisLogReporter.batchFailure(applicationContext, \"initialize_cache\"") &&
                 worker.contains("cache?.loudnessEntry(track.uri)") &&
                 worker.contains("cache?.saveLoudness(item.track.uri, item.fingerprint, result)") &&
                 worker.contains("cache?.saveFailure(item.track.uri, item.fingerprint, reason)"))
