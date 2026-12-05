@@ -74,7 +74,7 @@ class PlayerUiSettingsAuditTest {
         assertFalse(viewModel.contains("DspPreset") || viewModel.contains("customPresets") || viewModel.contains("selectPreset"))
         assertFalse(model.contains("masterBypass"))
         assertFalse(chain.contains("masterBypass") || chain.contains("bypassed"))
-        assertFalse(preferences.contains("DspPreset") || preferences.contains("customPresets") || preferences.contains("saveCustomPresets"))
+        assertFalse(preferences.contains("import io.github.mrlongnight.gainboy.dsp.model.DspPreset") || preferences.contains("customPresets") || preferences.contains("saveCustomPresets"))
         assertFalse(keys.contains("customPresets"))
         assertFalse(serializer.contains("encodePresets") || serializer.contains("decodePresets"))
     }

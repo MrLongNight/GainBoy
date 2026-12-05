@@ -40,8 +40,6 @@ import io.github.mrlongnight.gainboy.ui.controls.TactileChip
 import io.github.mrlongnight.gainboy.ui.state.PlayerUiState
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
-import io.github.mrlongnight.gainboy.ui.visualizer.OutputMeters
-import io.github.mrlongnight.gainboy.ui.visualizer.RetroMetering
 import io.github.mrlongnight.gainboy.ui.theme.isRetroGbc
 
 @Composable

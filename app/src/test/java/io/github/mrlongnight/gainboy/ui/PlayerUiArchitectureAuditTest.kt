@@ -184,15 +184,16 @@ class PlayerUiArchitectureAuditTest {
         val root = projectRoot()
         val meter = source(root, "ui/visualizer/OutputMeters.kt")
         val deck = source(root, "ui/screens/PlayerNowPlaying.kt")
-        val settings = source(root, "ui/screens/SettingsScreen.kt")
 
         assertTrue("The output meter consumes the shared stereo RMS event stream",
             meter.contains("StereoRmsEvents.flow") &&
                 meter.contains("collectAsStateWithLifecycle") &&
                 meter.contains("StereoRmsEvents.readLatest()"))
-        assertTrue("Every active output-meter screen supplies its provider for Canvas-only reads",
-            deck.contains("meteringProvider = viewModel::readMeteringSnapshot") &&
-                settings.contains("meteringProvider = viewModel::readMeteringSnapshot"))
+        assertTrue("The player supplies the same read-only provider to both theme meters",
+            deck.contains("if (isRetroGbc())") &&
+                deck.contains("RetroMetering(") &&
+                deck.contains("OutputMeters(") &&
+                deck.contains("meteringProvider = viewModel::readMeteringSnapshot"))
         assertTrue("The output meter displays independent left and right RMS rows",
             meter.contains("label = \"L\"") && meter.contains("label = \"R\""))
     }

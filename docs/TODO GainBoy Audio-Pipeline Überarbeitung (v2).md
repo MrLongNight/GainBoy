@@ -27,9 +27,10 @@ Nur offene CI-Läufe und noch nicht verifizierte Fehlerursachen führen. Höchst
 
 | Commit | CI-Run | Status | Befund / nächster Fix |
 |---|---|---|---|
-| `cf1c12b` | [#537](https://github.com/MrLongNight/GainBoy/actions/runs/47543598007) | `IN_PROGRESS` | Entfernt die optionalen Advanced-DSP-Stufen samt Tests, Settings und Balancer-Metering. |
-| `045e4dc` | [#538](https://github.com/MrLongNight/GainBoy/actions/runs/47543731897) | `IN_PROGRESS` | Entfernt die ungenutzten AutoLevel-Einstellungen und testet die Kompatibilität alter JSON-Felder. |
+| `cf1c12b` | [#537](https://github.com/MrLongNight/GainBoy/actions/runs/47543598007) | `FAILURE` | Zwei UI-Audits erwarteten den entfernten Meterblock in Settings bzw. verwechselten `DspPresetSerializer` mit dem entfernten `DspPreset`-Typ. Beide Assertions werden an die neue UI-/Repository-Struktur angepasst. |
+| `045e4dc` | [#538](https://github.com/MrLongNight/GainBoy/actions/runs/47543731897) | `FAILURE` | Derselbe Teststand wie #537; die beiden UI-Audit-Korrekturen fehlten noch. |
 
+| `af4e48e` | [#539](https://github.com/MrLongNight/GainBoy/actions/runs/47543999864) | `IN_PROGRESS` | Zentralisiert die Gain-/Trim-Policy und ergänzt reine DSP-Policy-Tests. |
 Zuletzt erfolgreich: #536 (`1be5816`), #535 (`5d2deda`) und #534 (`0ba01d6`). CI #534 bestätigte außerdem die Korrektur der Room-Fallback-Audits aus #532/#533.
 
 **Pflege-Regeln:**
@@ -97,8 +98,8 @@ Pro Commit gelten die Regeln A2, A3 und A5.
 
 - [x] **3.A Kalibrierung und Akku-Link:** Kalibrierungscontroller, WAV-/Tonplan-Dateien und Tests entfernt; Kalibrierungszustand, Start/Stop-Methoden, Sonderbehandlung im Player und Cache-Datei-Löschung entfernt. Testton-UI und Akku-Optimierungs-Link aus Settings entfernt. Implementierung in Commit `2482fbc`; durch Android CI #534 (`SUCCESS`) auf dem Nachfolge-Commit `0ba01d6` mitgeprüft.
 - [x] **3.B Presets und Master-Bypass:** Preset-Modell/-UI, ViewModel- und DataStore-Preset-Flows sowie Preset-Serializer-Funktionen entfernt. `masterBypass` aus `DspSettings` und `DspChain` entfernt; Lookahead-Latenz hängt nur noch vom Limiterstatus ab. Settings-Serializer-Roundtrip und Alt-JSON-Kompatibilität bleiben getestet. Implementierung in Commit `dff13e4`; durch Android CI #534 (`SUCCESS`) auf dem Nachfolge-Commit `0ba01d6` mitgeprüft.
-- [ ] **3.C Advanced-DSP:** Löschen: `StaticEqStage`, `DynamicBalancerStage`, `SidechainAgcStage`, ihre Tests, `StaticEqPanel`, `DynamicBalancerPanel`, `SidechainAgcPanel`, `ui/visualizer/DynamicBalancerMeter.kt`. Bereinigen: `DspChain` (alle Advanced-Teile, `advancedDspEnabled`), `DspSettings` (`advancedDspEnabled`, `StaticEqSettings`, `DynamicBalancerSettings`, `SidechainAgcSettings`, `EqBand`), `DspMetering`/`DspMeteringSnapshot`/`MeteringTapStage` (Balancer-Telemetrie) samt `MeteringTapStageTest`, `LiveVisualizerHeader`, `SettingsScreen` (Advanced-Block; `DspModuleCard` nur löschen, wenn danach unbenutzt). `BiquadFilter`/`FftEngine` nur löschen, wenn nach Referenzsuche unbenutzt (FFT speist das Spektrum). Audit: `advancedDspStagesRequireExplicitOptIn…` ersetzen durch „DspChain enthält keine Advanced-Stages und endet mit dem Limiter“; `meteringIsReadOnlyInsideVisualizerDraw…` ohne `DynamicBalancerMeter.kt`; `experimentalDspControls…` und `settingsDynamics…` löschen.
-- [ ] **3.D AutoLevel-Reste:** `AutoLevelSettings` und das Feld `autoLevel` entfernen. `DspPresetSerializer` ist bereits tolerant (`ignoreUnknownKeys`, `encodeDefaults`, `coerceInputValues`) — dort nichts umbauen. Neuer Test: alter JSON-String mit `masterBypass`, `advancedDspEnabled`, `autoLevel`, `staticEq` … dekodiert fehlerfrei, `targetLufs` und `limiter` bleiben erhalten. Implementierung in diesem Commit; CI-Gate offen.
+- [ ] **3.C Advanced-DSP:** EQ-, Dynamic-Balancer- und Sidechain-AGC-Stages, Panels, Tests und Fünf-Band-Visualizer entfernt. `DspChain` besteht nur aus Pre-Gain/Trim, Lookahead-Limiter und Metering-Tap; `DspSettings` enthält keine Advanced-Modelle mehr. Balancer-Telemetrie entfernt; `BiquadFilter` samt Test nach Referenzprüfung gelöscht, `FftEngine` bleibt. Implementierung in Commit `cf1c12b`; CI #537/#538 meldet zwei veraltete UI-Audit-Assertions, Korrektur im Folge-Commit.
+- [ ] **3.D AutoLevel-Reste:** `AutoLevelSettings` und das Feld `autoLevel` entfernt; alter JSON-Input mit `masterBypass`, `advancedDspEnabled`, `autoLevel` und Advanced-DSP-Feldern bleibt tolerant. Implementierung in Commit `045e4dc`; CI-Gate wegen derselben zwei UI-Audit-Assertions noch offen.
 
 * **✋ Kurzcheck** nach 3.D: App startet, Settings öffnen, Musik spielt.
 
