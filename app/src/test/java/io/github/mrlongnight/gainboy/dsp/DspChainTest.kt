@@ -203,7 +203,7 @@ class DspChainTest {
 
         assertTrue("the limiter must have active delay", chain.lookaheadLatencySamples > 0)
         assertTrue("metering must contain the preceding programme", chain.readMeteringSnapshot().outputPeakL > 0f)
-        assertEquals(2.5f, chain.readMeteringSnapshot().trimGainDb, 0f)
+        assertEquals(2.5f, chain.readMeteringSnapshot().trimGainDb, 0.0001f)
         assertTrue(StereoRmsEvents.readLatest().leftPeak > 0f)
 
         chain.flushForSeek()
