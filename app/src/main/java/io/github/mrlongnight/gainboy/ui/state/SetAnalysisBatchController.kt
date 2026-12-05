@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import io.github.mrlongnight.gainboy.worker.SetAnalysisBatchWork
+import io.github.mrlongnight.gainboy.worker.SetAnalysisLogReporter
 import io.github.mrlongnight.gainboy.worker.SetAnalysisBatchWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,8 +45,19 @@ class SetAnalysisBatchController(
     /** Wait for the permission-gated library refresh before scanning missing cache entries. */
     fun startMissingOnlyAfterLibraryLoad(libraryState: StateFlow<AudioLibraryState>) {
         scope.launch {
-            libraryState.first { it.loaded && !it.loading }
-            SetAnalysisBatchWork.enqueueMissing(appContext)
+            SetAnalysisLogReporter.batchEvent(appContext, "waiting_for_library")
+            try {
+                libraryState.first { it.loaded && !it.loading }
+                SetAnalysisLogReporter.batchEvent(appContext, "library_ready_enqueue_missing")
+                SetAnalysisBatchWork.enqueueMissing(appContext)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                SetAnalysisLogReporter.batchEvent(appContext, "startup_wait_cancelled")
+                throw cancelled
+            } catch (failure: Exception) {
+                SetAnalysisLogReporter.batchFailure(
+                    appContext, "wait_for_library", "startup-controller", failure
+                )
+            }
         }
     }
 

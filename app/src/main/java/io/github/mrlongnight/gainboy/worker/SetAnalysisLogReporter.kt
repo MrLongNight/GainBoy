@@ -6,10 +6,7 @@ import io.github.mrlongnight.gainboy.data.DspPreferencesRepository
 import io.github.mrlongnight.gainboy.data.PipelineLog
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisGainDiagnostics
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisResult
-import io.github.mrlongnight.gainboy.dsp.SetAnalysisDiagnostics
 import io.github.mrlongnight.gainboy.dsp.model.DspSettings
-import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -22,34 +19,144 @@ internal object SetAnalysisLogReporter {
             repository.dspSettings.first()
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            log(context, "analysis=settings_read_failed " + PipelineLog.formatFailure(failure))
             null
         } finally {
             repository.close()
         }
     }
 
-    fun analysisSucceeded(context: Context, uri: Uri, result: SetAnalysisResult, settings: DspSettings?) {
-        val diagnostics = result.diagnostics ?: return
-        val enriched = settings?.let { SetAnalysisGainDiagnostics.attach(diagnostics, it) } ?: diagnostics
-        runCatching { PipelineLog.record(context, formatSuccess(uri, enriched)) }
+    fun batchEvent(context: Context, event: String, details: String = "") {
+        log(context, "analysis=batch_" + event.safeField() +
+            if (details.isBlank()) "" else " " + details.safeField())
     }
 
-    fun analysisFailed(context: Context, uri: Uri, reason: String) {
-        val safeReason = reason.replace('\n', ' ').replace('\r', ' ').take(MAX_REASON_LENGTH)
-        val event = "analysis=failure uriScheme=" + (uri.scheme ?: "unknown") +
-            " uriHash=" + uriHash(uri) + " reason=" + safeReason
-        runCatching { PipelineLog.record(context, event) }
+    fun batchFailure(context: Context, phase: String, workId: String, failure: Throwable) {
+        batchEvent(
+            context,
+            "failure",
+            "phase=" + phase.safeField() +
+                " workId=" + workId.safeField() +
+                " " + PipelineLog.formatFailure(failure)
+        )
     }
 
-    private fun formatSuccess(uri: Uri, diagnostics: SetAnalysisDiagnostics): String {
+    fun analysisStarted(
+        context: Context,
+        uri: Uri,
+        source: String,
+        itemIndex: Int? = null,
+        itemCount: Int? = null,
+        durationMs: Long? = null
+    ) {
+        log(
+            context,
+            "analysis=started source=" + source.safeField() +
+                " uriScheme=" + (uri.scheme ?: "unknown") +
+                " uriHash=" + uriHash(uri) +
+                " itemIndex=" + (itemIndex ?: "unknown") +
+                " itemCount=" + (itemCount ?: "unknown") +
+                " durationMs=" + (durationMs ?: "unknown")
+        )
+    }
+
+    fun analysisNotStarted(context: Context, reason: String, failure: Throwable? = null) {
+        log(
+            context,
+            "analysis=not_started reason=" + reason.safeField() +
+                failure?.let { " " + PipelineLog.formatFailure(it) }.orEmpty()
+        )
+    }
+
+    fun analysisSkipped(context: Context, uri: Uri, source: String, reason: String) {
+        log(
+            context,
+            "analysis=skipped source=" + source.safeField() +
+                " uriScheme=" + (uri.scheme ?: "unknown") +
+                " uriHash=" + uriHash(uri) +
+                " reason=" + reason.safeField()
+        )
+    }
+
+    fun analysisCancelled(context: Context, uri: Uri, source: String) {
+        log(
+            context,
+            "analysis=cancelled source=" + source.safeField() +
+                " uriScheme=" + (uri.scheme ?: "unknown") +
+                " uriHash=" + uriHash(uri)
+        )
+    }
+
+    fun cacheFailure(
+        context: Context,
+        uri: Uri?,
+        source: String,
+        phase: String,
+        failure: Throwable
+    ) {
+        log(
+            context,
+            "analysis=cache_failure source=" + source.safeField() +
+                " phase=" + phase.safeField() +
+                " uriScheme=" + (uri?.scheme ?: "unknown") +
+                " uriHash=" + (uri?.let(::uriHash) ?: "unknown") +
+                " " + PipelineLog.formatFailure(failure)
+        )
+    }
+
+    fun analysisSucceeded(
+        context: Context,
+        uri: Uri,
+        result: SetAnalysisResult,
+        settings: DspSettings?,
+        source: String = "unknown"
+    ) {
+        val diagnostics = result.diagnostics
+        val enriched = diagnostics?.let {
+            settings?.let { currentSettings -> SetAnalysisGainDiagnostics.attach(it, currentSettings) } ?: it
+        }
+        val fields = if (enriched != null) {
+            formatDiagnostics(uri, enriched)
+        } else {
+            listOf(
+                "uriScheme=" + (uri.scheme ?: "unknown"),
+                "uriHash=" + uriHash(uri),
+                "loudnessApplicable=" + result.loudnessApplicable,
+                "integratedLufs=" + decimal(result.integratedLufs),
+                "maxPeakDbfs=" + decimal(result.maxPeakDbfs),
+                "durationMs=" + result.durationMs,
+                "samplesAnalyzed=" + result.samplesAnalyzed,
+                "diagnostics=unavailable"
+            ).joinToString(" ")
+        }
+        log(context, "analysis=success source=" + source.safeField() + " " + fields)
+    }
+
+    fun analysisFailed(
+        context: Context,
+        uri: Uri,
+        reason: String,
+        failure: Throwable? = null,
+        source: String = "unknown"
+    ) {
+        val event = "analysis=failure source=" + source.safeField() +
+            " uriScheme=" + (uri.scheme ?: "unknown") +
+            " uriHash=" + uriHash(uri) +
+            " reason=" + reason.replace('\n', ' ').replace('\r', ' ').take(MAX_REASON_LENGTH)
+        log(context, event + failure?.let { " " + PipelineLog.formatFailure(it) }.orEmpty())
+    }
+
+    private fun formatDiagnostics(
+        uri: Uri,
+        diagnostics: io.github.mrlongnight.gainboy.dsp.SetAnalysisDiagnostics
+    ): String {
         val decoderType = when (diagnostics.decoderHardwareAccelerated) {
             true -> "hardware"
             false -> if (diagnostics.decoderName == "raw-pcm") "not-applicable" else "software"
             null -> "unknown"
         }
         return listOf(
-            "analysis=success",
             "uriScheme=" + (diagnostics.uriScheme ?: "unknown"),
             "uriHash=" + uriHash(uri),
             "mime=" + diagnostics.mimeType,
@@ -75,23 +182,23 @@ internal object SetAnalysisLogReporter {
             "relativeGateDiscardedPercent=" + decimal(diagnostics.relativeGateDiscardedBlockRatio * 100f),
             "maxPeakDbfs=" + decimal(diagnostics.maxPeakDbfs),
             "trimDb=" + decimal(diagnostics.calculatedTrimDb),
-            "activeLimit=" + (diagnostics.activeGainLimit ?: "unknown")
+            "activeLimit=" + (diagnostics.activeGainLimit ?: "unknown"),
+            "diagnostics=available"
         ).joinToString(" ")
     }
+
+    private fun log(context: Context, event: String) {
+        runCatching { PipelineLog.record(context, event) }
+    }
+
+    private fun uriHash(uri: Uri): String = PipelineLog.uriHash(uri.toString())
+
+    private fun String.safeField(): String =
+        replace('\n', ' ').replace('\r', ' ').take(MAX_EVENT_FIELD_LENGTH)
 
     private fun decimal(value: Float?): String =
         value?.takeIf { it.isFinite() }?.let { String.format(Locale.US, "%.2f", it) } ?: "unknown"
 
-    private fun uriHash(uri: Uri): String {
-        val bytes = MessageDigest.getInstance("SHA-256")
-            .digest(uri.toString().toByteArray(StandardCharsets.UTF_8))
-        val hex = "0123456789abcdef"
-        return bytes.take(HASH_BYTES).joinToString("") { byte ->
-            val value = byte.toInt() and 0xFF
-            hex[value ushr 4].toString() + hex[value and 0x0F]
-        }
-    }
-
-    private const val HASH_BYTES = 8
     private const val MAX_REASON_LENGTH = 256
+    private const val MAX_EVENT_FIELD_LENGTH = 6_000
 }

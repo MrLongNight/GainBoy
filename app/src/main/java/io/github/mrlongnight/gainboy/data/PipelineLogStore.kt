@@ -3,6 +3,7 @@ package io.github.mrlongnight.gainboy.data
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.time.Instant
 
 /** Pure formatting helpers shared by the logger and JVM tests. */
@@ -22,6 +23,30 @@ internal object PipelineLogFormatter {
 
     fun formatRecord(timestampEpochMs: Long, event: String): String =
         Instant.ofEpochMilli(timestampEpochMs).toString() + " | " + clean(event)
+
+    fun uriHash(uri: String): String {
+        val bytes = MessageDigest.getInstance("SHA-256")
+            .digest(uri.toByteArray(StandardCharsets.UTF_8))
+        val alphabet = "0123456789abcdef"
+        return bytes.take(8).joinToString("") { byte ->
+            val value = byte.toInt() and 0xFF
+            alphabet[value ushr 4].toString() + alphabet[value and 0x0F]
+        }
+    }
+
+    fun formatFailure(failure: Throwable): String {
+        val causes = generateSequence(failure) { it.cause }
+            .take(4)
+            .joinToString(" <- ") { cause ->
+                cause.javaClass.name + ":" + clean(cause.message ?: "no-message").take(256)
+            }
+        val stack = failure.stackTrace.take(8).joinToString(";") { frame ->
+            frame.className + "." + frame.methodName + ":" + frame.lineNumber
+        }
+        return "errorType=" + failure.javaClass.name +
+            " causeChain=" + clean(causes).take(1_200) +
+            " stackTop=" + clean(stack).take(2_000)
+    }
 
     private fun clean(value: String): String =
         value.replace('\n', ' ').replace('\r', ' ')
@@ -100,5 +125,15 @@ internal class PipelineLogStore(
         const val PREVIOUS_FILE_NAME = "gainboy-pipeline.1.log"
         const val MAX_FILE_BYTES = 512L * 1024L
         private const val MAX_RECORD_CHARS = 8_192
+
+        fun combineLogFiles(files: List<File>): String {
+            check(files.isNotEmpty()) { "Noch keine Pipeline-Logs vorhanden." }
+            return buildString {
+                files.forEachIndexed { index, file ->
+                    if (index > 0) append("\n\n--- aktuelle Logdatei ---\n")
+                    append(file.readText(StandardCharsets.UTF_8))
+                }
+            }
+        }
     }
 }

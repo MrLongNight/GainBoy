@@ -8,6 +8,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import io.github.mrlongnight.gainboy.data.AudioAnalysisCacheRepository
+import io.github.mrlongnight.gainboy.data.AudioSourceFingerprint
 import io.github.mrlongnight.gainboy.data.MediaStoreAudioFingerprintReader
 import io.github.mrlongnight.gainboy.dsp.SetAudioAnalyzer
 import kotlinx.coroutines.CancellationException
@@ -23,30 +24,39 @@ class SetAnalysisWorker(
 
     override suspend fun doWork(): Result {
         val uriString = inputData.getString(KEY_URI)
-            ?: return Result.success(
-                workDataOf(
-                    KEY_ANALYZABLE to false,
-                    KEY_STATUS to "Audio-URI fehlt"
-                )
-            )
-        val uri = runCatching { uriString.toUri() }.getOrNull()
-            ?: return Result.success(
-                workDataOf(
-                    KEY_ANALYZABLE to false,
-                    KEY_STATUS to "Audio-URI ist ungültig"
-                )
-            )
-
-        val cache = try {
-            AudioAnalysisCacheRepository(applicationContext)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
+        if (uriString.isNullOrBlank()) {
+            SetAnalysisLogReporter.analysisNotStarted(applicationContext, "missing_uri")
+            return Result.success(workDataOf(KEY_ANALYZABLE to false, KEY_STATUS to "Audio-URI fehlt"))
         }
-        val sourceFingerprint = MediaStoreAudioFingerprintReader.read(applicationContext, uri)
-        val dspSettings = SetAnalysisLogReporter.readDspSettings(applicationContext)
+        val uri = try {
+            uriString.toUri()
+        } catch (failure: Exception) {
+            SetAnalysisLogReporter.analysisNotStarted(applicationContext, "invalid_uri", failure)
+            return Result.success(workDataOf(KEY_ANALYZABLE to false, KEY_STATUS to "Audio-URI ist ungültig"))
+        }
+
+        SetAnalysisLogReporter.analysisStarted(applicationContext, uri, source = "single")
+        var cache: AudioAnalysisCacheRepository? = null
+        var sourceFingerprint: AudioSourceFingerprint? = null
         return try {
+            cache = try {
+                AudioAnalysisCacheRepository(applicationContext)
+            } catch (failure: Exception) {
+                SetAnalysisLogReporter.cacheFailure(
+                    applicationContext, uri, source = "single", phase = "initialize", failure = failure
+                )
+                null
+            }
+            val initialFingerprint = try {
+                MediaStoreAudioFingerprintReader.read(applicationContext, uri)
+            } catch (failure: Exception) {
+                SetAnalysisLogReporter.cacheFailure(
+                    applicationContext, uri, source = "single", phase = "read_source_fingerprint", failure = failure
+                )
+                null
+            }
+            sourceFingerprint = initialFingerprint
+            val dspSettings = SetAnalysisLogReporter.readDspSettings(applicationContext)
             val progressThrottler = AnalysisProgressThrottler()
             val result = SetAudioAnalyzer().analyze(applicationContext, uri) { percent, _ ->
                 if (progressThrottler.shouldPublish(percent)) {
@@ -58,19 +68,42 @@ class SetAnalysisWorker(
                     )
                 }
             }
-            SetAnalysisLogReporter.analysisSucceeded(applicationContext, uri, result, dspSettings)
-            AnalysisFailureStore.clear(applicationContext, uri)
-            if (cache != null && sourceFingerprint != null &&
-                MediaStoreAudioFingerprintReader.read(applicationContext, uri) == sourceFingerprint
-            ) {
-                try {
-                    cache.saveLoudness(uri, sourceFingerprint, result)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    // Analysis remains successful if the optional Room cache is unavailable.
-                }
+
+            val currentFingerprint = try {
+                MediaStoreAudioFingerprintReader.read(applicationContext, uri)
+            } catch (failure: Exception) {
+                SetAnalysisLogReporter.cacheFailure(
+                    applicationContext, uri, source = "single", phase = "verify_source_fingerprint", failure = failure
+                )
+                null
             }
+            if (initialFingerprint != null && currentFingerprint == initialFingerprint) {
+                try {
+                    cache?.saveLoudness(uri, initialFingerprint, result)
+                } catch (failure: Exception) {
+                    if (failure is CancellationException) throw failure
+                    SetAnalysisLogReporter.cacheFailure(
+                        applicationContext, uri, source = "single", phase = "save_loudness", failure = failure
+                    )
+                }
+                try {
+                    AnalysisFailureStore.clear(applicationContext, uri)
+                } catch (failure: Exception) {
+                    SetAnalysisLogReporter.cacheFailure(
+                        applicationContext, uri, source = "single", phase = "clear_failure_marker", failure = failure
+                    )
+                }
+            } else {
+                SetAnalysisLogReporter.analysisSkipped(
+                    applicationContext,
+                    uri,
+                    source = "single",
+                    reason = if (sourceFingerprint == null) "source_fingerprint_unavailable" else "source_fingerprint_changed"
+                )
+            }
+            SetAnalysisLogReporter.analysisSucceeded(
+                applicationContext, uri, result, dspSettings, source = "single"
+            )
             Result.success(
                 workDataOf(
                     KEY_ANALYZABLE to true,
@@ -87,29 +120,44 @@ class SetAnalysisWorker(
                 )
             )
         } catch (cancelled: CancellationException) {
+            SetAnalysisLogReporter.analysisCancelled(applicationContext, uri, source = "single")
             throw cancelled
         } catch (failure: Exception) {
             val reason = failure.message?.take(MAX_FAILURE_MESSAGE_LENGTH)
                 ?: failure.javaClass.simpleName
-            SetAnalysisLogReporter.analysisFailed(applicationContext, uri, reason)
-            AnalysisFailureStore.markNotAnalyzable(applicationContext, uri, reason)
-            if (cache != null && sourceFingerprint != null &&
-                MediaStoreAudioFingerprintReader.read(applicationContext, uri) == sourceFingerprint
-            ) {
-                try {
-                    cache.saveFailure(uri, sourceFingerprint, reason)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    // Keep the existing SharedPreferences failure marker as a fallback.
+            SetAnalysisLogReporter.analysisFailed(
+                applicationContext, uri, reason, failure, source = "single"
+            )
+            try {
+                AnalysisFailureStore.markNotAnalyzable(applicationContext, uri, reason)
+            } catch (markerFailure: Exception) {
+                SetAnalysisLogReporter.cacheFailure(
+                    applicationContext, uri, source = "single", phase = "write_failure_marker", failure = markerFailure
+                )
+            }
+            val knownFingerprint = sourceFingerprint
+            if (cache != null && knownFingerprint != null) {
+                val currentFingerprint = try {
+                    MediaStoreAudioFingerprintReader.read(applicationContext, uri)
+                } catch (fingerprintFailure: Exception) {
+                    SetAnalysisLogReporter.cacheFailure(
+                        applicationContext, uri, source = "single",
+                        phase = "verify_failure_fingerprint", failure = fingerprintFailure
+                    )
+                    null
+                }
+                if (currentFingerprint == knownFingerprint) {
+                    try {
+                        cache?.saveFailure(uri, knownFingerprint, reason)
+                    } catch (cacheFailure: Exception) {
+                        if (cacheFailure is CancellationException) throw cacheFailure
+                        SetAnalysisLogReporter.cacheFailure(
+                            applicationContext, uri, source = "single", phase = "save_failure", failure = cacheFailure
+                        )
+                    }
                 }
             }
-            Result.success(
-                workDataOf(
-                    KEY_ANALYZABLE to false,
-                    KEY_STATUS to reason
-                )
-            )
+            Result.success(workDataOf(KEY_ANALYZABLE to false, KEY_STATUS to reason))
         }
     }
 
