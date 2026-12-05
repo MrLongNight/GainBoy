@@ -172,9 +172,9 @@ class PlayerUiArchitectureAuditTest {
             scale.contains("GREEN_SEGMENT_END = 18") && scale.contains("YELLOW_SEGMENT_END = 22") &&
                 meter.contains("MeterZone.SAFE") && meter.contains("MeterZone.WARNING") &&
                 meter.contains("MeterZone.CLIPPING"))
-        assertTrue("Short-term LUFS and AGC gain are drawn from the provider snapshot",
+        assertTrue("Short-term LUFS and trim gain are drawn from the provider snapshot",
             meter.contains("meteringProvider()") && meter.contains("shortTermLufs") &&
-                meter.contains("agcGainDb") && meter.contains("\"LUFS\"") && meter.contains("\"AGC\""))
+                meter.contains("trimGainDb") && meter.contains("\"LUFS\"") && meter.contains("\"TRIM\""))
         assertTrue("Limiter gain reduction is rendered as a right-to-left bar",
             meter.contains("limiterGainReductionDb") && meter.contains("size.width - grWidth"))
     }

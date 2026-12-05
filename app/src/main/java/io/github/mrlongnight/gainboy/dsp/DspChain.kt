@@ -8,6 +8,7 @@ import io.github.mrlongnight.gainboy.dsp.stages.LookaheadLimiterStage
 import io.github.mrlongnight.gainboy.dsp.stages.MeteringTapStage
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.exp
+import kotlin.math.log10
 import kotlin.math.pow
 
 /** Single-owner audio-thread orchestrator. Publish immutable settings from any thread. */
@@ -105,7 +106,7 @@ class DspChain(initialSettings: DspSettings = DspSettings()) {
         limiter.processBlock(left, right, frameCount, current)
 
         metering.setLimiterGainReductionDb(limiter.gainReductionDb)
-        metering.setAgcGainDb(current.automaticTrimDb)
+        metering.setTrimGainDb(20f * log10(automaticTrimGain))
         metering.processBlock(left, right, frameCount, current)
     }
 

@@ -16,7 +16,7 @@ import kotlin.math.log10
 class MeteringTapStage : DspStage {
     class Snapshot(displayFftBins: Int) : DspMetering {
         override val fftBins = FloatArray(displayFftBins)
-        override var agcGainDb = 0f
+        override var trimGainDb = 0f
         override var inputPeakL = 0f; override var inputPeakR = 0f
         override var outputPeakL = 0f; override var outputPeakR = 0f
         override var inputRmsL = 0f; override var inputRmsR = 0f
@@ -48,7 +48,7 @@ class MeteringTapStage : DspStage {
     private var stereoRmsWindowPeakR = 0f
     private var stereoRmsWindowFrames = 0
     private var limiterGrDb = 0f
-    private var agcGain = 0f
+    private var trimGainDb = 0f
 
     fun setMeteringEnabled(active: Boolean) {
         val wasEnabled = enabled
@@ -56,7 +56,7 @@ class MeteringTapStage : DspStage {
         if (!wasEnabled && active) meteringEpoch.incrementAndGet()
     }
     fun setLimiterGainReductionDb(value: Float) { limiterGrDb = if (value.isFinite()) value.coerceAtLeast(0f) else 0f }
-    fun setAgcGainDb(value: Float) { agcGain = if (value.isFinite()) value else 0f }
+    fun setTrimGainDb(value: Float) { trimGainDb = if (value.isFinite()) value else 0f }
     /** Borrowed engine snapshot; use copySnapshotTo() when a consumer retains data between calls. */
     fun readSnapshot(): Snapshot = published.get()
 
@@ -107,7 +107,7 @@ class MeteringTapStage : DspStage {
         stereoRmsWindowPeakL = 0f; stereoRmsWindowPeakR = 0f
         shortTermPower = 0.0; shortTermInitialized = false
         limiterGrDb = 0f
-        agcGain = 0f
+        trimGainDb = 0f
         appliedMeteringEpoch = meteringEpoch.get()
         fft.reset()
         stereoRmsEvents.reset()
@@ -115,7 +115,7 @@ class MeteringTapStage : DspStage {
 
     private fun clearSnapshot(snapshot: Snapshot) {
         snapshot.fftBins.fill(0f)
-        snapshot.agcGainDb = 0f
+        snapshot.trimGainDb = 0f
         snapshot.inputPeakL = 0f
         snapshot.inputPeakR = 0f
         snapshot.outputPeakL = 0f
@@ -165,7 +165,7 @@ class MeteringTapStage : DspStage {
             val shortTermRms = sqrt(shortTermPower.coerceAtLeast(1e-12))
             target.shortTermLufs = (20.0 * log10(shortTermRms) - 0.691).toFloat()
             target.limiterGainReductionDb = limiterGrDb
-            target.agcGainDb = agcGain
+            target.trimGainDb = trimGainDb
             i = 0
             while (i < target.fftBins.size) { target.fftBins[i] = fft.displayBins[i]; i++ }
             published.set(target)

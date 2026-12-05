@@ -18,7 +18,7 @@ interface DspMetering {
     val outputRmsR: Float
     val shortTermLufs: Float
     val limiterGainReductionDb: Float
-    val agcGainDb: Float
+    val trimGainDb: Float
 
     companion object {
         val EMPTY: DspMetering = EmptyDspMetering
@@ -38,7 +38,7 @@ class DspMeteringSnapshot : DspMetering {
     override var outputRmsR = 0f
     override var shortTermLufs = -120f
     override var limiterGainReductionDb = 0f
-    override var agcGainDb = 0f
+    override var trimGainDb = 0f
 
     fun copyFrom(source: DspMetering) {
         source.fftBins.copyInto(fftBins, endIndex = minOf(source.fftBins.size, fftBins.size))
@@ -53,7 +53,7 @@ class DspMeteringSnapshot : DspMetering {
         outputRmsR = source.outputRmsR
         shortTermLufs = source.shortTermLufs
         limiterGainReductionDb = source.limiterGainReductionDb
-        agcGainDb = source.agcGainDb
+        trimGainDb = source.trimGainDb
     }
 }
 
@@ -69,5 +69,5 @@ private object EmptyDspMetering : DspMetering {
     override val outputRmsR = 0f
     override val shortTermLufs = -120f
     override val limiterGainReductionDb = 0f
-    override val agcGainDb = 0f
+    override val trimGainDb = 0f
 }

@@ -17,7 +17,8 @@ GainBoy normalisiert unterschiedlich laute DJ-Sets anhand vollständiger Set-Ana
 
 | Task | Commit | CI-Run | Status | Nacharbeit |
 |---|---|---|---|---|
-| 4.4 | dieser Commit | nach Push zugeordnet | ausstehend | CI-Fehler beheben, falls vorhanden |
+| 4.4 | 65329d4 | [#550](https://github.com/MrLongNight/GainBoy/actions/runs/47557366512) | in_progress | Bei Fehler sofort nacharbeiten |
+| 4.5 | dieser Commit | nach Push zugeordnet | ausstehend | CI-Fehler beheben, falls vorhanden |
 
 ## Verbindliche Entscheidungen
 

@@ -64,6 +64,10 @@ class DspChainTest {
         val measuredTrimGain = left.last() / (0.1f * fixedPreGain)
         assertTrue("static trim should be partway through its 600-ms ramp",
             measuredTrimGain in 1.35f..1.45f)
+        val appliedTrimDb = chain.readMeteringSnapshot().trimGainDb
+        assertEquals(20f * kotlin.math.log10(measuredTrimGain), appliedTrimDb, 0.01f)
+        assertTrue("metering reports the applied trim, not the +6 dB target",
+            appliedTrimDb in 2.5f..3.2f)
     }
 
     @Test
@@ -199,7 +203,7 @@ class DspChainTest {
 
         assertTrue("the limiter must have active delay", chain.lookaheadLatencySamples > 0)
         assertTrue("metering must contain the preceding programme", chain.readMeteringSnapshot().outputPeakL > 0f)
-        assertEquals(2.5f, chain.readMeteringSnapshot().agcGainDb, 0f)
+        assertEquals(2.5f, chain.readMeteringSnapshot().trimGainDb, 0f)
         assertTrue(StereoRmsEvents.readLatest().leftPeak > 0f)
 
         chain.flushForSeek()
@@ -209,7 +213,7 @@ class DspChainTest {
         assertEquals(0f, clearedMeters.inputPeakL, 0f)
         assertEquals(0f, clearedMeters.outputPeakL, 0f)
         assertEquals(0f, clearedMeters.limiterGainReductionDb, 0f)
-        assertEquals(0f, clearedMeters.agcGainDb, 0f)
+        assertEquals(0f, clearedMeters.trimGainDb, 0f)
         assertEquals(0f, StereoRmsEvents.readLatest().leftPeak, 0f)
     }
 

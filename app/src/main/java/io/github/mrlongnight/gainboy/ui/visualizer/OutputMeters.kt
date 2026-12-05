@@ -73,7 +73,7 @@ fun OutputMeters(
 internal fun OutputMeterTelemetry(meteringProvider: () -> DspMetering) {
     val palette = currentGainBoyPalette()
     val lufsText = remember { CharArray(12) }
-    val agcText = remember { CharArray(12) }
+    val trimText = remember { CharArray(12) }
     val limiterText = remember { CharArray(12) }
     val paint = remember(palette.text) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -84,7 +84,7 @@ internal fun OutputMeterTelemetry(meteringProvider: () -> DspMetering) {
     Canvas(Modifier.fillMaxWidth().height(34.dp)) {
         val meter = meteringProvider()
         val lufsCount = writeMeterValue(meter.shortTermLufs, lufsText, false)
-        val agcCount = writeMeterValue(meter.agcGainDb, agcText, true)
+        val trimCount = writeMeterValue(meter.trimGainDb, trimText, true)
         val limiterDb = meter.limiterGainReductionDb.coerceAtLeast(0f)
         val limiterCount = writeMeterValue(limiterDb, limiterText, false)
         val firstX = 0f
@@ -95,8 +95,8 @@ internal fun OutputMeterTelemetry(meteringProvider: () -> DspMetering) {
         val native = drawContext.canvas.nativeCanvas
         native.drawText("LUFS", firstX, baseline, paint)
         native.drawText(lufsText, 0, lufsCount, firstX + 30.dp.toPx(), baseline, paint)
-        native.drawText("AGC", secondX, baseline, paint)
-        native.drawText(agcText, 0, agcCount, secondX + 22.dp.toPx(), baseline, paint)
+        native.drawText("TRIM", secondX, baseline, paint)
+        native.drawText(trimText, 0, trimCount, secondX + 27.dp.toPx(), baseline, paint)
         native.drawText("GR", thirdX, baseline, paint)
         native.drawText(limiterText, 0, limiterCount, thirdX + 16.dp.toPx(), baseline, paint)
         val barTop = 21.dp.toPx()
