@@ -42,7 +42,7 @@ fun RetroMetering(
     ) {
         RetroMeterRow(
             "L", stereoMeter.leftRms, stereoMeter.leftPeak,
-            meteringProvider, isLeft = true, compact
+            meteringProvider, isLeft = true, compact = compact
         )
         RetroMeterRow(
             "R", stereoMeter.rightRms, stereoMeter.rightPeak,
@@ -54,6 +54,7 @@ fun RetroMetering(
                     fontSize = if (compact) 8.sp else 9.sp)
             }
         }
+        GainStageBar(meteringProvider)
         OutputMeterTelemetry(meteringProvider)
     }
 }

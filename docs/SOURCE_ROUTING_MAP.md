@@ -110,6 +110,7 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/theme/Type.kt`
 
 ### UI-Visualizer (`ui/visualizer/`)
+- `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/GainStageBar.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/OutputMeters.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/OriginalInputMeterMarker.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/ui/visualizer/RetroMetering.kt`

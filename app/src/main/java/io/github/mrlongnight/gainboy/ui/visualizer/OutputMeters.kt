@@ -68,6 +68,7 @@ fun OutputMeters(
             compact = compact
         )
         MeterScaleLabels(compact = compact)
+        GainStageBar(meteringProvider)
         OutputMeterTelemetry(meteringProvider)
     }
 }

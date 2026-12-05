@@ -221,6 +221,28 @@ class PlayerUiArchitectureAuditTest {
     }
 
     @Test
+    fun gainBarUsesTheTotalGainScaleAndSupportsSeparatePreGainAndTrim() {
+        val root = projectRoot()
+        val gainBar = source(root, "ui/visualizer/GainStageBar.kt")
+        val outputMeter = source(root, "ui/visualizer/OutputMeters.kt")
+        val retroMeter = source(root, "ui/visualizer/RetroMetering.kt")
+
+        assertTrue("The bar uses the complete -12 to +18 dB gain range with a zero marker",
+            gainBar.contains("MIN_TOTAL_GAIN_DB") &&
+                gainBar.contains("MAX_TOTAL_GAIN_DB") &&
+                gainBar.contains("zeroX"))
+        assertTrue("Total mode renders one combined gain segment",
+            gainBar.contains("if (splitGain)") && gainBar.contains("palette.olive"))
+        assertTrue("Split mode renders fixed pre-gain and dynamic trim as separate segments",
+            gainBar.contains("GainPolicy.PRE_GAIN_DB") &&
+                gainBar.contains("meter.trimGainDb") &&
+                gainBar.contains("palette.amber"))
+        assertTrue("Both meter themes place the gain bar below the RMS scale",
+            outputMeter.contains("GainStageBar(meteringProvider)") &&
+                retroMeter.contains("GainStageBar(meteringProvider)"))
+    }
+
+    @Test
     fun fixedPreGainAndLimiterDriveMakeupAreNotUserAdjustable() {
         val root = projectRoot()
         val settings = source(root, "dsp/model/DspSettings.kt")
