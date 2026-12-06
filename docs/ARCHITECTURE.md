@@ -147,6 +147,7 @@ GainBoy trennt zwei Metering-Pfade, damit hochfrequente Audio-Telemetrie nicht d
 
 - `AudioLibraryRepository` liest lokale Tracks aus MediaStore.
 - `SetAnalysisBatchWorker` verarbeitet ausstehende Sets sequenziell; abgeschlossene Ergebnisse werden vor dem nächsten Set gespeichert.
+- `SetAnalysisBatchController` überführt die WorkManager-Fortschrittsdaten getrennt in Gesamtfortschritt und Fortschritt des aktuellen Sets; der Settings-Tab zeigt beide Werte. Der Bereich „Analyse & Anzeige“ ist beim Öffnen des Analyse-Tabs standardmäßig ausgeklappt.
 - `SetAnalysisWorker` verarbeitet eine einzelne Track-Analyse.
 - `SetAudioAnalyzer` dekodiert die vollständige Audiodatei nacheinander mit `MediaExtractor` und bei Bedarf `MediaCodec`; dekodiertes PCM wird nicht als vollständiger Track im Speicher gehalten.
 - Der Analyzer liefert integrierte Lautheit, maximalen Peak, Dauer, Sample-Anzahl und Anwendbarkeit.

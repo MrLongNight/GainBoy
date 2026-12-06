@@ -140,7 +140,8 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
         if (selectedTab == SettingsTab.ANALYSIS) {
         SettingsSection(
             title = "ANALYSE & ANZEIGE",
-            summary = "Musikanalyse, Live-Meter, Visualizer und Wellenform"
+            summary = "Musikanalyse, Live-Meter, Visualizer und Wellenform",
+            initiallyExpanded = true
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("MUSIKANALYSE", color = GainBoyColors.Olive)
