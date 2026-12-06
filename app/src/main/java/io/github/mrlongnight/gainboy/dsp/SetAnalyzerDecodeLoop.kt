@@ -34,6 +34,7 @@ internal object SetAnalyzerDecodeLoop {
             diagnostics.measureAccumulation {
                 pcmAccumulator.accumulate(buffer, encoding, accumulator)
             }
+            diagnostics.recordPcmProfile(accumulator.pcmProfileSnapshot())
             diagnostics.recordSamplesAnalyzed(accumulator.samplesAnalyzed)
             progress.update(sampleTimeUs)
             diagnostics.measureExtractorRead { extractor.advance() }
@@ -190,6 +191,7 @@ internal object SetAnalyzerDecodeLoop {
                 diagnostics.measureAccumulation {
                     pcmAccumulator.accumulate(output, pcmConfig[0], accumulator)
                 }
+                diagnostics.recordPcmProfile(accumulator.pcmProfileSnapshot())
                 diagnostics.recordSamplesAnalyzed(accumulator.samplesAnalyzed)
             }
         } finally {

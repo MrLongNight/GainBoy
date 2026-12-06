@@ -45,6 +45,7 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/ReusableOutputBufferPool.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/LoudnessAccumulator.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/dsp/PcmAccumulationProfiler.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/PcmCodec.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMath.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisResult.kt`
@@ -150,6 +151,7 @@ Tests mirror the source package structure. Die folgenden Testdateien bilden die 
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/MeteringTapStageTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMathTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/LoudnessAccumulatorGateTest.kt`
+- `app/src/test/java/io/github/mrlongnight/gainboy/dsp/PcmAccumulationProfilerTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisProgressTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/LoudnessAccumulatorDiagnosticsTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisGainDiagnosticsTest.kt`

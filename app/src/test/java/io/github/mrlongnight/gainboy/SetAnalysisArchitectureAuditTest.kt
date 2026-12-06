@@ -309,6 +309,27 @@ class SetAnalysisArchitectureAuditTest {
 
 
     @Test
+    fun pcm16ProfilingSamplesFilterAndEnergyWorkAtSparseFrameIntervals() {
+        val root = projectRoot()
+        val accumulator = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/LoudnessAccumulator.kt").readText()
+        val profiler = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/PcmAccumulationProfiler.kt").readText()
+        val decodeLoop = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalyzerDecodeLoop.kt").readText()
+        val reporter = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisLogReporter.kt").readText()
+
+        assertTrue("PCM16 profiling samples the filter and energy-window stages separately",
+            accumulator.contains("pcmProfiler.shouldSample(frameCount)") &&
+                accumulator.contains("pcmProfiler.recordFilter") &&
+                accumulator.contains("pcmProfiler.recordEnergy"))
+        assertTrue("Profiling samples sparsely rather than timing every PCM frame",
+            profiler.contains("DEFAULT_SAMPLE_INTERVAL_FRAMES = 4_096L"))
+        assertTrue("Decode loop publishes snapshots after PCM buffers",
+            decodeLoop.contains("diagnostics.recordPcmProfile(accumulator.pcmProfileSnapshot())"))
+        assertTrue("Heartbeat and completion logs expose both sampled timing buckets",
+            reporter.contains("pcmFilterSampledUs=") &&
+                reporter.contains("pcmEnergySampledUs="))
+    }
+
+    @Test
     fun batchAnalysisUiExposesCurrentTrackProgressSeparatelyFromOverallBatchProgress() {
         val root = projectRoot()
         val controller = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisBatchController.kt").readText()

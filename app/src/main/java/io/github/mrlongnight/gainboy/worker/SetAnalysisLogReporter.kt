@@ -111,6 +111,9 @@ internal object SetAnalysisLogReporter {
             "inputWaitMs=" + snapshot.inputWaitMs,
             "outputWaitMs=" + snapshot.outputWaitMs,
             "accumulationMs=" + snapshot.accumulationMs,
+            "pcmProfiledFrames=" + snapshot.pcmProfiledFrames,
+            "pcmFilterSampledUs=" + snapshot.pcmFilterSampledNanos / 1_000L,
+            "pcmEnergySampledUs=" + snapshot.pcmEnergySampledNanos / 1_000L,
             "timeouts=" + snapshot.timeoutCount,
             "samplesAnalyzed=" + snapshot.samplesAnalyzed
         ).joinToString(" ")
@@ -237,6 +240,9 @@ internal object SetAnalysisLogReporter {
             "inputWaitMs=" + diagnostics.inputWaitMs,
             "outputWaitMs=" + diagnostics.outputWaitMs,
             "accumulationMs=" + diagnostics.accumulationMs,
+            "pcmProfiledFrames=" + diagnostics.pcmProfiledFrames,
+            "pcmFilterSampledUs=" + diagnostics.pcmFilterSampledNanos / 1_000L,
+            "pcmEnergySampledUs=" + diagnostics.pcmEnergySampledNanos / 1_000L,
             "timeouts=" + diagnostics.timeoutCount,
             "lufsMinus10=" + decimal(diagnostics.integratedLufsMinus10),
             "lufsMinus15=" + decimal(diagnostics.integratedLufsMinus15),

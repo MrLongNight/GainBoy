@@ -32,6 +32,9 @@ data class SetAnalysisDiagnostics(
     val inputWaitMs: Long,
     val outputWaitMs: Long,
     val accumulationMs: Long,
+    val pcmProfiledFrames: Long = 0L,
+    val pcmFilterSampledNanos: Long = 0L,
+    val pcmEnergySampledNanos: Long = 0L,
     val timeoutCount: Long,
     val integratedLufsMinus10: Float?,
     val integratedLufsMinus15: Float?,
@@ -62,6 +65,9 @@ data class SetAnalysisTelemetrySnapshot(
     val inputWaitMs: Long,
     val outputWaitMs: Long,
     val accumulationMs: Long,
+    val pcmProfiledFrames: Long = 0L,
+    val pcmFilterSampledNanos: Long = 0L,
+    val pcmEnergySampledNanos: Long = 0L,
     val timeoutCount: Long,
     val activeOperation: String,
     val activeOperationElapsedMs: Long,
@@ -93,6 +99,9 @@ internal class SetAnalyzerDiagnosticsCollector(
     @Volatile private var inputWaitNanos = 0L
     @Volatile private var outputWaitNanos = 0L
     @Volatile private var accumulationNanos = 0L
+    @Volatile private var pcmProfiledFrames = 0L
+    @Volatile private var pcmFilterSampledNanos = 0L
+    @Volatile private var pcmEnergySampledNanos = 0L
     @Volatile private var timeoutCount = 0L
     @Volatile private var samplesAnalyzed = 0L
     @Volatile private var activeOperation = "none"
@@ -133,6 +142,12 @@ internal class SetAnalyzerDiagnosticsCollector(
 
     fun recordSamplesAnalyzed(count: Long) {
         samplesAnalyzed = count
+    }
+
+    fun recordPcmProfile(snapshot: PcmAccumulationProfileSnapshot) {
+        pcmProfiledFrames = snapshot.sampledFrames
+        pcmFilterSampledNanos = snapshot.filterNanos
+        pcmEnergySampledNanos = snapshot.energyNanos
     }
 
     fun <T> measureExtractorRead(operation: () -> T): T {
@@ -195,6 +210,9 @@ internal class SetAnalyzerDiagnosticsCollector(
             inputWaitMs = inputWaitNanos / NANOS_PER_MILLI,
             outputWaitMs = outputWaitNanos / NANOS_PER_MILLI,
             accumulationMs = accumulationNanos / NANOS_PER_MILLI,
+            pcmProfiledFrames = pcmProfiledFrames,
+            pcmFilterSampledNanos = pcmFilterSampledNanos,
+            pcmEnergySampledNanos = pcmEnergySampledNanos,
             timeoutCount = timeoutCount,
             activeOperation = operation,
             activeOperationElapsedMs = operationElapsedMs,
@@ -222,6 +240,9 @@ internal class SetAnalyzerDiagnosticsCollector(
             inputWaitMs = inputWaitNanos / NANOS_PER_MILLI,
             outputWaitMs = outputWaitNanos / NANOS_PER_MILLI,
             accumulationMs = accumulationNanos / NANOS_PER_MILLI,
+            pcmProfiledFrames = pcmProfiledFrames,
+            pcmFilterSampledNanos = pcmFilterSampledNanos,
+            pcmEnergySampledNanos = pcmEnergySampledNanos,
             timeoutCount = timeoutCount,
             integratedLufsMinus10 = analysis.integratedLufs,
             integratedLufsMinus15 = analysis.integratedLufsMinus15,

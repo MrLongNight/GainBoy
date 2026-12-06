@@ -36,7 +36,8 @@ GainBoy normalisiert unterschiedlich laute DJ-Sets anhand vollständiger Set-Ana
 - [x] Laufzeitdiagnostik: unabhängiger 5-s-Heartbeat mit Phase, Medienfortschritt, Stall-Alter, CPU, Decoder-Operation, Extractor-/Codec-Wartezeiten, PCM-Zeit, Timeouts und Sample-Zähler; partielle Snapshots bleiben bei Abbruch/Fehler erhalten. Null-Limiter-Messungen werden nicht mehr sekündlich protokolliert.
 - [x] PCM-Block-Verarbeitung: wiederverwendeter Float-Puffer und `LoudnessAccumulator.addInterleaved(samples, count)`; Ergebnisgleichheit durch JVM-Tests und CI bestätigt.
 - [x] PCM16-Hot-Path: Decoder-ByteBuffer direkt mit derselben Float-Quantisierung akkumulieren, ohne Zwischen-`FloatArray`; Modulo-Prüfung pro Audio-Frame durch inkrementellen Block-Schwellwert ersetzen. Parität zu Float-Referenz und Fenstergrenzen durch JVM-Tests absichern.
-- [ ] ✋ **Kurzvalidierung am Gerät:** dieselbe Datei 20–30 Sekunden realer Laufzeit analysieren und `observedRealtimeFactor`, `accumulationMs` sowie `pcmEncoding` mit Build 556 vergleichen. Nicht auf den Trackabschluss warten; aus CI/JVM-Tests keinen Geschwindigkeitsgewinn ableiten.
+- [x] ✋ **Kurzvalidierung am Gerät (Build 560):** dieselbe Datei in zwei kurzen Läufen geprüft. Der erste Lauf lag bei 7,10×, der zweite stabil bei 6,27–6,33×; Build 556 zeigte zuvor 7,47× im ersten und etwa 6,1× in frühen Messpunkten. `accumulationMs` blieb bei etwa 50–52 % der Laufzeit. Ergebnis: kein belastbarer Performance-Gewinn durch den PCM16-Hot-Path; weitere Optimierungen erst nach interner Profilierung.
+- [ ] ✋ **PCM16-Unterprofilierung am Gerät:** 20–30 Sekunden messen und `pcmProfiledFrames`, `pcmFilterSampledUs` sowie `pcmEnergySampledUs` vergleichen. Nur den nachweislich dominanten Teil optimieren.
 - Datenquellen-Wechsel und asynchroner MediaCodec sind derzeit nicht freigegeben: nur nach Messlauf 2 bei belegtem Extractor-/Decoder-Engpass neu bewerten.
 
 ## Phase 4 — Gain-Pipeline

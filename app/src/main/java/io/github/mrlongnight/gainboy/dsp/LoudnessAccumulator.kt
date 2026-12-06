@@ -28,6 +28,7 @@ class LoudnessAccumulator(
     private val blockFrames = (sampleRate * BLOCK_SECONDS).roundToInt().coerceAtLeast(1)
     private val hopFrames = (sampleRate * HOP_SECONDS).roundToInt().coerceAtLeast(1)
     private var nextBlockFrame = blockFrames.toLong()
+    private val pcmProfiler = PcmAccumulationProfiler()
     private val energyWindow = if (applicable) DoubleArray(blockFrames) else DoubleArray(0)
     private val histogramCounts = LongArray(HISTOGRAM_BINS)
     private val histogramEnergy = DoubleArray(HISTOGRAM_BINS)
@@ -178,14 +179,21 @@ class LoudnessAccumulator(
             val leftValue = leftRaw.toDouble()
             val rightValue = rightRaw.toDouble()
             peak = max(peak, max(abs(leftValue), abs(rightValue)))
+            val profileFrame = pcmProfiler.shouldSample(frameCount)
+            val filterStartedNanos = if (profileFrame) System.nanoTime() else 0L
             val left = filters[0].process(leftValue)
             val right = filters[1].process(rightValue)
+            if (profileFrame) pcmProfiler.recordFilter(System.nanoTime() - filterStartedNanos)
+            val energyStartedNanos = if (profileFrame) System.nanoTime() else 0L
             recordFrameEnergy(left * left + right * right)
+            if (profileFrame) pcmProfiler.recordEnergy(System.nanoTime() - energyStartedNanos)
             index += 2
         }
         maximumPeak = peak
         if (index < count) add(buffer.short / 32768f)
     }
+
+    fun pcmProfileSnapshot(): PcmAccumulationProfileSnapshot = pcmProfiler.snapshot()
 
     fun result(): Result {
         val peakDbfs = (20.0 * log10(max(maximumPeak, MIN_PEAK))).toFloat()
