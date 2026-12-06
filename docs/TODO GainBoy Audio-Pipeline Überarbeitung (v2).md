@@ -18,7 +18,6 @@ GainBoy normalisiert unterschiedlich laute DJ-Sets anhand vollständiger Set-Ana
 
 | Task | Commit | CI-Run | Status | Nacharbeit |
 |---|---|---|---|---|
-| TDD RED – PCM16 parity test | `a36026c` | [557](https://github.com/MrLongNight/GainBoy/actions/runs/47599152804) | RED phase / pending | Direct PCM16 path lands in following commit |
 
 ## Verbindliche Entscheidungen
 
@@ -36,7 +35,8 @@ GainBoy normalisiert unterschiedlich laute DJ-Sets anhand vollständiger Set-Ana
 
 - [x] Laufzeitdiagnostik: unabhängiger 5-s-Heartbeat mit Phase, Medienfortschritt, Stall-Alter, CPU, Decoder-Operation, Extractor-/Codec-Wartezeiten, PCM-Zeit, Timeouts und Sample-Zähler; partielle Snapshots bleiben bei Abbruch/Fehler erhalten. Null-Limiter-Messungen werden nicht mehr sekündlich protokolliert.
 - [x] PCM-Block-Verarbeitung: wiederverwendeter Float-Puffer und `LoudnessAccumulator.addInterleaved(samples, count)`; Ergebnisgleichheit durch JVM-Tests und CI bestätigt.
-- [ ] ✋ **Messlauf 2:** dieselbe Datei auf demselben Gerät wie Messlauf 1 analysieren. Wallzeit und `accumulationMs` vergleichen; kein Geschwindigkeitsgewinn aus CI/JVM-Tests ableiten.
+- [x] PCM16-Hot-Path: Decoder-ByteBuffer direkt mit derselben Float-Quantisierung akkumulieren, ohne Zwischen-`FloatArray`; Modulo-Prüfung pro Audio-Frame durch inkrementellen Block-Schwellwert ersetzen. Parität zu Float-Referenz und Fenstergrenzen durch JVM-Tests absichern.
+- [ ] ✋ **Kurzvalidierung am Gerät:** dieselbe Datei 20–30 Sekunden realer Laufzeit analysieren und `observedRealtimeFactor`, `accumulationMs` sowie `pcmEncoding` mit Build 556 vergleichen. Nicht auf den Trackabschluss warten; aus CI/JVM-Tests keinen Geschwindigkeitsgewinn ableiten.
 - Datenquellen-Wechsel und asynchroner MediaCodec sind derzeit nicht freigegeben: nur nach Messlauf 2 bei belegtem Extractor-/Decoder-Engpass neu bewerten.
 
 ## Phase 4 — Gain-Pipeline
