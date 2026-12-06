@@ -26,6 +26,21 @@ class LoudnessAccumulatorGateTest {
     }
 
     @Test
+    fun fusedMultiplyAddFilterPathMatchesPortableLoudnessWithinHistogramResolution() {
+        val sampleRate = 24_000
+        val peakAmplitude = 10.0.pow(-23.0 / 20.0).toFloat()
+        val portable = LoudnessAccumulator(sampleRate, 2)
+        val fused = LoudnessAccumulator.withFusedMultiplyAdd(sampleRate, 2)
+
+        addStereoTone(portable, sampleRate, 4, peakAmplitude)
+        addStereoTone(fused, sampleRate, 4, peakAmplitude)
+
+        assertEquals(-23f, fused.result().integratedLufs!!, 0.1f)
+        assertEquals(portable.result().integratedLufs!!, fused.result().integratedLufs!!, 0.1f)
+        assertEquals(portable.result().maxPeakDbfs, fused.result().maxPeakDbfs, 0.001f)
+    }
+
+    @Test
     fun passageTwentyFiveDecibelsQuieterIsRemovedByTheRelativeGate() {
         val sampleRate = 24_000
         val accumulator = LoudnessAccumulator(sampleRate, 2)

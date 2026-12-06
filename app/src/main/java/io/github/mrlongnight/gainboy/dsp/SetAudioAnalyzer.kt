@@ -6,6 +6,7 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.os.Build
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlinx.coroutines.CancellationException
@@ -74,7 +75,11 @@ class SetAudioAnalyzer {
                 }
                 diagnostics.setPcmEncoding(pcmEncoding)
                 val pcmConfig = intArrayOf(pcmEncoding, channelCount, sampleRate)
-                val accumulator = LoudnessAccumulator(sampleRate, channelCount)
+                val accumulator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    LoudnessAccumulator.withFusedMultiplyAdd(sampleRate, channelCount)
+                } else {
+                    LoudnessAccumulator(sampleRate, channelCount)
+                }
                 val isRawPcm = mime.equals("audio/raw", ignoreCase = true)
 
                 diagnostics.setPhase(if (isRawPcm) "raw_pcm_setup" else "decoder_setup")

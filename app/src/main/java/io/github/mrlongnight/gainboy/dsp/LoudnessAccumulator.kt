@@ -4,10 +4,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.max
-import kotlin.math.PI
-import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlin.math.tan
 
 /**
  * Streaming BS.1770-4 loudness meter.
@@ -15,13 +12,19 @@ import kotlin.math.tan
  * PCM is supplied interleaved. The only retained audio history is one 400-ms energy window;
  * block energies are accumulated in a fixed-size histogram.
  */
-class LoudnessAccumulator(
+class LoudnessAccumulator private constructor(
     private val sampleRate: Int,
-    val channelCount: Int
+    val channelCount: Int,
+    useFusedMultiplyAdd: Boolean
 ) {
+    constructor(sampleRate: Int, channelCount: Int) : this(sampleRate, channelCount, false)
+
     private val applicable = channelCount in 1..2
     private val filters = if (applicable) {
-        arrayOf(ChannelFilter(sampleRate), ChannelFilter(sampleRate))
+        arrayOf(
+            ChannelFilter(sampleRate, useFusedMultiplyAdd),
+            ChannelFilter(sampleRate, useFusedMultiplyAdd)
+        )
     } else {
         emptyArray()
     }
@@ -306,82 +309,25 @@ class LoudnessAccumulator(
         val relativeGateDiscardedBlockRatio: Float = 0f
     )
 
-    private class ChannelFilter(sampleRate: Int) {
-        private val highShelf = Biquad.highShelf(sampleRate)
-        private val rlbHighPass = Biquad.rlbHighPass(sampleRate)
+    private class ChannelFilter(sampleRate: Int, useFma: Boolean) {
+        private val highShelf = BiquadFilter.highShelf(sampleRate, useFma)
+        private val rlbHighPass = BiquadFilter.rlbHighPass(sampleRate, useFma)
 
         fun process(sample: Double): Double = rlbHighPass.process(highShelf.process(sample))
     }
 
-    private class Biquad(
-        private val b0: Double,
-        private val b1: Double,
-        private val b2: Double,
-        private val a1: Double,
-        private val a2: Double
-    ) {
-        private var state1 = 0.0
-        private var state2 = 0.0
+    companion object {
+        internal fun withFusedMultiplyAdd(sampleRate: Int, channelCount: Int) =
+            LoudnessAccumulator(sampleRate, channelCount, true)
 
-        fun process(input: Double): Double {
-            val output = b0 * input + state1
-            val nextState1 = b1 * input - a1 * output + state2
-            val nextState2 = b2 * input - a2 * output
-            state1 = if (abs(nextState1) < DENORMAL_LIMIT) 0.0 else nextState1
-            state2 = if (abs(nextState2) < DENORMAL_LIMIT) 0.0 else nextState2
-            if (output.isFinite()) return output
-            reset()
-            return 0.0
-        }
-
-        private fun reset() {
-            state1 = 0.0
-            state2 = 0.0
-        }
-
-        companion object {
-            fun highShelf(sampleRate: Int): Biquad {
-                val k = tan(PI * HIGH_SHELF_FREQUENCY / sampleRate)
-                val vh = 10.0.pow(HIGH_SHELF_GAIN_DB / 20.0)
-                val vb = vh.pow(HIGH_SHELF_B)
-                val a0 = 1.0 + k / HIGH_SHELF_Q + k * k
-                val b0 = (vh + vb * k / HIGH_SHELF_Q + k * k) / a0
-                val b1 = 2.0 * (k * k - vh) / a0
-                val b2 = (vh - vb * k / HIGH_SHELF_Q + k * k) / a0
-                val a1 = 2.0 * (k * k - 1.0) / a0
-                val a2 = (1.0 - k / HIGH_SHELF_Q + k * k) / a0
-                return Biquad(b0, b1, b2, a1, a2)
-            }
-
-            fun rlbHighPass(sampleRate: Int): Biquad {
-                val k = tan(PI * RLB_FREQUENCY / sampleRate)
-                val a0 = 1.0 + k / RLB_Q + k * k
-                val b0 = 1.0 / a0
-                val b1 = -2.0 / a0
-                val b2 = 1.0 / a0
-                val a1 = 2.0 * (k * k - 1.0) / a0
-                val a2 = (1.0 - k / RLB_Q + k * k) / a0
-                return Biquad(b0, b1, b2, a1, a2)
-            }
-        }
-    }
-
-    private companion object {
-        const val BLOCK_SECONDS = 0.4
-        const val HOP_SECONDS = 0.1
-        const val HISTOGRAM_BIN_WIDTH = 0.1
-        const val MIN_HISTOGRAM_LUFS = -70.0
-        const val HISTOGRAM_BINS = 800
-        const val ABSOLUTE_GATE_LUFS = -70.0
-        const val RELATIVE_GATE_10_LU = 10.0
-        const val RELATIVE_GATE_15_LU = 15.0
-        const val MIN_PEAK = 1e-6
-        const val DENORMAL_LIMIT = 1e-30
-        const val HIGH_SHELF_FREQUENCY = 1_681.974450955533
-        const val HIGH_SHELF_GAIN_DB = 3.999843853973347
-        const val HIGH_SHELF_Q = 0.7071752369554196
-        const val HIGH_SHELF_B = 0.4996667741545416
-        const val RLB_FREQUENCY = 38.13547087602444
-        const val RLB_Q = 0.5003270373238773
+        private const val BLOCK_SECONDS = 0.4
+        private const val HOP_SECONDS = 0.1
+        private const val HISTOGRAM_BIN_WIDTH = 0.1
+        private const val MIN_HISTOGRAM_LUFS = -70.0
+        private const val HISTOGRAM_BINS = 800
+        private const val ABSOLUTE_GATE_LUFS = -70.0
+        private const val RELATIVE_GATE_10_LU = 10.0
+        private const val RELATIVE_GATE_15_LU = 15.0
+        private const val MIN_PEAK = 1e-6
     }
 }

@@ -324,7 +324,12 @@ class SetAnalysisArchitectureAuditTest {
         val profiler = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/PcmAccumulationProfiler.kt").readText()
         val decodeLoop = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalyzerDecodeLoop.kt").readText()
         val reporter = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisLogReporter.kt").readText()
+        val filter = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/BiquadFilter.kt").readText()
+        val analyzer = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAudioAnalyzer.kt").readText()
 
+        assertTrue("API 33+ selects fused filter arithmetic while older Android retains the portable path",
+            analyzer.contains("Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU") &&
+                accumulator.contains("withFusedMultiplyAdd") && filter.contains("Math.fma"))
         assertTrue("PCM16 profiling samples the filter and energy-window stages separately",
             accumulator.contains("pcmProfiler.shouldSample(frameCount)") &&
                 accumulator.contains("pcmProfiler.recordFilter") &&

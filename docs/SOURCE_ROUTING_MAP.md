@@ -45,6 +45,7 @@ Die Verzeichnisgruppen beschreiben die Zuständigkeit; jede vorhandene Kotlin-Qu
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/ReusableOutputBufferPool.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/DspChain.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/LoudnessAccumulator.kt`
+- `app/src/main/java/io/github/mrlongnight/gainboy/dsp/BiquadFilter.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/PcmAccumulationProfiler.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/PcmCodec.kt`
 - `app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisMath.kt`
