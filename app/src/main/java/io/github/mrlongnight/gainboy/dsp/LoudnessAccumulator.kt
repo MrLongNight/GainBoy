@@ -193,7 +193,7 @@ class LoudnessAccumulator(
         if (index < count) add(buffer.short / 32768f)
     }
 
-    fun pcmProfileSnapshot(): PcmAccumulationProfileSnapshot = pcmProfiler.snapshot()
+    internal fun pcmProfileSnapshot(): PcmAccumulationProfileSnapshot = pcmProfiler.snapshot()
 
     fun result(): Result {
         val peakDbfs = (20.0 * log10(max(maximumPeak, MIN_PEAK))).toFloat()
