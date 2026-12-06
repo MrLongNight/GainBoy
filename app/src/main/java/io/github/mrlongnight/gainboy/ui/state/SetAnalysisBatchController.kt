@@ -124,6 +124,7 @@ class SetAnalysisBatchController(
             succeeded = succeeded.coerceAtLeast(0),
             failed = failed.coerceAtLeast(0),
             percent = percent.coerceIn(0, 100),
+            trackPercent = trackPercent.coerceIn(0, 100),
             phase = phase,
             currentTitle = title
         )
