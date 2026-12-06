@@ -23,6 +23,7 @@ data class SetAnalysisBatchUiState(
     val succeeded: Int = 0,
     val failed: Int = 0,
     val percent: Int = 0,
+    val trackPercent: Int = 0,
     val phase: String = "",
     val currentTitle: String = ""
 ) {
@@ -96,6 +97,10 @@ class SetAnalysisBatchController(
         val percent = info.outputData.getInt(
             SetAnalysisBatchWorker.KEY_PROGRESS_PERCENT,
             info.progress.getInt(SetAnalysisBatchWorker.KEY_PROGRESS_PERCENT, 0)
+        )
+        val trackPercent = info.outputData.getInt(
+            SetAnalysisBatchWorker.KEY_PROGRESS_TRACK_PERCENT,
+            info.progress.getInt(SetAnalysisBatchWorker.KEY_PROGRESS_TRACK_PERCENT, 0)
         )
         val title = info.outputData.getString(SetAnalysisBatchWorker.KEY_PROGRESS_TITLE)
             ?: info.progress.getString(SetAnalysisBatchWorker.KEY_PROGRESS_TITLE).orEmpty()

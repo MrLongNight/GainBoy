@@ -163,13 +163,18 @@ fun SettingsScreen(state: PlayerUiState, viewModel: PlayerViewModel) {
                 if (batchState.total > 0) {
                     Text(batchState.currentTitle, color = GainBoyColors.Muted)
                     Text(
-                        "${batchState.completed}/${batchState.total} verarbeitet · " +
-                            "${batchState.succeeded} erfolgreich · ${batchState.failed} fehlgeschlagen · ${batchState.percent}%",
-                        color = GainBoyColors.Muted
+                        "Aktueller Track: ${batchState.trackPercent}%",
+                        color = GainBoyColors.Text
                     )
                     LinearProgressIndicator(
-                        progress = batchState.percent / 100f,
+                        progress = batchState.trackPercent / 100f,
                         modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        "Gesamtfortschritt: ${batchState.percent}% · " +
+                            "${batchState.completed}/${batchState.total} verarbeitet · " +
+                            "${batchState.succeeded} erfolgreich · ${batchState.failed} fehlgeschlagen",
+                        color = GainBoyColors.Muted
                     )
                 }
                 TactileChip(
