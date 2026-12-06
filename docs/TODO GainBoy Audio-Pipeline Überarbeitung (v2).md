@@ -18,6 +18,8 @@ GainBoy normalisiert unterschiedlich laute DJ-Sets anhand vollständiger Set-Ana
 
 | Task | Commit | CI-Run | Status | Nacharbeit |
 |---|---|---|---|---|
+| Fortschrittsanzeige `trackPercent` | `e13088f` | [47602555160](https://github.com/MrLongNight/GainBoy/actions/runs/47602555160) | in_progress | Regressionstest für die Weitergabe ergänzt |
+| PCM16-Unterprofilierung | `6804fb5` | [47602960938](https://github.com/MrLongNight/GainBoy/actions/runs/47602960938) | in_progress | Kurze Geräteprüfung mit den neuen Profilfeldern ausstehend |
 
 ## Verbindliche Entscheidungen
 
