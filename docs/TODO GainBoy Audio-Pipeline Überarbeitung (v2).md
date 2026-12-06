@@ -18,7 +18,7 @@ GainBoy normalisiert unterschiedlich laute DJ-Sets anhand vollständiger Set-Ana
 
 | Task | Commit | CI-Run | Status | Nacharbeit |
 |---|---|---|---|---|
-| Room-Persistenz fail-closed | `2ab78f2` | [47609306714](https://github.com/MrLongNight/GainBoy/actions/runs/47609306714) | in_progress | Read-back-Verifikation; Neustartprüfung am Gerät ausstehend |
+| Unit-Test-Kompilierung: fehlende Worker-Variable | `456f946` | [47609306714](https://github.com/MrLongNight/GainBoy/actions/runs/47609306714), [47609664853](https://github.com/MrLongNight/GainBoy/actions/runs/47609664853) | failure | Beide Runs scheitern in `SetAnalysisArchitectureAuditTest.kt:152` an nicht deklarierter Variable `worker`; Build und Lint erfolgreich. Deklaration im Test ergänzen und CI erneut ausführen. |
 
 ## Verbindliche Entscheidungen
 
