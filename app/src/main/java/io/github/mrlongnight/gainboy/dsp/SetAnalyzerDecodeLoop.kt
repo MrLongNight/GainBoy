@@ -86,7 +86,7 @@ internal object SetAnalyzerDecodeLoop {
                         madeProgress = true
                     }
                     outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                        updateOutputFormat(codec, pcmConfig)
+                        updateOutputFormat(codec, pcmConfig, diagnostics)
                         madeProgress = true
                     }
                     else -> break
@@ -124,7 +124,7 @@ internal object SetAnalyzerDecodeLoop {
                         madeProgress = true
                     }
                     outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                        updateOutputFormat(codec, pcmConfig)
+                        updateOutputFormat(codec, pcmConfig, diagnostics)
                         madeProgress = true
                     }
                     outputIndex == MediaCodec.INFO_TRY_AGAIN_LATER -> diagnostics.recordTimeout()
@@ -198,10 +198,15 @@ internal object SetAnalyzerDecodeLoop {
         return info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
     }
 
-    private fun updateOutputFormat(codec: MediaCodec, pcmConfig: IntArray) {
+    private fun updateOutputFormat(
+        codec: MediaCodec,
+        pcmConfig: IntArray,
+        diagnostics: SetAnalyzerDiagnosticsCollector
+    ) {
         val format = codec.outputFormat
         if (format.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
             pcmConfig[0] = format.getInteger(MediaFormat.KEY_PCM_ENCODING)
+            diagnostics.setPcmEncoding(pcmConfig[0])
         }
         if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
             val outputChannels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)

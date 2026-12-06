@@ -27,6 +27,7 @@ class LoudnessAccumulator(
     }
     private val blockFrames = (sampleRate * BLOCK_SECONDS).roundToInt().coerceAtLeast(1)
     private val hopFrames = (sampleRate * HOP_SECONDS).roundToInt().coerceAtLeast(1)
+    private var nextBlockFrame = blockFrames.toLong()
     private val energyWindow = if (applicable) DoubleArray(blockFrames) else DoubleArray(0)
     private val histogramCounts = LongArray(HISTOGRAM_BINS)
     private val histogramEnergy = DoubleArray(HISTOGRAM_BINS)
@@ -128,6 +129,64 @@ class LoudnessAccumulator(
         if (index < count) add(samples[index])
     }
 
+
+    /**
+     * Fuses little-endian PCM16 conversion with loudness accumulation. This avoids
+     * materializing and rereading a FloatArray for the common decoder output format.
+     * Float conversion is kept identical to PcmSampleConverter (short / 32768f).
+     */
+    fun addInterleavedPcm16(buffer: java.nio.ByteBuffer) {
+        buffer.order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val count = buffer.remaining() / 2
+        if (count == 0) return
+        if (!applicable || channelCount > 2) {
+            var index = 0
+            while (index < count) {
+                add(buffer.short / 32768f)
+                index++
+            }
+            return
+        }
+
+        if (channelCount == 1) {
+            var peak = maximumPeak
+            var index = 0
+            while (index < count) {
+                val raw = buffer.short / 32768f
+                sampleCount++
+                val value = raw.toDouble()
+                peak = max(peak, abs(value))
+                val left = filters[0].process(value)
+                val right = filters[1].process(value)
+                recordFrameEnergy(left * left + right * right)
+                index++
+            }
+            maximumPeak = peak
+            return
+        }
+
+        var index = 0
+        if (channelIndex == 1) {
+            add(buffer.short / 32768f)
+            index++
+        }
+        var peak = maximumPeak
+        while (index + 1 < count) {
+            val leftRaw = buffer.short / 32768f
+            val rightRaw = buffer.short / 32768f
+            sampleCount += 2L
+            val leftValue = leftRaw.toDouble()
+            val rightValue = rightRaw.toDouble()
+            peak = max(peak, max(abs(leftValue), abs(rightValue)))
+            val left = filters[0].process(leftValue)
+            val right = filters[1].process(rightValue)
+            recordFrameEnergy(left * left + right * right)
+            index += 2
+        }
+        maximumPeak = peak
+        if (index < count) add(buffer.short / 32768f)
+    }
+
     fun result(): Result {
         val peakDbfs = (20.0 * log10(max(maximumPeak, MIN_PEAK))).toFloat()
         if (!applicable) {
@@ -184,11 +243,9 @@ class LoudnessAccumulator(
         energyWriteIndex++
         if (energyWriteIndex == blockFrames) energyWriteIndex = 0
 
-        if (
-            frameCount >= blockFrames &&
-            (frameCount - blockFrames) % hopFrames == 0L
-        ) {
+        if (frameCount >= nextBlockFrame) {
             recordBlock(max(0.0, rollingEnergy / blockFrames))
+            nextBlockFrame += hopFrames
         }
     }
 

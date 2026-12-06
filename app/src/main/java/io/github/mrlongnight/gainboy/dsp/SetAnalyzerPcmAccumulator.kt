@@ -17,6 +17,10 @@ internal class SetAnalyzerPcmAccumulator {
             AudioFormat.ENCODING_PCM_32BIT -> PcmSampleEncoding.PCM_32_BIT
             else -> throw UnsupportedAudioFormatException("PCM-Encoding $encoding wird nicht unterstützt")
         }
+        if (sampleEncoding == PcmSampleEncoding.PCM_16_BIT) {
+            accumulator.addInterleavedPcm16(buffer)
+            return
+        }
         val requiredSamples = PcmSampleConverter.sampleCount(buffer, sampleEncoding)
         if (samples.size < requiredSamples) samples = FloatArray(requiredSamples)
         val convertedSamples = PcmSampleConverter.convert(buffer, sampleEncoding, samples)

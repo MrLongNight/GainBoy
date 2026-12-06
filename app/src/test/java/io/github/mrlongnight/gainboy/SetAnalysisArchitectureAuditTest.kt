@@ -286,15 +286,19 @@ class SetAnalysisArchitectureAuditTest {
     }
 
     @Test
-    fun pcmDecoderUsesReusableFloatBlocksAndOptimizedAccumulatorPath() {
+    fun pcmDecoderFusesPcm16ConversionAndRetainsReusableFallbackBuffers() {
         val root = projectRoot()
         val accumulator = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/LoudnessAccumulator.kt").readText()
         val converter = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalyzerPcmAccumulator.kt").readText()
         val decodeLoop = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalyzerDecodeLoop.kt").readText()
 
-        assertTrue("The loudness accumulator exposes the interleaved block path",
-            accumulator.contains("fun addInterleaved(samples: FloatArray, count: Int)"))
-        assertTrue("PCM conversion writes into a reusable buffer before accumulation",
+        assertTrue("The accumulator exposes direct PCM16 and interleaved float paths",
+            accumulator.contains("fun addInterleavedPcm16(") &&
+                accumulator.contains("fun addInterleaved(samples: FloatArray, count: Int)"))
+        assertTrue("PCM16 is accumulated directly without an intermediate FloatArray",
+            converter.contains("sampleEncoding == PcmSampleEncoding.PCM_16_BIT") &&
+                converter.contains("accumulator.addInterleavedPcm16(buffer)"))
+        assertTrue("Other PCM formats retain the reusable conversion buffer fallback",
             converter.contains("private var samples = FloatArray(0)") &&
                 converter.contains("PcmSampleConverter.convert(buffer, sampleEncoding, samples)") &&
                 converter.contains("accumulator.addInterleaved(samples, convertedSamples)"))

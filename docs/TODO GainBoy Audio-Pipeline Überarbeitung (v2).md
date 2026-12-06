@@ -18,6 +18,7 @@ GainBoy normalisiert unterschiedlich laute DJ-Sets anhand vollständiger Set-Ana
 
 | Task | Commit | CI-Run | Status | Nacharbeit |
 |---|---|---|---|---|
+| TDD RED – PCM16 parity test | `a36026c` | [557](https://github.com/MrLongNight/GainBoy/actions/runs/47599152804) | RED phase / pending | Direct PCM16 path lands in following commit |
 
 ## Verbindliche Entscheidungen
 

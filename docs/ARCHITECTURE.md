@@ -135,10 +135,11 @@ GainBoy trennt zwei Metering-Pfade, damit hochfrequente Audio-Telemetrie nicht d
 
 ### Laufzeitdiagnostik der Set-Analyse
 
-- `SetAudioAnalyzer` hängt pro erfolgreicher Analyse ein `SetAnalysisDiagnostics`-Objekt an `SetAnalysisResult`; zusätzlich werden während des Laufs unveränderliche Telemetrie-Snapshots an den Worker gemeldet.
+- `SetAudioAnalyzer` hängt pro erfolgreicher Analyse ein `SetAnalysisDiagnostics`-Objekt an `SetAnalysisResult`; zusätzlich werden während des Laufs unveränderliche Telemetrie-Snapshots an den Worker gemeldet. Die tatsächlich verwendete PCM-Ausgabe-Kodierung wird mit protokolliert.
 - Ein separater Coroutine-Heartbeat schreibt alle fünf Sekunden – unabhängig vom Decoder-Thread – Phase, Track-Prozent, Medienposition, verstrichene Walltime und Alter des letzten Medienfortschritts. Er bleibt auch aktiv, wenn ein synchroner Extractor-/Codec-Aufruf blockiert.
 - Jeder Snapshot enthält MIME, Kanäle, Samplerate, Dateigröße, Decoder/Hardware-Kennzeichen, Prozess-CPU-Zeit, beobachteten Echtzeitfaktor, aktuelle aktive Operation samt Laufzeit, kumulierte Extractor-/Input-/Output-/PCM-Zeiten, Timeouts und bereits verarbeitete Samples.
 - Decoder-Bereitschaft, Heartbeats, Cancellation und Fehler werden getrennt protokolliert. Bei Cancellation/Fehler bleibt der letzte partielle Snapshot erhalten; die Diagnose hängt nicht mehr von einem erfolgreichen Analyseabschluss ab.
+- PCM16 wird direkt aus dem Decoder-ByteBuffer in den Loudness-Accumulator übernommen; dadurch entfällt der zusätzliche FloatArray-Konvertierungs- und Lese-Durchlauf. Andere PCM-Formate nutzen weiterhin den wiederverwendeten Float-Puffer. Die Blockfenster-Taktung verwendet einen inkrementellen Schwellwert statt einer Modulo-Operation pro Audio-Frame.
 - `LoudnessAccumulator.result()` berechnet −10-LU-, −15-LU- und ungegate'te Lautheit sowie verworfene Blockanteile aus demselben Histogramm. Der produktive Wert bleibt weiterhin der −10-LU-Wert.
 - Diagnosewerte sind bewusst flüchtig und werden nicht in Room persistiert. Die CPU-Angabe stammt aus der Prozess-CPU-Uhr; parallele App-Arbeit kann diesen Wert mit beeinflussen.
 

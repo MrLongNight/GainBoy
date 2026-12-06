@@ -72,6 +72,7 @@ class SetAudioAnalyzer {
                 } else {
                     AudioFormat.ENCODING_PCM_16BIT
                 }
+                diagnostics.setPcmEncoding(pcmEncoding)
                 val pcmConfig = intArrayOf(pcmEncoding, channelCount, sampleRate)
                 val accumulator = LoudnessAccumulator(sampleRate, channelCount)
                 val isRawPcm = mime.equals("audio/raw", ignoreCase = true)

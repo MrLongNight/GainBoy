@@ -40,6 +40,7 @@ data class SetAnalysisDiagnostics(
     val relativeGateTotalBlocks: Long,
     val relativeGateDiscardedBlockRatio: Float,
     val maxPeakDbfs: Float,
+    val pcmEncoding: Int? = null,
     val calculatedTrimDb: Float? = null,
     val activeGainLimit: String? = null,
     val failureReason: String? = null
@@ -52,6 +53,7 @@ data class SetAnalysisTelemetrySnapshot(
     val mimeType: String,
     val channelCount: Int,
     val sampleRateHz: Int,
+    val pcmEncoding: Int?,
     val sourceSizeBytes: Long?,
     val decoderName: String?,
     val decoderHardwareAccelerated: Boolean?,
@@ -83,6 +85,7 @@ internal class SetAnalyzerDiagnosticsCollector(
     @Volatile private var mimeType = "unknown"
     @Volatile private var channelCount = 0
     @Volatile private var sampleRateHz = 0
+    @Volatile private var pcmEncoding = 0
     @Volatile private var durationMs = 0L
     @Volatile private var decoderName: String? = null
     @Volatile private var decoderHardwareAccelerated: Boolean? = null
@@ -104,6 +107,10 @@ internal class SetAnalyzerDiagnosticsCollector(
         channelCount = channels
         sampleRateHz = sampleRate
         durationMs = durationUs / 1_000L
+    }
+
+    fun setPcmEncoding(value: Int) {
+        pcmEncoding = value
     }
 
     fun setRawPcmDecoder() {
@@ -179,6 +186,7 @@ internal class SetAnalyzerDiagnosticsCollector(
             mimeType = mimeType,
             channelCount = channelCount,
             sampleRateHz = sampleRateHz,
+            pcmEncoding = pcmEncoding,
             sourceSizeBytes = sourceSizeBytes,
             decoderName = decoderName,
             decoderHardwareAccelerated = decoderHardwareAccelerated,
@@ -221,7 +229,8 @@ internal class SetAnalyzerDiagnosticsCollector(
             relativeGateDiscardedBlocks = analysis.relativeGateDiscardedBlocks,
             relativeGateTotalBlocks = analysis.relativeGateTotalBlocks,
             relativeGateDiscardedBlockRatio = analysis.relativeGateDiscardedBlockRatio,
-            maxPeakDbfs = analysis.maxPeakDbfs
+            maxPeakDbfs = analysis.maxPeakDbfs,
+            pcmEncoding = pcmEncoding
         )
     }
 
