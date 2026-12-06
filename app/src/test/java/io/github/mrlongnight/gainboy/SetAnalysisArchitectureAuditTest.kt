@@ -327,6 +327,18 @@ class SetAnalysisArchitectureAuditTest {
                 settings.contains("Gesamtfortschritt"))
     }
 
+
+    @Test
+    fun analysisSettingsSectionIsExpandedForImmediateProgressVisibility() {
+        val root = projectRoot()
+        val settings = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/SettingsScreen.kt").readText()
+        val analysisSection = settings.substringAfter("title = \"ANALYSE & ANZEIGE\"")
+            .substringBefore("LiveVisualizerHeader")
+
+        assertTrue("Analysis settings must be expanded immediately so current-track progress is visible",
+            analysisSection.contains("initiallyExpanded = true"))
+    }
+
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
         while (!File(current, "settings.gradle.kts").isFile && current.parentFile != null) {
