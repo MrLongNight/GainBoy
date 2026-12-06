@@ -307,6 +307,26 @@ class SetAnalysisArchitectureAuditTest {
                 decodeLoop.contains("pcmAccumulator.accumulate(output, pcmConfig[0], accumulator)"))
     }
 
+
+    @Test
+    fun batchAnalysisUiExposesCurrentTrackProgressSeparatelyFromOverallBatchProgress() {
+        val root = projectRoot()
+        val controller = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisBatchController.kt").readText()
+        val worker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWorker.kt").readText()
+        val settings = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/screens/SettingsScreen.kt").readText()
+
+        assertTrue("Batch UI state must expose the current track percentage",
+            controller.contains("val trackPercent: Int = 0") &&
+                controller.contains("KEY_PROGRESS_TRACK_PERCENT"))
+        assertTrue("The worker must publish current-track and overall batch percentages independently",
+            worker.contains("KEY_PROGRESS_TRACK_PERCENT to trackPercent") &&
+                worker.contains("KEY_PROGRESS_PERCENT to percent"))
+        assertTrue("Settings must display current-track progress separately from overall batch progress",
+            settings.contains("batchState.trackPercent") &&
+                settings.contains("Aktueller Track") &&
+                settings.contains("Gesamtfortschritt"))
+    }
+
     private fun projectRoot(): File {
         var current = File(System.getProperty("user.dir")).canonicalFile
         while (!File(current, "settings.gradle.kts").isFile && current.parentFile != null) {
