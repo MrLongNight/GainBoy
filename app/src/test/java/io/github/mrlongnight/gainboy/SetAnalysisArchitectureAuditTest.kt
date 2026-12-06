@@ -53,10 +53,15 @@ class SetAnalysisArchitectureAuditTest {
             worker.contains("catch (cancelled: CancellationException)"))
         assertTrue("Corrupt/unsupported media exceptions must be contained per track",
             worker.contains("catch (failure: Exception)"))
-        assertTrue("Failed source URIs must use the verified Room cache and preserve a persistent marker",
+        val cache = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisCacheRepository.kt").readText()
+        val reporter = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisLogReporter.kt").readText()
+        assertTrue("Failed source URIs must be written to the Room cache and reported as persisted",
             worker.contains("AnalysisFailureStore.markNotAnalyzable") &&
                 worker.contains("cache.saveFailure(item.track.uri, item.fingerprint, reason)") &&
-                worker.contains("kind = \"failure\""))
+                worker.contains("SetAnalysisLogReporter.cachePersisted(applicationContext, item.track.uri, \"batch\", \"failure\")") &&
+                cache.contains("suspend fun saveFailure") &&
+                cache.contains("persistAndVerify(") &&
+                reporter.contains("\" kind=\" + kind.safeField()"))
         assertTrue("Every successful track result must pass a verified Room write before it is counted",
             worker.contains("cache.saveLoudness(item.track.uri, item.fingerprint, result)") &&
                 worker.contains("kind = \"loudness\""))

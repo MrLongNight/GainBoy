@@ -18,7 +18,7 @@ GainBoy normalisiert unterschiedlich laute DJ-Sets anhand vollständiger Set-Ana
 
 | Task | Commit | CI-Run | Status | Nacharbeit |
 |---|---|---|---|---|
-| Worker-Deklarationen im Architekturtest | `88b46ed` | [47609306714](https://github.com/MrLongNight/GainBoy/actions/runs/47609306714), [47609664853](https://github.com/MrLongNight/GainBoy/actions/runs/47609664853), [47623244886](https://github.com/MrLongNight/GainBoy/actions/runs/47623244886) | failure | Runs 567/568: `worker` fehlte in `analyzerDiagnosticsAreRuntimeOnlyAndNotPartOfTheRoomSchema`. Run 569: vorherige Ergänzung erzeugte eine doppelte Deklaration in `roomCachesWaveformAndLoudnessOnlyForMatchingMediaStoreFingerprints` (Zeilen 93/96) und ließ die Referenz bei Zeile 153 offen. Korrektur: Duplikat entfernt und Variable im richtigen Test lokal deklariert; erneute CI-Verifikation ausstehend. |
+| Fehler-Marker-Architekturtest | `5fd5ccf` | [47675026262](https://github.com/MrLongNight/GainBoy/actions/runs/47675026262) | failure | Run 570: 207 Tests, ein Architekturtest rot. Er verlangte fälschlich `kind = "failure"` im Worker. Tatsächlicher Pfad: `cache.saveFailure(...)` mit Room-Read-back-Verifikation und `cachePersisted(..., "failure")`. Test prüft nun diesen vollständigen Persistenz-/Reporting-Pfad statt eines nicht vorhandenen Worker-Literals. |
 
 ## Verbindliche Entscheidungen
 
