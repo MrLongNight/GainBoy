@@ -36,17 +36,14 @@ class SetAnalysisWorker(
         }
 
         SetAnalysisLogReporter.analysisStarted(applicationContext, uri, source = "single")
-        var cache: AudioAnalysisCacheRepository? = null
         var sourceFingerprint: AudioSourceFingerprint? = null
+        val cache = try {
+            AudioAnalysisCacheRepository(applicationContext)
+        } catch (failure: Exception) {
+            SetAnalysisLogReporter.cacheFailure(applicationContext, uri, "single", "initialize", failure)
+            return Result.retry()
+        }
         return try {
-            cache = try {
-                AudioAnalysisCacheRepository(applicationContext)
-            } catch (failure: Exception) {
-                SetAnalysisLogReporter.cacheFailure(
-                    applicationContext, uri, source = "single", phase = "initialize", failure = failure
-                )
-                null
-            }
             val initialFingerprint = try {
                 MediaStoreAudioFingerprintReader.read(applicationContext, uri)
             } catch (failure: Exception) {
@@ -54,6 +51,10 @@ class SetAnalysisWorker(
                     applicationContext, uri, source = "single", phase = "read_source_fingerprint", failure = failure
                 )
                 null
+            }
+            if (initialFingerprint == null) {
+                SetAnalysisLogReporter.analysisSkipped(applicationContext, uri, "single", "source_fingerprint_unavailable")
+                return Result.retry()
             }
             sourceFingerprint = initialFingerprint
             val dspSettings = SetAnalysisLogReporter.readDspSettings(applicationContext)
@@ -86,33 +87,26 @@ class SetAnalysisWorker(
                 )
                 null
             }
-            if (initialFingerprint != null && currentFingerprint == initialFingerprint) {
-                try {
-                    cache?.saveLoudness(uri, initialFingerprint, result)
-                } catch (failure: Exception) {
-                    if (failure is CancellationException) throw failure
-                    SetAnalysisLogReporter.cacheFailure(
-                        applicationContext, uri, source = "single", phase = "save_loudness", failure = failure
-                    )
-                }
-                try {
-                    AnalysisFailureStore.clear(applicationContext, uri)
-                } catch (failure: Exception) {
-                    SetAnalysisLogReporter.cacheFailure(
-                        applicationContext, uri, source = "single", phase = "clear_failure_marker", failure = failure
-                    )
-                }
-            } else {
-                SetAnalysisLogReporter.analysisSkipped(
-                    applicationContext,
-                    uri,
-                    source = "single",
-                    reason = if (sourceFingerprint == null) "source_fingerprint_unavailable" else "source_fingerprint_changed"
+            if (currentFingerprint != initialFingerprint) {
+                SetAnalysisLogReporter.analysisSkipped(applicationContext, uri, "single", "source_fingerprint_changed")
+                return Result.retry()
+            }
+            try {
+                cache.saveLoudness(uri, initialFingerprint, result)
+            } catch (failure: Exception) {
+                if (failure is CancellationException) throw failure
+                SetAnalysisLogReporter.cacheFailure(applicationContext, uri, "single", "save_loudness", failure)
+                return Result.retry()
+            }
+            SetAnalysisLogReporter.cachePersisted(applicationContext, uri, "single", "loudness")
+            try {
+                AnalysisFailureStore.clear(applicationContext, uri)
+            } catch (failure: Exception) {
+                SetAnalysisLogReporter.cacheFailure(
+                    applicationContext, uri, source = "single", phase = "clear_failure_marker", failure = failure
                 )
             }
-            SetAnalysisLogReporter.analysisSucceeded(
-                applicationContext, uri, result, dspSettings, source = "single"
-            )
+            SetAnalysisLogReporter.analysisSucceeded(applicationContext, uri, result, dspSettings, "single")
             Result.success(
                 workDataOf(
                     KEY_ANALYZABLE to true,
@@ -157,14 +151,14 @@ class SetAnalysisWorker(
                 }
                 if (currentFingerprint == knownFingerprint) {
                     try {
-                        cache?.saveFailure(uri, knownFingerprint, reason)
+                        cache.saveFailure(uri, knownFingerprint, reason)
                     } catch (cacheFailure: Exception) {
                         if (cacheFailure is CancellationException) throw cacheFailure
-                        SetAnalysisLogReporter.cacheFailure(
-                            applicationContext, uri, source = "single", phase = "save_failure", failure = cacheFailure
-                        )
+                        SetAnalysisLogReporter.cacheFailure(applicationContext, uri, "single", "save_failure", cacheFailure)
+                        return Result.retry()
                     }
-                }
+                    SetAnalysisLogReporter.cachePersisted(applicationContext, uri, "single", "failure")
+                } else return Result.retry()
             }
             Result.success(workDataOf(KEY_ANALYZABLE to false, KEY_STATUS to reason))
         }

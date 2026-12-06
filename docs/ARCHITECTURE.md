@@ -152,7 +152,9 @@ GainBoy trennt zwei Metering-Pfade, damit hochfrequente Audio-Telemetrie nicht d
 - `SetAudioAnalyzer` dekodiert die vollständige Audiodatei nacheinander mit `MediaExtractor` und bei Bedarf `MediaCodec`; dekodiertes PCM wird nicht als vollständiger Track im Speicher gehalten.
 - Der Analyzer liefert integrierte Lautheit, maximalen Peak, Dauer, Sample-Anzahl und Anwendbarkeit.
 - `MediaStoreAudioFingerprintReader` schützt Cache-Lese- und Schreibvorgänge vor veralteten Ergebnissen nach Änderungen an Quelldateien.
-- `AudioAnalysisCacheRepository` kapselt Room-Zugriffe für Waveform-Peaks und Loudness-Messwerte.
+- `AudioAnalysisCacheRepository` kapselt Room-Zugriffe für Waveform-Peaks und Loudness-Messwerte. Loudness-Schreibvorgänge werden direkt nach dem Insert per Room-Lesezugriff auf vollständige Gleichheit geprüft.
+- Batch-Analyse startet keine Dekodierung, wenn Room-Initialisierung oder Cache-Lesezugriffe fehlschlagen. Ein nicht verifizierter Loudness-Schreibvorgang bricht den Batch ab; der Track wird nicht als erfolgreich gezählt.
+- `analysis=cache_persisted` wird ausschließlich nach erfolgreichem Read-back protokolliert. Der Gerätestart nach Prozess-/App-Neustart muss zusätzlich einen passenden Cache-Hit nachweisen.
 - `PendingAnalysisPolicy` enthält plattformunabhängige Regeln für ausstehende Analysen.
 - Fehlerstatus besitzen zusätzlich einen persistenten Marker-Fallback; ein nicht analysierbares Audioformat darf Playback nicht blockieren.
 
@@ -175,7 +177,8 @@ Es werden keine vollständigen PCM-Dateien oder Audio-Rohdaten als Analyse-Cache
 - Der Analyse-Lebenszyklus protokolliert WorkManager-Enqueue, Wartezeit auf die Bibliothek, geladene Einstellungen und Bibliotheksgröße, Batch-Start, Scan-Zahlen (Bibliothek, versteckt, zu kurz, eligible/fingerprinted, fehlende Fingerprints, Cache-Einträge und ausstehende Sets), Start pro Set, Erfolg, Skip-Grund, Abbruch, Batch-Endstatus und Laufzeit. Fehler beim Fingerprint- und Cache-Scan werden pro URI-Hash erfasst; Preference-Fehler nennen ihre Phase.
 - Cache-Lookups beim Trackwechsel unterscheiden Cache-Hit, fehlenden Eintrag, fehlenden/geänderten Quell-Fingerprint, nicht analysierbares Medium, fehlendes Cache-Ergebnis und nicht anwendbare Lautheitsanalyse.
 - Beide WorkManager-Analysepfade protokollieren vollständige Analyse-Diagnostik, auch wenn optionale Timing-Diagnostik fehlt. Cache-/Persistenzfehler und Analysefehler enthalten Fehlerklasse, Cause-Chain und einen begrenzten Stack-Ausschnitt; URI-Werte werden nur als Schema plus Hash protokolliert.
-- Fällt die Room-Cache-Initialisierung des Batch-Workers aus, wird der Fehler protokolliert und die Analyse ohne Cache-Persistenz fortgesetzt; einzelne Cache-Lese-/Schreibfehler brechen ebenfalls nicht den Decoder-Lauf ab.
+- Room-Loudness-Schreibvorgänge werden vor `analysis=success` per Read-back verifiziert und anschließend als `analysis=cache_persisted` protokolliert. Ein Cache-Schreibfehler beendet den Batch statt unbemerkt weitere Tracks ohne Persistenz zu analysieren.
+- Fällt die Room-Cache-Initialisierung oder ein Cache-Lese-/Schreibzugriff im Batch-Worker aus, wird der Fehler protokolliert und der Batch mit `Result.failure()` beendet. Es wird nicht ohne verwendbaren Cache weiter dekodiert.
 - Export- und Clipboard-Anforderung, erfolgreicher Clipboard-Kopiervorgang und Fehler der beiden UI-Aktionen werden ebenfalls protokolliert. Die Kopie enthält ausschließlich die aneinandergehängten Logdatei-Inhalte, keine Dateinamen oder künstlichen Trenner.
 - Der Reporter nutzt ausschließlich `PipelineLog.record()` außerhalb des Audio-Threads. Der Analyzer selbst schreibt keine Logs. Fehler beim Erzeugen oder Einreihen eines Log-Eintrags werden zusätzlich in Logcat gemeldet.
 - Wiedergabe-Trackwechsel, Playing-/Playback-State-Übergänge, Player-Fehler sowie Trim/Pre-Gain/Gain-Grenze werden protokolliert. Limiter-Samples erscheinen höchstens einmal pro Sekunde und nur bei einer gemessenen Reduktion ab 0,1 dB; wiederholte Nullmessungen erzeugen kein Lograuschen. Kein Log-Aufruf erfolgt aus DSP-/Audio-Callbacks.

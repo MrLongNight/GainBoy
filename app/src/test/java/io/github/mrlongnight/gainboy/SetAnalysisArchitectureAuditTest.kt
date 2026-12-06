@@ -53,11 +53,13 @@ class SetAnalysisArchitectureAuditTest {
             worker.contains("catch (cancelled: CancellationException)"))
         assertTrue("Corrupt/unsupported media exceptions must be contained per track",
             worker.contains("catch (failure: Exception)"))
-        assertTrue("Failed source URIs must always have a persistent marker and use Room cache when available",
+        assertTrue("Failed source URIs must use the verified Room cache and preserve a persistent marker",
             worker.contains("AnalysisFailureStore.markNotAnalyzable") &&
-                worker.contains("cache?.saveFailure(item.track.uri, item.fingerprint, reason)"))
-        assertTrue("Every successful track result is written to Room immediately when the cache is available",
-            worker.contains("cache?.saveLoudness(item.track.uri, item.fingerprint, result)"))
+                worker.contains("cache.saveFailure(item.track.uri, item.fingerprint, reason)") &&
+                worker.contains("kind = \"failure\""))
+        assertTrue("Every successful track result must pass a verified Room write before it is counted",
+            worker.contains("cache.saveLoudness(item.track.uri, item.fingerprint, result)") &&
+                worker.contains("kind = \"loudness\""))
         assertTrue("Normal startup scans preserve active work while forced settings scans replace it",
             batchWork.contains("ExistingWorkPolicy.KEEP") &&
                 batchWork.contains("ExistingWorkPolicy.REPLACE") &&
@@ -106,21 +108,23 @@ class SetAnalysisArchitectureAuditTest {
             database.contains("version = 3") &&
                 database.contains(".fallbackToDestructiveMigration()") &&
                 !database.contains("addMigrations("))
-        assertTrue("Batch worker must attempt each raw loudness and failure cache write when Room is available",
-            worker.contains("cache?.saveLoudness(item.track.uri, item.fingerprint, result)") &&
-                worker.contains("cache?.saveFailure(item.track.uri, item.fingerprint, reason)"))
+        assertTrue("Batch worker must fail closed when Room cache initialization or reads fail",
+            worker.contains("return Result.failure()") &&
+                worker.contains("cache.loudnessEntry(track.uri)"))
+        assertTrue("Cache writes must be read back and compared before the worker counts them",
+            cache.contains("dao.putLoudness(entry)") &&
+                cache.contains("dao.getLoudness(entry.uri) == entry"))
         assertTrue("Analysis controller must return only a fingerprint-matched Room cache result",
             controller.contains("audioCache.loudnessEntry(uri)") &&
                 controller.contains("audioCache.resultFrom(cachedEntry)") &&
                 !controller.contains("enqueueUniqueWork"))
-        assertTrue("A broken Room database must not abort waveform or worker analysis",
+        assertTrue("A broken Room database may fall back for waveform but must stop batch analysis",
             waveform.contains("AudioAnalysisCacheRepository(context)") &&
                 waveform.contains("catch (_: Exception)") &&
                 worker.contains("AudioAnalysisCacheRepository(applicationContext)") &&
-                worker.contains("SetAnalysisLogReporter.batchFailure(applicationContext, \"initialize_cache\"") &&
-                worker.contains("cache?.loudnessEntry(track.uri)") &&
-                worker.contains("cache?.saveLoudness(item.track.uri, item.fingerprint, result)") &&
-                worker.contains("cache?.saveFailure(item.track.uri, item.fingerprint, reason)"))
+                worker.contains("initialize_cache") &&
+                worker.contains("cache.loudnessEntry(track.uri)") &&
+                worker.contains("return Result.failure()"))
         assertTrue("Analysis controller must construct Room lazily inside its guarded request",
             controller.contains("private val audioCache by lazy"))
         assertTrue("Both analysis paths must read the source fingerprint",
@@ -143,6 +147,9 @@ class SetAnalysisArchitectureAuditTest {
             cache.contains("integratedLufs = result.integratedLufs") &&
                 cache.contains("maxPeakDbfs = result.maxPeakDbfs") &&
                 !cache.contains("diagnostics"))
+        assertTrue("Successful writes read the exact LoudnessCacheEntity back from Room",
+            cache.contains("dao.getLoudness(entry.uri) == entry") &&
+                worker.contains("SetAnalysisLogReporter.cachePersisted"))
     }
 
     @Test
@@ -180,6 +187,8 @@ class SetAnalysisArchitectureAuditTest {
         assertTrue("Failure records preserve exception type, cause and stack context",
             reporter.contains("PipelineLog.formatFailure(failure)") &&
                 reporter.contains("analysis=failure"))
+        assertTrue("Verified Room writes have an explicit pipeline event",
+            reporter.contains("analysis=cache_persisted"))
         assertTrue("Batch logs its queue, scan, per-track and terminal states",
             batchWorker.contains("batchEvent(applicationContext, \"started\"") &&
                 batchWorker.contains("\"scan_complete\"") &&

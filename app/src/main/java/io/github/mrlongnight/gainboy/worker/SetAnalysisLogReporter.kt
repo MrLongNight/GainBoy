@@ -171,6 +171,12 @@ internal object SetAnalysisLogReporter {
         )
     }
 
+    fun cachePersisted(context: Context, uri: Uri, source: String, kind: String) {
+        log(context, "analysis=cache_persisted source=" + source.safeField() +
+            " kind=" + kind.safeField() + " uriScheme=" + (uri.scheme ?: "unknown") +
+            " uriHash=" + uriHash(uri))
+    }
+
     fun analysisSucceeded(
         context: Context,
         uri: Uri,

@@ -18,8 +18,7 @@ GainBoy normalisiert unterschiedlich laute DJ-Sets anhand vollständiger Set-Ana
 
 | Task | Commit | CI-Run | Status | Nacharbeit |
 |---|---|---|---|---|
-| Fortschrittsanzeige `trackPercent` | `e13088f` | [47602555160](https://github.com/MrLongNight/GainBoy/actions/runs/47602555160) | in_progress | Regressionstest für die Weitergabe ergänzt |
-| PCM16-Unterprofilierung | `6804fb5` | [47602960938](https://github.com/MrLongNight/GainBoy/actions/runs/47602960938) | in_progress | Kurze Geräteprüfung mit den neuen Profilfeldern ausstehend |
+| Keine offenen CI-Läufe | – | – | – | Vorherige Läufe 563–566 abgeschlossen; Lauf 566 SUCCESS |
 
 ## Verbindliche Entscheidungen
 
@@ -40,6 +39,8 @@ GainBoy normalisiert unterschiedlich laute DJ-Sets anhand vollständiger Set-Ana
 - [x] PCM16-Hot-Path: Decoder-ByteBuffer direkt mit derselben Float-Quantisierung akkumulieren, ohne Zwischen-`FloatArray`; Modulo-Prüfung pro Audio-Frame durch inkrementellen Block-Schwellwert ersetzen. Parität zu Float-Referenz und Fenstergrenzen durch JVM-Tests absichern.
 - [x] ✋ **Kurzvalidierung am Gerät (Build 560):** dieselbe Datei in zwei kurzen Läufen geprüft. Der erste Lauf lag bei 7,10×, der zweite stabil bei 6,27–6,33×; Build 556 zeigte zuvor 7,47× im ersten und etwa 6,1× in frühen Messpunkten. `accumulationMs` blieb bei etwa 50–52 % der Laufzeit. Ergebnis: kein belastbarer Performance-Gewinn durch den PCM16-Hot-Path; weitere Optimierungen erst nach interner Profilierung.
 - [ ] ✋ **PCM16-Unterprofilierung am Gerät:** 20–30 Sekunden messen und `pcmProfiledFrames`, `pcmFilterSampledUs` sowie `pcmEnergySampledUs` vergleichen. Nur den nachweislich dominanten Teil optimieren.
+- [x] Room-Loudness-Schreibvorgänge nach jedem Insert per Read-back verifizieren; Batch bei Cache-Initialisierungs-, Lese- oder Schreibfehlern abbrechen, statt ohne Persistenz weiterzulaufen.
+- [ ] ✋ **Cache-Persistenz nach Neustart:** Einen Track erfolgreich analysieren, App-Prozess vollständig beenden und neu starten; der erneute Scan muss für diesen Track `cacheMatched=1` und `cacheFingerprintMismatch=0` erkennen. Erst dieser Gerätetest bestätigt Persistenz über einen Prozessneustart.
 - Datenquellen-Wechsel und asynchroner MediaCodec sind derzeit nicht freigegeben: nur nach Messlauf 2 bei belegtem Extractor-/Decoder-Engpass neu bewerten.
 
 ## Phase 4 — Gain-Pipeline

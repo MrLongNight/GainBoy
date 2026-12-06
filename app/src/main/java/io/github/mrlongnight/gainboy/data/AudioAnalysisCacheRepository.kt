@@ -49,7 +49,7 @@ internal class AudioAnalysisCacheRepository(context: Context) {
     }
 
     suspend fun saveLoudness(uri: Uri, fingerprint: AudioSourceFingerprint, result: SetAnalysisResult) {
-        dao.putLoudness(
+        persistAndVerify(
             LoudnessCacheEntity(
                 uri = uri.toString(),
                 sourceFingerprint = fingerprint.cacheKey(),
@@ -66,7 +66,7 @@ internal class AudioAnalysisCacheRepository(context: Context) {
     }
 
     suspend fun saveFailure(uri: Uri, fingerprint: AudioSourceFingerprint, reason: String) {
-        dao.putLoudness(
+        persistAndVerify(
             LoudnessCacheEntity(
                 uri = uri.toString(),
                 sourceFingerprint = fingerprint.cacheKey(),
@@ -80,6 +80,13 @@ internal class AudioAnalysisCacheRepository(context: Context) {
                 updatedAtMillis = System.currentTimeMillis()
             )
         )
+    }
+
+    private suspend fun persistAndVerify(entry: LoudnessCacheEntity) {
+        dao.putLoudness(entry)
+        check(dao.getLoudness(entry.uri) == entry) {
+            "Room loudness cache read-back verification failed"
+        }
     }
 
     fun resultFrom(entry: LoudnessCacheEntity): SetAnalysisResult? {
