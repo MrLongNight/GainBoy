@@ -93,7 +93,6 @@ class SetAnalysisArchitectureAuditTest {
         val worker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWorker.kt").readText()
         val controller = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/ui/state/SetAnalysisController.kt").readText()
         val cache = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisCacheRepository.kt").readText()
-        val worker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWorker.kt").readText()
         val entity = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisEntities.kt").readText()
         val database = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisDatabase.kt").readText()
 
@@ -139,6 +138,7 @@ class SetAnalysisArchitectureAuditTest {
         val result = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/dsp/SetAnalysisResult.kt").readText()
         val entity = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisEntities.kt").readText()
         val cache = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/data/AudioAnalysisCacheRepository.kt").readText()
+        val worker = File(root, "app/src/main/java/io/github/mrlongnight/gainboy/worker/SetAnalysisBatchWorker.kt").readText()
 
         assertTrue("Analysis diagnostics are attached to the runtime result with a default",
             result.contains("val diagnostics: SetAnalysisDiagnostics? = null"))

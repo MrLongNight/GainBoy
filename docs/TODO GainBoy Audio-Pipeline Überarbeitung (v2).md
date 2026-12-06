@@ -18,7 +18,7 @@ GainBoy normalisiert unterschiedlich laute DJ-Sets anhand vollständiger Set-Ana
 
 | Task | Commit | CI-Run | Status | Nacharbeit |
 |---|---|---|---|---|
-| Unit-Test-Kompilierung: fehlende Worker-Variable | `456f946` | [47609306714](https://github.com/MrLongNight/GainBoy/actions/runs/47609306714), [47609664853](https://github.com/MrLongNight/GainBoy/actions/runs/47609664853) | failure | Beide Runs scheitern in `SetAnalysisArchitectureAuditTest.kt:152` an nicht deklarierter Variable `worker`; Build und Lint erfolgreich. Deklaration im Test ergänzen und CI erneut ausführen. |
+| Worker-Deklarationen im Architekturtest | `88b46ed` | [47609306714](https://github.com/MrLongNight/GainBoy/actions/runs/47609306714), [47609664853](https://github.com/MrLongNight/GainBoy/actions/runs/47609664853), [47623244886](https://github.com/MrLongNight/GainBoy/actions/runs/47623244886) | failure | Runs 567/568: `worker` fehlte in `analyzerDiagnosticsAreRuntimeOnlyAndNotPartOfTheRoomSchema`. Run 569: vorherige Ergänzung erzeugte eine doppelte Deklaration in `roomCachesWaveformAndLoudnessOnlyForMatchingMediaStoreFingerprints` (Zeilen 93/96) und ließ die Referenz bei Zeile 153 offen. Korrektur: Duplikat entfernt und Variable im richtigen Test lokal deklariert; erneute CI-Verifikation ausstehend. |
 
 ## Verbindliche Entscheidungen
 
