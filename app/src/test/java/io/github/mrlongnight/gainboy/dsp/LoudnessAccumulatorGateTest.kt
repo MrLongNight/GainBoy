@@ -153,6 +153,43 @@ class LoudnessAccumulatorGateTest {
         )
     }
 
+
+    @Test
+    fun directPcm16AccumulationMatchesFloatConversionAcrossOddChunkBoundaries() {
+        val sampleCount = 17_039
+        val pcm = ByteBuffer.allocate(sampleCount * 2).order(ByteOrder.LITTLE_ENDIAN)
+        repeat(sampleCount) { index -> pcm.putShort((index * 7_919).toShort()) }
+        val bytes = pcm.array()
+        val chunkSizes = intArrayOf(1, 257, 1_024, 3, 4_095)
+
+        for (channels in 1..3) {
+            val convertedPath = LoudnessAccumulator(8_000, channels)
+            val directPath = LoudnessAccumulator(8_000, channels)
+            var offset = 0
+            var chunkIndex = 0
+            while (offset < sampleCount) {
+                val count = minOf(chunkSizes[chunkIndex % chunkSizes.size], sampleCount - offset)
+                val slice = ByteBuffer.wrap(bytes, offset * 2, count * 2)
+                    .slice()
+                    .order(ByteOrder.LITTLE_ENDIAN)
+
+                val convertedBuffer = slice.duplicate()
+                val floats = FloatArray(count)
+                val convertedCount = PcmSampleConverter.convert(
+                    convertedBuffer, PcmSampleEncoding.PCM_16_BIT, floats
+                )
+                convertedPath.addInterleaved(floats, convertedCount)
+                directPath.addInterleavedPcm16(slice.duplicate())
+
+                offset += count
+                chunkIndex++
+            }
+
+            assertEquals("PCM16 direct path, channel count $channels",
+                convertedPath.result(), directPath.result())
+        }
+    }
+
     private fun convertPcm(buffer: ByteBuffer, encoding: PcmSampleEncoding): FloatArray {
         val samples = FloatArray(PcmSampleConverter.sampleCount(buffer, encoding))
         val count = PcmSampleConverter.convert(buffer, encoding, samples)
