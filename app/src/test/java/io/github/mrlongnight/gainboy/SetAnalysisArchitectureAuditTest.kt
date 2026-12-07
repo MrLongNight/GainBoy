@@ -62,9 +62,21 @@ class SetAnalysisArchitectureAuditTest {
                 cache.contains("suspend fun saveFailure") &&
                 cache.contains("persistAndVerify(") &&
                 reporter.contains("\" kind=\" + kind.safeField()"))
-        assertTrue("Every successful track result must pass a verified Room write before it is counted",
-            worker.contains("cache.saveLoudness(item.track.uri, item.fingerprint, result)") &&
-                worker.contains("kind = \"loudness\""))
+        val saveLoudness = cache.substringAfter("suspend fun saveLoudness").substringBefore("suspend fun saveFailure")
+        val persistAndVerify = cache.substringAfter("private suspend fun persistAndVerify").substringBefore("fun resultFrom")
+        val loudnessWriteIndex = worker.indexOf("cache.saveLoudness(item.track.uri, item.fingerprint, result)")
+        val loudnessPersistedIndex = worker.indexOf(
+            "SetAnalysisLogReporter.cachePersisted(applicationContext, item.track.uri, \"batch\", \"loudness\")"
+        )
+        val succeededIndex = worker.indexOf("succeeded++", loudnessPersistedIndex)
+        assertTrue("Every successful track result must be persisted and read back before it is counted",
+            loudnessWriteIndex >= 0 &&
+                loudnessPersistedIndex > loudnessWriteIndex &&
+                succeededIndex > loudnessPersistedIndex &&
+                saveLoudness.contains("persistAndVerify(") &&
+                persistAndVerify.contains("dao.putLoudness(entry)") &&
+                persistAndVerify.contains("dao.getLoudness(entry.uri) == entry") &&
+                reporter.contains("\\" kind=\\" + kind.safeField()"))
         assertTrue("Normal startup scans preserve active work while forced settings scans replace it",
             batchWork.contains("ExistingWorkPolicy.KEEP") &&
                 batchWork.contains("ExistingWorkPolicy.REPLACE") &&

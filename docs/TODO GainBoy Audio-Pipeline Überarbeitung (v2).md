@@ -18,7 +18,7 @@ GainBoy normalisiert unterschiedlich laute DJ-Sets anhand vollständiger Set-Ana
 
 | Task | Commit | CI-Run | Status | Nacharbeit |
 |---|---|---|---|---|
-| Fehler-Marker-Architekturtest | `5fd5ccf` | [47675026262](https://github.com/MrLongNight/GainBoy/actions/runs/47675026262) | failure | Run 570: 207 Tests, ein Architekturtest rot. Er verlangte fälschlich `kind = "failure"` im Worker. Tatsächlicher Pfad: `cache.saveFailure(...)` mit Room-Read-back-Verifikation und `cachePersisted(..., "failure")`. Test prüft nun diesen vollständigen Persistenz-/Reporting-Pfad statt eines nicht vorhandenen Worker-Literals. |
+| Erfolgreiche Room-Loudness-Persistenz im Architekturtest | `461d985` | [47688604648](https://github.com/MrLongNight/GainBoy/actions/runs/47688604648) | failure | Run 571: 207 Tests, ein Architekturtest rot. Er erwartete fälschlich `kind = "loudness"` als benanntes Literal im Worker. Tatsächlich ruft der Worker `saveLoudness(...)` auf, prüft den Read-back in `persistAndVerify(...)` und meldet anschließend `cachePersisted(..., "loudness")`. Run 570s Fehler-Marker-Prüfung wurde mit `461d985` korrigiert; dieser neue Audit-Fehler wird auf den echten Schreib-/Read-back-/Zählpfad umgestellt. |
 
 ## Verbindliche Entscheidungen
 
