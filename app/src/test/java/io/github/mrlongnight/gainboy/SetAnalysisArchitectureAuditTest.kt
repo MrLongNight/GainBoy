@@ -61,7 +61,7 @@ class SetAnalysisArchitectureAuditTest {
                 worker.contains("SetAnalysisLogReporter.cachePersisted(applicationContext, item.track.uri, \"batch\", \"failure\")") &&
                 cache.contains("suspend fun saveFailure") &&
                 cache.contains("persistAndVerify(") &&
-                reporter.contains("\" kind=\" + kind.safeField()"))
+                reporter.contains(" kind=\" + kind.safeField()"))
         val saveLoudness = cache.substringAfter("suspend fun saveLoudness").substringBefore("suspend fun saveFailure")
         val persistAndVerify = cache.substringAfter("private suspend fun persistAndVerify").substringBefore("fun resultFrom")
         val loudnessWriteIndex = worker.indexOf("cache.saveLoudness(item.track.uri, item.fingerprint, result)")
@@ -76,7 +76,7 @@ class SetAnalysisArchitectureAuditTest {
                 saveLoudness.contains("persistAndVerify(") &&
                 persistAndVerify.contains("dao.putLoudness(entry)") &&
                 persistAndVerify.contains("dao.getLoudness(entry.uri) == entry") &&
-                reporter.contains("\\" kind=\\" + kind.safeField()"))
+                reporter.contains("\" kind=\" + kind.safeField()"))
         assertTrue("Normal startup scans preserve active work while forced settings scans replace it",
             batchWork.contains("ExistingWorkPolicy.KEEP") &&
                 batchWork.contains("ExistingWorkPolicy.REPLACE") &&
