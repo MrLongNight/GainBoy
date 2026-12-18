@@ -134,6 +134,7 @@ Tests mirror the source package structure. Die folgenden Testdateien bilden die 
 - `app/src/test/java/io/github/mrlongnight/gainboy/GainBoyArchitectureAuditTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/ReleaseArchitectureAuditTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/SetAnalysisArchitectureAuditTest.kt`
+- `app/src/test/java/io/github/mrlongnight/gainboy/SetAnalysisUiArchitectureAuditTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/StereoRmsEventArchitectureTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/AudioSourceFingerprintTest.kt`
 - `app/src/test/java/io/github/mrlongnight/gainboy/data/AudioWaveformWindowPlannerTest.kt`
