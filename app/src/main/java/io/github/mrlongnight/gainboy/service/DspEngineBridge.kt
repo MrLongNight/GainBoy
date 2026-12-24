@@ -15,8 +15,27 @@ object DspEngineBridge {
     private val active = AtomicBoolean(false)
     private val chain = AtomicReference<DspChain?>(null)
 
+    /** Set by the playback service. While non-null it overrides any trim sent by the UI. */
+    private var serviceTrimDb: Float? = null
+
     @Synchronized
     fun setSettings(value: DspSettings) {
+        val trim = serviceTrimDb
+        publish(if (trim == null) value else value.copy(automaticTrimDb = trim))
+    }
+
+    @Synchronized
+    internal fun setTrackTrimDb(trimDb: Float) {
+        serviceTrimDb = trimDb
+        publish(settings.get().copy(automaticTrimDb = trimDb))
+    }
+
+    @Synchronized
+    internal fun clearTrackTrim() {
+        serviceTrimDb = null
+    }
+
+    private fun publish(value: DspSettings) {
         val frozen = value.freezeForHandoff()
         settings.set(frozen)
         chain.get()?.updateSettings(frozen)

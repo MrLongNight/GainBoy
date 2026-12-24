@@ -156,8 +156,9 @@ internal data class AutomaticTrimState(
             analysis.integratedLufs,
             analysis.maxPeakDbfs,
             settings.targetLufs,
-            settings.limiter.ceilingDbtp,
-            settings.allowedLimiterGrDb,
+            // Without the limiter nothing catches peaks: stay below full scale.
+            if (settings.limiter.enabled) settings.limiter.ceilingDbtp else 0f,
+            if (settings.limiter.enabled) settings.allowedLimiterGrDb else 0f,
             preGainDb = GainPolicy.PRE_GAIN_DB
         )
         return apply(uri, trimDb)
