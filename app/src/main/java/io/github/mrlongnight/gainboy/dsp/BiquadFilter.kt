@@ -1,37 +1,27 @@
 package io.github.mrlongnight.gainboy.dsp
 
-import android.annotation.SuppressLint
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.tan
 
-/** Streaming K-weighting biquad section with portable and API-33+ fused arithmetic paths. */
+/** Streaming K-weighting biquad section. */
 internal class BiquadFilter private constructor(
     private val b0: Double,
     private val b1: Double,
     private val b2: Double,
     private val a1: Double,
     private val a2: Double,
-    private val useFusedMultiplyAdd: Boolean
+    // Math.fma is not used: without a hardware intrinsic it is far too slow for a per-sample loop.
+    @Suppress("UNUSED_PARAMETER") useFusedMultiplyAdd: Boolean
 ) {
     private var state1 = 0.0
     private var state2 = 0.0
 
-    @SuppressLint("NewApi")
     fun process(input: Double): Double {
-        val output: Double
-        val nextState1: Double
-        val nextState2: Double
-        if (useFusedMultiplyAdd) {
-            output = Math.fma(b0, input, state1)
-            nextState1 = Math.fma(-a1, output, Math.fma(b1, input, state2))
-            nextState2 = Math.fma(-a2, output, b2 * input)
-        } else {
-            output = b0 * input + state1
-            nextState1 = b1 * input - a1 * output + state2
-            nextState2 = b2 * input - a2 * output
-        }
+        val output = b0 * input + state1
+        val nextState1 = b1 * input - a1 * output + state2
+        val nextState2 = b2 * input - a2 * output
         state1 = if (abs(nextState1) < DENORMAL_LIMIT) 0.0 else nextState1
         state2 = if (abs(nextState2) < DENORMAL_LIMIT) 0.0 else nextState2
         if (output.isFinite()) return output
