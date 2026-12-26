@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
@@ -35,6 +36,11 @@ class SetAnalysisBatchWorker(
         val batchStartedAtMs = SystemClock.elapsedRealtime()
         val forceReanalysis = inputData.getBoolean(KEY_FORCE_REANALYSIS, false)
         SetAnalysisLogReporter.batchEvent(applicationContext, "started", "workId=" + id + " forceReanalysis=" + forceReanalysis)
+        // Keeps the CPU awake while the screen is off.
+        val wakeLock = (applicationContext.getSystemService(Context.POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)
+        wakeLock.setReferenceCounted(false)
+        wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS)
         return try {
             runBatch(forceReanalysis, batchStartedAtMs)
         } catch (cancelled: CancellationException) {
@@ -44,6 +50,8 @@ class SetAnalysisBatchWorker(
         } catch (failure: Exception) {
             SetAnalysisLogReporter.batchFailure(applicationContext, "batch_execution", id.toString(), failure)
             Result.failure()
+        } finally {
+            if (wakeLock.isHeld) wakeLock.release()
         }
     }
     private suspend fun runBatch(forceReanalysis: Boolean, batchStartedAtMs: Long): Result {
@@ -386,5 +394,7 @@ class SetAnalysisBatchWorker(
         private const val NOTIFICATION_CHANNEL_ID = "set-analysis"
         private const val NOTIFICATION_ID = 2_104
         private const val MAX_FAILURE_MESSAGE_LENGTH = 256
+        private const val WAKE_LOCK_TAG = "GainBoy:SetAnalysis"
+        private const val WAKE_LOCK_TIMEOUT_MS = 12L * 60L * 60L * 1_000L
     }
 }

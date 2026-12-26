@@ -22,18 +22,11 @@ import io.github.mrlongnight.gainboy.ui.controls.TactileChip
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
 import io.github.mrlongnight.gainboy.ui.theme.GainBoyColors
 import io.github.mrlongnight.gainboy.ui.visualizer.OutputMeters
-import io.github.mrlongnight.gainboy.ui.visualizer.SpectrumVisualizer
 
-private enum class VisualizerMode { SPEC, OUT }
-
+/** Output meter in the settings. The spectrum is shown in the player only. */
 @Composable
-private fun VisualizerCard(
-    viewModel: PlayerViewModel,
-    mode: VisualizerMode,
-    expanded: Boolean,
-    onModeChange: (VisualizerMode) -> Unit,
-    onExpandedChange: (Boolean) -> Unit
-) {
+fun LiveVisualizerHeader(viewModel: PlayerViewModel) {
+    var expanded by remember { mutableStateOf(true) }
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = GainBoyColors.Card),
@@ -41,41 +34,13 @@ private fun VisualizerCard(
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("LIVE VISUALIZER", color = GainBoyColors.Olive)
+                Text("LIVE-PEGEL", color = GainBoyColors.Olive)
                 Spacer(Modifier.weight(1f))
-                TactileChip(if (expanded) "HIDE" else "SHOW", onClick = { onExpandedChange(!expanded) })
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TactileChip(
-                    "SPEC",
-                    active = mode == VisualizerMode.SPEC,
-                    onClick = { onModeChange(VisualizerMode.SPEC) }
-                )
-                TactileChip(
-                    "OUT",
-                    active = mode == VisualizerMode.OUT,
-                    onClick = { onModeChange(VisualizerMode.OUT) }
-                )
+                TactileChip(if (expanded) "HIDE" else "SHOW", onClick = { expanded = !expanded })
             }
             if (expanded) {
-                when (mode) {
-                    VisualizerMode.SPEC -> SpectrumVisualizer(viewModel::readMeteringSnapshot, compact = true)
-                    VisualizerMode.OUT -> OutputMeters(viewModel::readMeteringSnapshot, compact = false)
-                }
+                OutputMeters(viewModel::readMeteringSnapshot, compact = false)
             }
         }
     }
-}
-
-@Composable
-fun LiveVisualizerHeader(viewModel: PlayerViewModel) {
-    var mode by remember { mutableStateOf(VisualizerMode.SPEC) }
-    var expanded by remember { mutableStateOf(true) }
-    VisualizerCard(
-        viewModel,
-        mode,
-        expanded,
-        onModeChange = { mode = it },
-        onExpandedChange = { expanded = it }
-    )
 }
