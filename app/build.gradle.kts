@@ -47,9 +47,10 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            if (releaseSigningConfigured) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            // Private use: fall back to the debug key so the optimized APK is installable.
+            signingConfig = signingConfigs.getByName(
+                if (releaseSigningConfigured) "release" else "debug"
+            )
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
