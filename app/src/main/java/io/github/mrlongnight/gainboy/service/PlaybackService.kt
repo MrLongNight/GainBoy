@@ -20,15 +20,13 @@ import io.github.mrlongnight.gainboy.data.AudioAnalysisCacheRepository
 import io.github.mrlongnight.gainboy.data.DspPreferencesRepository
 import io.github.mrlongnight.gainboy.data.MediaStoreAudioFingerprintReader
 import io.github.mrlongnight.gainboy.dsp.CustomDspAudioProcessor
-import io.github.mrlongnight.gainboy.dsp.model.DspSettings
+import io.github.mrlongnight.gainboy.dsp.SetAnalysisResult
 import io.github.mrlongnight.gainboy.ui.state.AutomaticTrimState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 @UnstableApi
@@ -85,36 +83,37 @@ class PlaybackService : MediaSessionService() {
         preferences = repository
         val cache by lazy { AudioAnalysisCacheRepository(applicationContext) }
         scope.launch {
-            combine(currentUri, repository.dspSettings) { uri, settings -> uri to settings }
-                .collectLatest { (uri, settings) ->
-                    DspEngineBridge.setSettings(settings)
-                    if (uri == null) return@collectLatest
-                    // Re-check, because the analysis may finish while this set is already playing.
-                    while (true) {
-                        try {
-                            DspEngineBridge.setTrackTrimDb(trimFor(cache, uri, settings))
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            DspEngineBridge.setTrackTrimDb(0f)
-                        }
-                        delay(TRIM_REFRESH_MS)
+            currentUri.collectLatest { uri ->
+                // Looked up once per set: an analysis finishing mid-set must not make the volume jump.
+                val result = uri?.let {
+                    try {
+                        cachedResult(cache, it)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
                     }
                 }
+                repository.dspSettings.collect { settings ->
+                    DspEngineBridge.setSettings(settings)
+                    if (uri != null) {
+                        DspEngineBridge.setTrackTrimDb(
+                            AutomaticTrimState().applyAnalysis(uri.toString(), result, settings).trimDb
+                        )
+                    }
+                }
+            }
         }
     }
 
-    private suspend fun trimFor(
+    private suspend fun cachedResult(
         cache: AudioAnalysisCacheRepository,
-        uri: Uri,
-        settings: DspSettings
-    ): Float {
-        val fingerprint = MediaStoreAudioFingerprintReader.read(applicationContext, uri) ?: return 0f
-        val entry = cache.loudnessEntry(uri) ?: return 0f
-        if (entry.sourceFingerprint != fingerprint.cacheKey() || !entry.analyzable) return 0f
-        val result = cache.resultFrom(entry) ?: return 0f
-        if (!result.loudnessApplicable) return 0f
-        return AutomaticTrimState().applyAnalysis(uri.toString(), result, settings).trimDb
+        uri: Uri
+    ): SetAnalysisResult? {
+        val fingerprint = MediaStoreAudioFingerprintReader.read(applicationContext, uri) ?: return null
+        val entry = cache.loudnessEntry(uri) ?: return null
+        if (entry.sourceFingerprint != fingerprint.cacheKey() || !entry.analyzable) return null
+        return cache.resultFrom(entry)?.takeIf { it.loudnessApplicable }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
@@ -158,9 +157,5 @@ class PlaybackService : MediaSessionService() {
                 .setEnableFloatOutput(false)
                 .setAudioProcessors(arrayOf<AudioProcessor>(processor))
                 .build()
-    }
-
-    private companion object {
-        const val TRIM_REFRESH_MS = 5_000L
     }
 }

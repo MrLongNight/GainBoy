@@ -13,7 +13,7 @@ import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
 
-/** Synthesizes and streams the boot cues; only explicit device mute or zero media volume suppresses them. */
+/** Synthesizes and streams the boot cues; only a muted or zero media volume suppresses them. */
 object GainBoyBootChime {
     internal const val SAMPLE_RATE = 22_050
     internal const val GAME_INTRO_DURATION_MS = 7_300
@@ -40,8 +40,8 @@ object GainBoyBootChime {
     private suspend fun playSamplesIfAllowed(context: Context, samples: ShortArray) {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             ?: return
+        // The ringer mode is for calls and notifications; this is media playback.
         if (
-            audioManager.ringerMode == AudioManager.RINGER_MODE_SILENT ||
             audioManager.isStreamMute(AudioManager.STREAM_MUSIC) ||
             audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) == 0
         ) {
