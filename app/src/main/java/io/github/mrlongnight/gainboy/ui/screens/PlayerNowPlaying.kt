@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -120,7 +119,7 @@ fun PlayerNowPlaying(
 
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
@@ -139,22 +138,28 @@ fun PlayerNowPlaying(
                             }
                         }
 
-                        TactileChip(
-                            if (state.isPlaying) "Pause" else "Start",
-                            active = true,
-                            play = state.isPlaying,
-                            onClick = viewModel::playPause
-                        )
-
                         Row(
                             modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(formatPlayerTime(state.positionMs), color = GainBoyColors.Olive)
-                            Spacer(Modifier.weight(1f))
-                            Text(formatPlayerTime(state.durationMs), color = GainBoyColors.Muted)
+                            Text(
+                                formatPlayerTime(state.positionMs),
+                                color = GainBoyColors.Olive,
+                                fontSize = 12.sp
+                            )
+                            TactileChip(
+                                if (state.isPlaying) "Pause" else "Start",
+                                active = true,
+                                play = state.isPlaying,
+                                onClick = viewModel::playPause
+                            )
+                            Text(
+                                formatPlayerTime(state.durationMs),
+                                color = GainBoyColors.Muted,
+                                fontSize = 12.sp
+                            )
                         }
-
                     }
                 }
             }
