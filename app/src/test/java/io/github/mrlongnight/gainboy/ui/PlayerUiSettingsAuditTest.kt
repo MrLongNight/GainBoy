@@ -37,9 +37,9 @@ class PlayerUiSettingsAuditTest {
                 !settings.contains("ERWEITERT (EXPERIMENTELL)") &&
                 !settings.contains("TESTTON") &&
                 !settings.contains("Akku-Optimierung"))
-        assertTrue("The live visualizer contains spectrum and output meters only",
+        assertTrue("The live visualizer contains output meters only, the spectrum lives in the player",
             visualizer.contains("fun LiveVisualizerHeader(viewModel: PlayerViewModel)") &&
-                visualizer.contains("SpectrumVisualizer") &&
+                !visualizer.contains("SpectrumVisualizer") &&
                 visualizer.contains("OutputMeters") &&
                 !visualizer.contains("DynamicBalancerMeter"))
     }
