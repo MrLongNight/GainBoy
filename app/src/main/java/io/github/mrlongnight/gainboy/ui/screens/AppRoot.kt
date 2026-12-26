@@ -1,5 +1,7 @@
 package io.github.mrlongnight.gainboy.ui.screens
 
+import android.content.Context
+import android.media.AudioManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import io.github.mrlongnight.gainboy.data.PipelineLog
 import io.github.mrlongnight.gainboy.ui.GainBoyBootChime
 import io.github.mrlongnight.gainboy.ui.state.PlayerTab
 import io.github.mrlongnight.gainboy.ui.state.PlayerViewModel
@@ -43,6 +46,23 @@ fun AppRoot(viewModel: PlayerViewModel) {
 
     LaunchedEffect(appearance.bootAnimationEnabled) {
         if (!appearance.bootAnimationEnabled) bootAnimationVisible = false
+    }
+
+    // Records why the start sound may stay silent on a device.
+    LaunchedEffect(Unit) {
+        if (bootAnimationVisible) {
+            runCatching {
+                val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                PipelineLog.record(
+                    context.applicationContext,
+                    "boot_sound enabled=" + appearance.bootSoundEnabled +
+                        " ringerMode=" + audio.ringerMode +
+                        " mediaVolume=" + audio.getStreamVolume(AudioManager.STREAM_MUSIC) +
+                        "/" + audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC) +
+                        " mediaMuted=" + audio.isStreamMute(AudioManager.STREAM_MUSIC)
+                )
+            }
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
