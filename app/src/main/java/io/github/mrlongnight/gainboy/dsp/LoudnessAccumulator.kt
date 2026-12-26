@@ -4,13 +4,18 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
  * Streaming BS.1770-4 loudness meter.
  *
  * PCM is supplied interleaved. The only retained audio history is one 400-ms energy window;
- * block energies are accumulated in a fixed-size histogram.
+ * block energies and short-window peaks are accumulated in fixed-size histograms.
+ *
+ * [Result.maxPeakDbfs] is the peak reference for the set gain: the rarest peaks (0.1 % of the
+ * 10-ms windows, at most [MAX_SPARSE_PEAK_DB] below the true maximum) are left to the limiter.
+ * Sets shorter than 1000 windows report the exact sample maximum.
  */
 class LoudnessAccumulator private constructor(
     private val sampleRate: Int,
@@ -35,6 +40,12 @@ class LoudnessAccumulator private constructor(
     private val energyWindow = if (applicable) DoubleArray(blockFrames) else DoubleArray(0)
     private val histogramCounts = LongArray(HISTOGRAM_BINS)
     private val histogramEnergy = DoubleArray(HISTOGRAM_BINS)
+    private val peakWindowFrames = (sampleRate / 100).coerceAtLeast(1)
+    private val peakHistogram = LongArray(PEAK_BINS)
+    private var peakWindowFill = 0
+    private var peakWindowMaximum = 0.0
+    private var peakWindowCount = 0L
+    private var pendingLeftPeak = 0.0
 
     private var sampleCount = 0L
     val samplesAnalyzed: Long
@@ -69,17 +80,18 @@ class LoudnessAccumulator private constructor(
         if (channelCount == 1) {
             val left = filters[0].process(value)
             val right = filters[1].process(value)
-            recordFrameEnergy(left * left + right * right)
+            recordFrameEnergy(left * left + right * right, abs(value))
             return
         }
 
         if (channelIndex == 0) {
             val left = filters[0].process(value)
             pendingLeftPower = left * left
+            pendingLeftPeak = abs(value)
             channelIndex = 1
         } else {
             val right = filters[1].process(value)
-            recordFrameEnergy(pendingLeftPower + right * right)
+            recordFrameEnergy(pendingLeftPower + right * right, max(pendingLeftPeak, abs(value)))
             channelIndex = 0
         }
     }
@@ -107,7 +119,7 @@ class LoudnessAccumulator private constructor(
                 peak = max(peak, abs(value))
                 val left = filters[0].process(value)
                 val right = filters[1].process(value)
-                recordFrameEnergy(left * left + right * right)
+                recordFrameEnergy(left * left + right * right, abs(value))
             }
             maximumPeak = peak
             return
@@ -124,10 +136,11 @@ class LoudnessAccumulator private constructor(
             sampleCount += 2L
             val leftValue = if (leftRaw.isFinite()) leftRaw.toDouble() else 0.0
             val rightValue = if (rightRaw.isFinite()) rightRaw.toDouble() else 0.0
-            peak = max(peak, max(abs(leftValue), abs(rightValue)))
+            val framePeak = max(abs(leftValue), abs(rightValue))
+            peak = max(peak, framePeak)
             val left = filters[0].process(leftValue)
             val right = filters[1].process(rightValue)
-            recordFrameEnergy(left * left + right * right)
+            recordFrameEnergy(left * left + right * right, framePeak)
         }
         maximumPeak = peak
         if (index < count) add(samples[index])
@@ -162,7 +175,7 @@ class LoudnessAccumulator private constructor(
                 peak = max(peak, abs(value))
                 val left = filters[0].process(value)
                 val right = filters[1].process(value)
-                recordFrameEnergy(left * left + right * right)
+                recordFrameEnergy(left * left + right * right, abs(value))
                 index++
             }
             maximumPeak = peak
@@ -181,14 +194,15 @@ class LoudnessAccumulator private constructor(
             sampleCount += 2L
             val leftValue = leftRaw.toDouble()
             val rightValue = rightRaw.toDouble()
-            peak = max(peak, max(abs(leftValue), abs(rightValue)))
+            val framePeak = max(abs(leftValue), abs(rightValue))
+            peak = max(peak, framePeak)
             val profileFrame = pcmProfiler.shouldSample(frameCount)
             val filterStartedNanos = if (profileFrame) System.nanoTime() else 0L
             val left = filters[0].process(leftValue)
             val right = filters[1].process(rightValue)
             if (profileFrame) pcmProfiler.recordFilter(System.nanoTime() - filterStartedNanos)
             val energyStartedNanos = if (profileFrame) System.nanoTime() else 0L
-            recordFrameEnergy(left * left + right * right)
+            recordFrameEnergy(left * left + right * right, framePeak)
             if (profileFrame) pcmProfiler.recordEnergy(System.nanoTime() - energyStartedNanos)
             index += 2
         }
@@ -199,7 +213,7 @@ class LoudnessAccumulator private constructor(
     internal fun pcmProfileSnapshot(): PcmAccumulationProfileSnapshot = pcmProfiler.snapshot()
 
     fun result(): Result {
-        val peakDbfs = (20.0 * log10(max(maximumPeak, MIN_PEAK))).toFloat()
+        val peakDbfs = peakReferenceDbfs()
         if (!applicable) {
             return Result(
                 integratedLufs = null,
@@ -246,8 +260,27 @@ class LoudnessAccumulator private constructor(
         )
     }
 
-    private fun recordFrameEnergy(frameEnergy: Double) {
+    private fun peakReferenceDbfs(): Float {
+        val maximumDb = 20.0 * log10(max(maximumPeak, MIN_PEAK))
+        if (!applicable || peakWindowCount == 0L) return maximumDb.toFloat()
+        val rareWindows = peakWindowCount / RARE_PEAK_DIVISOR
+        var above = 0L
+        var bin = PEAK_BINS - 1
+        while (bin > 0) {
+            above += peakHistogram[bin]
+            if (above > rareWindows) break
+            bin--
+        }
+        val percentileDb = MIN_PEAK_BIN_DB + (bin + 1) * PEAK_BIN_WIDTH
+        return max(min(percentileDb, maximumDb), maximumDb - MAX_SPARSE_PEAK_DB).toFloat()
+    }
+
+    private fun recordFrameEnergy(frameEnergy: Double, framePeak: Double) {
         frameCount++
+        if (framePeak > peakWindowMaximum) peakWindowMaximum = framePeak
+        peakWindowFill++
+        if (peakWindowFill == peakWindowFrames) recordPeakWindow()
+
         val oldEnergy = energyWindow[energyWriteIndex]
         energyWindow[energyWriteIndex] = frameEnergy
         rollingEnergy += frameEnergy - oldEnergy
@@ -258,6 +291,15 @@ class LoudnessAccumulator private constructor(
             recordBlock(max(0.0, rollingEnergy / blockFrames))
             nextBlockFrame += hopFrames
         }
+    }
+
+    private fun recordPeakWindow() {
+        val db = 20.0 * log10(max(peakWindowMaximum, MIN_PEAK))
+        val index = floor((db - MIN_PEAK_BIN_DB) / PEAK_BIN_WIDTH).toInt().coerceIn(0, PEAK_BINS - 1)
+        peakHistogram[index]++
+        peakWindowCount++
+        peakWindowFill = 0
+        peakWindowMaximum = 0.0
     }
 
     private fun recordBlock(meanSquare: Double) {
@@ -329,5 +371,11 @@ class LoudnessAccumulator private constructor(
         private const val RELATIVE_GATE_10_LU = 10.0
         private const val RELATIVE_GATE_15_LU = 15.0
         private const val MIN_PEAK = 1e-6
+        private const val PEAK_BINS = 700
+        private const val PEAK_BIN_WIDTH = 0.1
+        private const val MIN_PEAK_BIN_DB = -60.0
+        private const val RARE_PEAK_DIVISOR = 1_000L
+        // With the default 1 dB limiter budget this keeps the reduction at about 3 dB at most.
+        private const val MAX_SPARSE_PEAK_DB = 2.5
     }
 }

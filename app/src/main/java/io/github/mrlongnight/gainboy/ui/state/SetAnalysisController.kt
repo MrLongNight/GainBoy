@@ -154,7 +154,8 @@ internal data class AutomaticTrimState(
         val analysis = result ?: return this
         val trimDb = SetAnalysisMath.calculateStaticTrimDb(
             analysis.integratedLufs,
-            analysis.maxPeakDbfs,
+            // The analysed peak leaves rare peaks up to 2.5 dB higher to the limiter.
+            if (settings.limiter.enabled) analysis.maxPeakDbfs else analysis.maxPeakDbfs + 2.5f,
             settings.targetLufs,
             // Without the limiter nothing catches peaks: stay below full scale.
             if (settings.limiter.enabled) settings.limiter.ceilingDbtp else 0f,
