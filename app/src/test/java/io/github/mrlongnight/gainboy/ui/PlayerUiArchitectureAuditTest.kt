@@ -22,7 +22,7 @@ class PlayerUiArchitectureAuditTest {
     }
 
     @Test
-    fun deckUsesAutomaticMediaStoreDiscoveryAndFiveButtonTransport() {
+    fun deckUsesAutomaticMediaStoreDiscoveryAndSingleButtonTransport() {
         val root = projectRoot()
         val player = source(root, "ui/screens/PlayerScreen.kt")
         val nowPlaying = source(root, "ui/screens/PlayerNowPlaying.kt")
@@ -59,12 +59,12 @@ class PlayerUiArchitectureAuditTest {
             controller.contains("repository.loadTracks()") &&
                 controller.contains("registerContentObserver") &&
                 controller.contains("scheduleObservedRefresh()"))
-        assertTrue("Transport exposes Prev, -30s, Play/Pause, +30s and Next",
-            nowPlaying.contains("viewModel::previous") &&
-                nowPlaying.contains("viewModel::skipBack30Seconds") &&
-                nowPlaying.contains("viewModel::playPause") &&
-                nowPlaying.contains("viewModel::skipForward30Seconds") &&
-                nowPlaying.contains("viewModel::next"))
+        assertTrue("Transport exposes only Play/Pause",
+            nowPlaying.contains("viewModel::playPause") &&
+                !nowPlaying.contains("viewModel::previous") &&
+                !nowPlaying.contains("viewModel::skipBack30Seconds") &&
+                !nowPlaying.contains("viewModel::skipForward30Seconds") &&
+                !nowPlaying.contains("viewModel::next"))
         assertTrue("The full track list is rendered in one scrolling surface",
             library.contains("LazyColumn") && library.contains("items(state.tracks"))
         assertTrue("Every track has a permanent hide eye action and duration",
@@ -137,10 +137,9 @@ class PlayerUiArchitectureAuditTest {
             nowPlaying.contains("detectTapGestures") && nowPlaying.contains("detectHorizontalDragGestures"))
         assertTrue("Waveform shows played and remaining portions",
             nowPlaying.contains("palette.olive") && nowPlaying.contains("palette.outline"))
-        assertTrue("Player exposes previous, play/pause and next",
-            nowPlaying.contains("viewModel::previous") &&
-                nowPlaying.contains("viewModel::playPause") &&
-                nowPlaying.contains("viewModel::next"))
+        assertTrue("Player exposes play/pause next to the cover",
+            nowPlaying.contains("viewModel::playPause") &&
+                nowPlaying.indexOf("viewModel::playPause") < nowPlaying.indexOf("val visibleStartMs"))
         assertTrue("Waveform and artwork load on selected-track changes",
             waveform.contains("artworkRepository.load") &&
                 viewModel.contains("waveformController.load(") && viewModel.contains("_uiState.value.waveformWindowDurationMs"))
