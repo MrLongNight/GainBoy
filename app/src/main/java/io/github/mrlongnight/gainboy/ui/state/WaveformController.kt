@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/** The bars cover windowStartMs..windowEndMs, which is wider than what is visible on screen. */
 data class WaveformState(
     val bars: List<Float> = emptyList(),
     val loading: Boolean = false,
@@ -75,24 +76,24 @@ class WaveformController(context: Context, private val scope: CoroutineScope) {
         }
 
         if (durationMs <= 0L) return
-        val playbackWindow = AudioWaveformWindowPlanner.playbackWindow(
+        val visibleDurationMs = AudioWaveformWindowPlanner.playbackWindow(
             durationMs = durationMs,
             positionMs = positionMs,
             requestedWindowDurationMs = requestedWindowDurationMs
-        )
-        val windowStartMs = playbackWindow.startMs
-        val windowEndMs = playbackWindow.endMs
-        val windowDurationMs = playbackWindow.durationMs
+        ).durationMs
+        // Decode twice the visible range, so the waveform can scroll while the next block loads.
+        val windowDurationMs = minOf(visibleDurationMs * 2L, durationMs)
+        val stepMs = (visibleDurationMs / 2L).coerceAtLeast(1L)
+        val windowStartMs = (positionMs.coerceIn(0L, durationMs) / stepMs * stepMs - stepMs)
+            .coerceIn(0L, durationMs - windowDurationMs)
+        val windowEndMs = windowStartMs + windowDurationMs
         if (windowStartMs == activeWindowStartMs && windowDurationMs == activeWindowDurationMs) return
 
         activeWindowStartMs = windowStartMs
         activeWindowDurationMs = windowDurationMs
         job?.cancel()
-        _state.value = WaveformState(
-            loading = true,
-            windowStartMs = windowStartMs,
-            windowEndMs = windowEndMs
-        )
+        // Keep showing the previous block until the new one is decoded.
+        _state.value = _state.value.copy(loading = true, error = null)
         job = scope.launch {
             try {
                 val bars = repository.load(

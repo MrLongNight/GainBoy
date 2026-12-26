@@ -1,5 +1,8 @@
 package io.github.mrlongnight.gainboy.ui.screens
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -22,8 +25,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -153,11 +159,22 @@ fun PlayerNowPlaying(
                 }
             }
 
-            val visibleStartMs = waveform.windowStartMs.coerceIn(0L, state.durationMs.coerceAtLeast(0L))
-            val visibleEndMs = waveform.windowEndMs
-                .takeIf { it > visibleStartMs }
-                ?.coerceAtMost(state.durationMs.coerceAtLeast(0L))
-                ?: state.durationMs.coerceAtLeast(0L)
+            // The playhead stays in the middle and the waveform moves underneath it.
+            val boundedDurationMs = state.durationMs.coerceAtLeast(0L)
+            val visibleDurationMs = minOf(
+                state.waveformWindowDurationMs.coerceIn(
+                    AudioWaveformWindowPlanner.MIN_PLAYBACK_WINDOW_MS,
+                    AudioWaveformWindowPlanner.MAX_PLAYBACK_WINDOW_MS
+                ),
+                boundedDurationMs
+            )
+            val smoothPosition by animateFloatAsState(
+                targetValue = state.positionMs.toFloat(),
+                animationSpec = tween(durationMillis = 250, easing = LinearEasing),
+                label = "waveformPosition"
+            )
+            val visibleStartMs = smoothPosition.toLong() - visibleDurationMs / 2L
+            val visibleEndMs = visibleStartMs + visibleDurationMs
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -169,7 +186,8 @@ fun PlayerNowPlaying(
                 ) {
                     Text("WELLENFORM · LIVE-AUSSCHNITT", color = palette.olive, fontSize = 10.sp)
                     Text(
-                        "${formatPlayerTime(visibleStartMs)} – ${formatPlayerTime(visibleEndMs)}",
+                        "${formatPlayerTime(visibleStartMs)} – " +
+                            formatPlayerTime(visibleEndMs.coerceAtMost(boundedDurationMs)),
                         color = palette.muted,
                         fontSize = 10.sp
                     )
@@ -177,12 +195,12 @@ fun PlayerNowPlaying(
                 WaveformStrip(
                     waveform = waveform,
                     durationMs = state.durationMs,
-                    positionMs = state.positionMs,
+                    positionMs = smoothPosition.toLong(),
                     windowStartMs = visibleStartMs,
                     windowEndMs = visibleEndMs,
                     onSeek = viewModel::seekTo
                 )
-                if (waveform.loading) {
+                if (waveform.loading && waveform.bars.isEmpty()) {
                     Text("Wellenform wird analysiert …", color = palette.muted, fontSize = 10.sp)
                 }
                 waveform.error?.let { Text(it, color = palette.amber, fontSize = 10.sp) }
@@ -216,53 +234,47 @@ private fun WaveformStrip(
 ) {
     val palette = currentGainBoyPalette()
     val boundedDurationMs = durationMs.coerceAtLeast(0L)
-    val safeStartMs = windowStartMs.coerceIn(0L, boundedDurationMs)
-    val safeEndMs = windowEndMs.coerceIn(safeStartMs, boundedDurationMs)
     val progress = AudioWaveformWindowPlanner.progressForPosition(
-        windowStartMs = safeStartMs,
-        windowEndMs = safeEndMs,
+        windowStartMs = windowStartMs,
+        windowEndMs = windowEndMs,
         positionMs = positionMs
     )
     val retro = isRetroGbc()
+    // Gestures read the latest values without restarting while the waveform scrolls.
+    val latestStartMs by rememberUpdatedState(windowStartMs)
+    val latestEndMs by rememberUpdatedState(windowEndMs)
+    val latestPositionMs by rememberUpdatedState(positionMs)
+    val latestDurationMs by rememberUpdatedState(boundedDurationMs)
+    val latestOnSeek by rememberUpdatedState(onSeek)
     Canvas(
         modifier = Modifier.fillMaxWidth()
             .height(64.dp)
-            .pointerInput(safeStartMs, safeEndMs) {
+            .clipToBounds()
+            .pointerInput(Unit) {
                 detectTapGestures { offset ->
-                    if (safeEndMs > safeStartMs && size.width > 0) {
-                        onSeek(
+                    if (latestEndMs > latestStartMs && size.width > 0) {
+                        latestOnSeek(
                             AudioWaveformWindowPlanner.positionAtFraction(
-                                safeStartMs,
-                                safeEndMs,
+                                latestStartMs,
+                                latestEndMs,
                                 offset.x / size.width
-                            )
+                            ).coerceIn(0L, latestDurationMs)
                         )
                     }
                 }
             }
-            .pointerInput(safeStartMs, safeEndMs) {
+            .pointerInput(Unit) {
+                var targetMs = 0.0
                 detectHorizontalDragGestures(
-                    onDragStart = { offset ->
-                        if (safeEndMs > safeStartMs && size.width > 0) {
-                            onSeek(
-                                AudioWaveformWindowPlanner.positionAtFraction(
-                                    safeStartMs,
-                                    safeEndMs,
-                                    offset.x / size.width
-                                )
-                            )
-                        }
-                    },
-                    onHorizontalDrag = { change, _ ->
-                        if (safeEndMs > safeStartMs && size.width > 0) {
+                    onDragStart = { targetMs = latestPositionMs.toDouble() },
+                    onHorizontalDrag = { change, dragAmount ->
+                        if (latestEndMs > latestStartMs && size.width > 0) {
                             change.consume()
-                            onSeek(
-                                AudioWaveformWindowPlanner.positionAtFraction(
-                                    safeStartMs,
-                                    safeEndMs,
-                                    change.position.x / size.width
-                                )
-                            )
+                            // Dragging moves the tape: left goes forward, right goes back.
+                            val msPerPixel = (latestEndMs - latestStartMs).toDouble() / size.width
+                            targetMs = (targetMs - dragAmount * msPerPixel)
+                                .coerceIn(0.0, latestDurationMs.toDouble())
+                            latestOnSeek(targetMs.toLong())
                         }
                     }
                 )
@@ -279,7 +291,9 @@ private fun WaveformStrip(
             )
         }
         val bars = waveform.bars
-        if (bars.isEmpty()) {
+        val visibleMs = (windowEndMs - windowStartMs).toFloat()
+        val blockMs = (waveform.windowEndMs - waveform.windowStartMs).toFloat()
+        if (bars.isEmpty() || visibleMs <= 0f || blockMs <= 0f) {
             drawLine(
                 color = palette.outline,
                 start = androidx.compose.ui.geometry.Offset(0f, size.height / 2f),
@@ -288,12 +302,15 @@ private fun WaveformStrip(
                 cap = StrokeCap.Round
             )
         } else {
-            val slot = size.width / bars.size
+            val barMs = blockMs / bars.size
+            val slot = size.width * barMs / visibleMs
             for (index in bars.indices) {
+                val centerMs = waveform.windowStartMs + ((index + 0.5f) * barMs).toLong()
+                val x = size.width * (centerMs - windowStartMs) / visibleMs
+                if (x < -slot || x > size.width + slot) continue
                 val amplitude = bars[index].coerceIn(0.025f, 1f)
                 val height = (size.height * 0.9f * amplitude).coerceAtLeast(3.dp.toPx())
-                val x = (index + 0.5f) * slot
-                val color = if ((index + 0.5f) / bars.size <= progress) {
+                val color = if (centerMs <= positionMs) {
                     palette.olive
                 } else {
                     palette.outline
@@ -318,14 +335,14 @@ private fun WaveformStrip(
                     )
                 }
             }
-            val cursorX = size.width * progress
-            drawLine(
-                color = palette.play,
-                start = androidx.compose.ui.geometry.Offset(cursorX, 0f),
-                end = androidx.compose.ui.geometry.Offset(cursorX, size.height),
-                strokeWidth = 2.dp.toPx()
-            )
         }
+        val cursorX = size.width * progress
+        drawLine(
+            color = palette.play,
+            start = androidx.compose.ui.geometry.Offset(cursorX, 0f),
+            end = androidx.compose.ui.geometry.Offset(cursorX, size.height),
+            strokeWidth = 2.dp.toPx()
+        )
     }
 }
 
