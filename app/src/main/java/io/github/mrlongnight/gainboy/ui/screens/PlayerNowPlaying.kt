@@ -133,6 +133,13 @@ fun PlayerNowPlaying(
                             }
                         }
 
+                        TactileChip(
+                            if (state.isPlaying) "Pause" else "Start",
+                            active = true,
+                            play = state.isPlaying,
+                            onClick = viewModel::playPause
+                        )
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -193,23 +200,6 @@ fun PlayerNowPlaying(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
                     compact = true
                 )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TactileChip("Zurück", onClick = viewModel::previous)
-                TactileChip("−30s", onClick = viewModel::skipBack30Seconds)
-                TactileChip(
-                    if (state.isPlaying) "Pause" else "Start",
-                    active = true,
-                    play = state.isPlaying,
-                    onClick = viewModel::playPause
-                )
-                TactileChip("+30s", onClick = viewModel::skipForward30Seconds)
-                TactileChip("Weiter", onClick = viewModel::next)
             }
         }
     }
