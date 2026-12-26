@@ -20,6 +20,9 @@ data class AudioLibraryTrack(
     val folderPath: String
 )
 
+/** Shorter files are not DJ sets and stay out of the app. */
+private const val MIN_LIBRARY_DURATION_MS = 210_000L
+
 class AudioLibraryRepository(private val resolver: ContentResolver) {
     suspend fun loadTracks(): List<AudioLibraryTrack> = withContext(Dispatchers.IO) {
         val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -55,6 +58,9 @@ class AudioLibraryRepository(private val resolver: ContentResolver) {
                 }
             )
             while (cursor.moveToNext()) {
+                // 0 means the duration is not indexed yet, for example right after copying a set.
+                val durationMs = cursor.getLong(durationCol).coerceAtLeast(0L)
+                if (durationMs in 1L until MIN_LIBRARY_DURATION_MS) continue
                 val id = cursor.getLong(idCol)
                 val rawPath = cursor.getString(pathCol).orEmpty()
                 val folder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -71,7 +77,7 @@ class AudioLibraryRepository(private val resolver: ContentResolver) {
                     title = cursor.getString(titleCol).orEmpty().ifBlank { "Unbekannter Titel" },
                     artist = cursor.getString(artistCol).orEmpty().takeUnless { it == "<unknown>" }.orEmpty(),
                     album = cursor.getString(albumCol).orEmpty().takeUnless { it == "<unknown>" }.orEmpty(),
-                    durationMs = cursor.getLong(durationCol).coerceAtLeast(0L),
+                    durationMs = durationMs,
                     folderPath = folder
                 )
             }
