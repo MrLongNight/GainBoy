@@ -19,6 +19,7 @@ import androidx.media3.session.MediaSessionService
 import io.github.mrlongnight.gainboy.data.AudioAnalysisCacheRepository
 import io.github.mrlongnight.gainboy.data.DspPreferencesRepository
 import io.github.mrlongnight.gainboy.data.MediaStoreAudioFingerprintReader
+import io.github.mrlongnight.gainboy.data.PipelineLog
 import io.github.mrlongnight.gainboy.dsp.CustomDspAudioProcessor
 import io.github.mrlongnight.gainboy.dsp.SetAnalysisResult
 import io.github.mrlongnight.gainboy.ui.state.AutomaticTrimState
@@ -66,7 +67,7 @@ class PlaybackService : MediaSessionService() {
                         val uri = mediaItem?.localConfiguration?.uri
                         if (uri != currentUri.value) {
                             // Never carry the previous set's gain into the next one.
-                            DspEngineBridge.setTrackTrimDb(0f)
+                            DspEngineBridge.setTrackTrimDb(UNANALYZED_TRIM_DB)
                             currentUri.value = uri
                         }
                     }
@@ -97,9 +98,24 @@ class PlaybackService : MediaSessionService() {
                 repository.dspSettings.collect { settings ->
                     DspEngineBridge.setSettings(settings)
                     if (uri != null) {
-                        DspEngineBridge.setTrackTrimDb(
-                            AutomaticTrimState().applyAnalysis(uri.toString(), result, settings).trimDb
-                        )
+                        val trimDb = if (result == null) {
+                            UNANALYZED_TRIM_DB
+                        } else {
+                            // Loud first: always give the limiter its full budget.
+                            val loud = settings.copy(allowedLimiterGrDb = LIMITER_BUDGET_DB)
+                            AutomaticTrimState().applyAnalysis(uri.toString(), result, loud).trimDb
+                        }
+                        DspEngineBridge.setTrackTrimDb(trimDb)
+                        runCatching {
+                            PipelineLog.record(
+                                applicationContext,
+                                "playback=service_gain uriHash=" + PipelineLog.uriHash(uri.toString()) +
+                                    " analyzed=" + (result != null) +
+                                    " trimDb=" + trimDb +
+                                    " targetLufs=" + settings.targetLufs +
+                                    " limiterEnabled=" + settings.limiter.enabled
+                            )
+                        }
                     }
                 }
             }
@@ -157,5 +173,11 @@ class PlaybackService : MediaSessionService() {
                 .setEnableFloatOutput(false)
                 .setAudioProcessors(arrayOf<AudioProcessor>(processor))
                 .build()
+    }
+
+    private companion object {
+        const val LIMITER_BUDGET_DB = 6f
+        // Pre-gain is -6 dB, so an unanalysed set plays 1 dB below the original.
+        const val UNANALYZED_TRIM_DB = 5f
     }
 }
