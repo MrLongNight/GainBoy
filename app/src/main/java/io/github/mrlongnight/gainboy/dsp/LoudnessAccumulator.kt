@@ -262,7 +262,8 @@ class LoudnessAccumulator private constructor(
 
     private fun peakReferenceDbfs(): Float {
         val maximumDb = 20.0 * log10(max(maximumPeak, MIN_PEAK))
-        if (!applicable || peakWindowCount == 0L) return maximumDb.toFloat()
+        // Short signals report the exact maximum: nothing may be left to the limiter there.
+        if (!applicable || peakWindowCount < RARE_PEAK_DIVISOR) return maximumDb.toFloat()
         val rareWindows = peakWindowCount / RARE_PEAK_DIVISOR
         var above = 0L
         var bin = PEAK_BINS - 1
